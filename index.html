@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Học hát</title>
+<style>
+  :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  body { background: var(--bg); color: var(--text); font: 16px/1.4 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; -webkit-user-select: none; user-select: none; }
+  #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  header b { font-size: 17px; }
+  .icon { width: 44px; height: 44px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--text); display: grid; place-items: center; padding: 0; }
+  .icon svg { width: 22px; height: 22px; }
+  #readout { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  #note { font-size: clamp(56px, 18vw, 76px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  #side { text-align: right; }
+  #cents { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #hz { color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
+  #needle { position: relative; height: 8px; background: linear-gradient(90deg, var(--bad) 0 20%, var(--warn) 20% 35%, var(--acc) 35% 65%, var(--warn) 65% 80%, var(--bad) 80%); border-radius: 4px; opacity: .35; }
+  #needleWrap { position: relative; }
+  #mark { position: absolute; top: -4px; width: 4px; height: 16px; margin-left: -2px; left: 50%; background: var(--text); border-radius: 2px; transition: left .08s linear; }
+  #graphBox { flex: 1; min-height: 120px; position: relative; background: #101215; border-radius: 12px; overflow: hidden; }
+  #graph { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #meter { height: 6px; background: #101215; border-radius: 3px; overflow: hidden; }
+  #meterFill { height: 100%; width: 0; background: var(--acc); }
+  #msg { min-height: 40px; font-size: 14px; color: var(--dim); display: flex; align-items: center; gap: 8px; }
+  #msg.warn { color: #1a1206; background: var(--warn); border-radius: 10px; padding: 6px 10px; }
+  #msg.bad { color: var(--bad); }
+  #msg button { margin-left: auto; min-height: 32px; padding: 0 12px; background: #1a1206; color: var(--warn); }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 12px; cursor: pointer; touch-action: manipulation; }
+  #go { width: 100%; min-height: 56px; background: var(--acc); color: #0c1512; font-size: 18px; }
+  #ctrls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .ctl { min-height: 60px; background: var(--card); border: 1px solid var(--line); color: var(--text); font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 4px; }
+  .ctl svg { width: 22px; height: 22px; }
+  .ctl.on { background: var(--acc); color: #0c1512; border-color: var(--acc); }
+  .ctl.rec { background: var(--bad); color: #fff; border-color: var(--bad); }
+  .ctl:disabled { opacity: .35; }
+  .vol { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--dim); min-height: 36px; }
+  input[type=range] { flex: 1; accent-color: var(--acc); height: 28px; }
+  #sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; z-index: 9; }
+  #sheet[hidden] { display: none; }
+  #panel { width: 100%; max-height: 100%; overflow: auto; background: var(--card); border-radius: 18px 18px 0 0; padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 6px; }
+  #panel h3 { margin: 0; font-size: 17px; display: flex; justify-content: space-between; align-items: center; }
+  #panel h3 button { background: var(--acc); color: #0c1512; min-height: 36px; padding: 0 16px; }
+  .r { display: flex; align-items: center; gap: 10px; min-height: 38px; font-size: 15px; }
+  .r > span:first-child { flex: 0 0 96px; color: var(--dim); font-size: 14px; }
+  .r select, .r input[type=file] { flex: 1; font-size: 16px; color: var(--text); background: #14161a; border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-height: 38px; }
+  .r .b { background: #333a44; color: var(--text); min-height: 38px; padding: 0 14px; }
+  .r .b.on { background: var(--acc); color: #0c1512; }
+  .r label { display: flex; align-items: center; gap: 8px; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--acc); margin: 0; }
+  .small { color: var(--dim); font-size: 12px; line-height: 1.35; }
+  .ok { color: var(--acc); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <b>Học hát</b>
+    <button class="icon" id="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.4" fill="#1e2228"/><circle cx="15" cy="17" r="2.4" fill="#1e2228"/></svg></button>
+  </header>
+
+  <div id="readout">
+    <div id="note">–</div>
+    <div id="side"><div id="cents">–</div><div id="hz">Hz</div></div>
+  </div>
+  <div id="needleWrap"><div id="needle"></div><div id="mark"></div></div>
+  <div id="graphBox"><canvas id="graph"></canvas></div>
+  <div id="meter"><div id="meterFill"></div></div>
+  <div id="msg">Cắm tai nghe, gạt tắt nút im lặng của iPhone, rồi bấm Bắt đầu.</div>
+
+  <button id="go">Bắt đầu</button>
+  <div id="ctrls" hidden>
+    <button class="ctl" id="monBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></svg>Nghe giọng</button>
+    <button class="ctl" id="recBtn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="currentColor"/></svg><span>Thu âm</span></button>
+    <button class="ctl" id="playBtn" disabled><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><span>Nghe lại</span></button>
+    <button class="ctl" id="musicBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Nhạc</span></button>
+  </div>
+  <div class="vol" id="volRow" hidden>Giọng<input id="monVol" type="range" min="0" max="2" step="0.01" value="1" aria-label="Âm lượng giọng"></div>
+</div>
+
+<div id="sheet" hidden>
+  <div id="panel">
+    <h3>Cài đặt <button id="close">Xong</button></h3>
+    <div class="r"><span>Micro</span><select id="devices" disabled><option>Mặc định</option></select></div>
+    <div class="r"><span>Vang</span><input id="revVol" type="range" min="0" max="0.8" step="0.01" value="0"></div>
+    <div class="r"><span>Chống hú</span><button class="b" id="fsBtn">Tắt</button><input id="fsHz" type="range" min="0.5" max="15" step="0.1" value="4"><b id="fsVal" style="min-width:48px;font-size:14px">4 Hz</b></div>
+    <div class="r"><label><input type="checkbox" id="notchOn" checked>Lọc tần số hú</label><label><input type="checkbox" id="howlGuard" checked>Tự tắt khi hú</label></div>
+    <div class="r"><label><input type="checkbox" id="aec">Khử vọng của máy (giọng có thể méo)</label></div>
+    <div class="r"><span>Nhạc nền</span><input id="musicFile" type="file" accept="audio/*"></div>
+    <div class="r"><span>Mức nhạc</span><input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.6"></div>
+    <div class="r"><span>Độ trễ</span><button class="b" id="latBtn" disabled>Đo</button><span id="latRes" class="small">Tháo tai nghe, áp mic sát loa tai nghe rồi bấm Đo.</span></div>
+    <div class="r"><span>Gửi kết quả</span><button class="b" id="copyBtn">Sao chép nhật ký</button><span id="copyInfo" class="small"></span></div>
+    <p class="small" style="margin:2px 0 0">Mở bằng Safari, không mở trong Zalo/Messenger. Dùng tai nghe có dây (qua đầu chuyển Lightning), Bluetooth trễ quá nhiều. Nghe qua loa ngoài dễ hú: bật Chống hú 4–6 Hz, để giọng nhỏ.</p>
+  </div>
+</div>
+<audio id="music" hidden playsinline></audio>
+<audio id="playback" hidden playsinline></audio>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const T0 = performance.now(); let LOG = '';
+const log = m => { LOG += `[${((performance.now() - T0) / 1000).toFixed(1)}s] ${m}\n`; };
+window.addEventListener('error', e => log('LỖI JS: ' + e.message + ' @' + (e.lineno || '?')));
+window.addEventListener('unhandledrejection', e => log('LỖI promise: ' + ((e.reason && e.reason.message) || e.reason)));
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const IS_SAFARI = /^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
+log('Trình duyệt: ' + navigator.userAgent);
+log('secureContext=' + window.isSecureContext + ' · ' + location.protocol);
+const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+
+let ctx, stream, src, analyser, hAnalyser, monGain, revWet, latNode, fsNode, duck, limiter, notchIn, notchOut, musicGain, musicSrc;
+let ready = false, monitoring = false, measuring = false, fsOn = false, notches = [], howlCand = null, howlEvents = [], loudSince = 0, lastLatency = null;
+
+function say(text, kind, action) {
+  const m = $('msg'); m.className = kind || ''; m.textContent = text;
+  if (action) { const b = document.createElement('button'); b.textContent = action[0]; b.onclick = action[1]; m.appendChild(b); }
+}
+
+const WORKLET = `
+class Lat extends AudioWorkletProcessor {
+  constructor() { super(); this.on = false;
+    this.port.onmessage = e => { this.total = e.data.total; this.clicks = e.data.clicks; this.clickLen = e.data.clickLen; this.buf = new Float32Array(this.total); this.pos = 0; this.on = true; }; }
+  process(inputs, outputs) {
+    if (!this.on) return true;
+    const inp = inputs[0] && inputs[0][0], out = outputs[0], n = out[0].length;
+    for (let i = 0; i < n; i++) {
+      const p = this.pos + i; if (p >= this.total) break;
+      this.buf[p] = inp ? inp[i] : 0;
+      let v = 0;
+      for (const c of this.clicks) { const d = p - c; if (d >= 0 && d < this.clickLen) v = 0.9 * Math.sin(2 * Math.PI * d * 3000 / sampleRate); }
+      for (const ch of out) ch[i] = v;
+    }
+    this.pos += n;
+    if (this.pos >= this.total) { this.on = false; this.port.postMessage(this.buf); }
+    return true;
+  }
+}
+registerProcessor('lat', Lat);
+class FShift extends AudioWorkletProcessor {
+  static get parameterDescriptors() { return [{ name: 'shift', defaultValue: 0, minValue: -50, maxValue: 50, automationRate: 'k-rate' }]; }
+  constructor() { super();
+    const A = [0.6923878, 0.9360654322959, 0.9882295226860, 0.9987488452737];
+    const B = [0.4021921162426, 0.8561710882420, 0.9722909545651, 0.9952884791278];
+    this.ca = A.map(a => a * a); this.cb = B.map(a => a * a);
+    this.sa = A.map(() => [0, 0, 0, 0]); this.sb = B.map(() => [0, 0, 0, 0]); this.prevI = 0; this.ph = 0; }
+  chain(x, c, s) { for (let k = 0; k < c.length; k++) { const st = s[k], y = c[k] * (x + st[3]) - st[1]; st[1] = st[0]; st[0] = x; st[3] = st[2]; st[2] = y; x = y; } return x; }
+  process(inputs, outputs, params) {
+    const inp = inputs[0] && inputs[0][0], out = outputs[0]; if (!out.length) return true;
+    const n = out[0].length, f = params.shift[0], inc = 2 * Math.PI * f / sampleRate;
+    for (let i = 0; i < n; i++) {
+      const x = inp ? inp[i] : 0;
+      const a = this.chain(x, this.ca, this.sa), q = this.chain(x, this.cb, this.sb);
+      const I = this.prevI; this.prevI = a;
+      let v;
+      if (f === 0) { v = x; this.ph = 0; }
+      else { v = I * Math.cos(this.ph) + q * Math.sin(this.ph); this.ph += inc; if (this.ph > Math.PI) this.ph -= 2 * Math.PI; }
+      for (const ch of out) ch[i] = v;
+    }
+    return true;
+  }
+}
+registerProcessor('fshift', FShift);`;
+
+// iOS chỉ cho phát âm thanh khi AudioContext được tạo/resume ngay trong lần chạm, trước mọi await.
+function unlock() {
+  if (navigator.audioSession) try { navigator.audioSession.type = 'play-and-record'; } catch (_) {}
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); }
+    ctx.onstatechange = onCtxState;
+  }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  const b = ctx.createBuffer(1, 1, ctx.sampleRate), s = ctx.createBufferSource();
+  s.buffer = b; s.connect(ctx.destination); s.start(0);
+}
+function onCtxState() {
+  log('AudioContext: ' + ctx.state);
+  if (!ready) return;
+  if (ctx.state === 'interrupted' || ctx.state === 'suspended') say('Âm thanh bị ngắt (cuộc gọi, Siri, chuyển ứng dụng).', 'warn', ['Bật lại', resume]);
+  else if ($('msg').className === 'warn') say('');
+}
+function resume() {
+  unlock();
+  const t = stream && stream.getAudioTracks()[0];
+  if (!t || t.readyState === 'ended' || t.muted) start($('devices').value || undefined);
+  else setTimeout(onCtxState, 300);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !ctx) return;
+  const t = stream && stream.getAudioTracks()[0];
+  log('Trang hiện lại · ' + ctx.state + (t ? ' · mic ' + t.readyState + (t.muted ? '/muted' : '') : ''));
+  if (ctx.state !== 'running') ctx.resume().catch(() => {}).finally(() => setTimeout(onCtxState, 300));
+});
+
+let built = false;
+async function build() {
+  if (built) return; built = true;
+  if (!ctx.audioWorklet) throw Object.assign(new Error('Thiếu AudioWorklet'), { name: 'NoWorklet' });
+  try { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }))); }
+  catch (_) { await ctx.audioWorklet.addModule('data:application/javascript;base64,' + btoa(WORKLET)); }
+  analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+  hAnalyser = ctx.createAnalyser(); hAnalyser.fftSize = 8192; hAnalyser.smoothingTimeConstant = 0;
+  limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -18; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.15;
+  limiter.connect(ctx.destination);
+  monGain = ctx.createGain(); monGain.gain.value = 0; monGain.connect(limiter);
+  const delay = ctx.createDelay(1); delay.delayTime.value = 0.11;
+  const fb = ctx.createGain(); fb.gain.value = 0.4;
+  revWet = ctx.createGain(); revWet.gain.value = 0;
+  monGain.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(revWet); revWet.connect(limiter);
+  duck = ctx.createGain(); duck.connect(monGain);
+  notchIn = ctx.createGain(); notchOut = ctx.createGain(); notchIn.connect(notchOut);
+  fsNode = new AudioWorkletNode(ctx, 'fshift', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+  notchOut.connect(fsNode); fsNode.connect(duck); setShift();
+  latNode = new AudioWorkletNode(ctx, 'lat', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
+  latNode.connect(ctx.destination); latNode.port.onmessage = e => finishLatency(e.data);
+  musicGain = ctx.createGain(); musicGain.gain.value = +$('musicVol').value; musicGain.connect(ctx.destination);
+  new ResizeObserver(sizeCanvas).observe($('graphBox')); sizeCanvas();
+  requestAnimationFrame(tick);
+}
+
+const TIPS = {
+  NotAllowedError: IS_IOS ? 'Micro bị chặn. Bấm "aA" trên thanh địa chỉ → Cài đặt trang web → Micro → Cho phép, rồi tải lại trang.'
+    : 'Micro bị chặn. Safari → Cài đặt cho trang web này → Micro → Cho phép, rồi tải lại trang.',
+  NotFoundError: 'Không thấy micro. Rút ra cắm lại tai nghe rồi bấm lại.',
+  NotReadableError: 'Micro đang bị ứng dụng khác dùng (cuộc gọi, ghi âm). Đóng ứng dụng đó rồi thử lại.',
+  NoWorklet: 'Máy cần iOS 14.5 trở lên. Hãy cập nhật iOS.',
+  Insecure: 'Micro chỉ chạy khi trang mở qua https (ví dụ link Netlify).',
+  NoMedia: 'Hãy mở link bằng Safari, không mở trong Zalo hay Messenger.'
+};
+async function start(deviceId) {
+  say('Đang bật micro…');
+  try {
+    if (!window.isSecureContext) throw { name: 'Insecure' };
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'NoMedia' };
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    const c = { echoCancellation: $('aec').checked, noiseSuppression: false, autoGainControl: false };
+    if (deviceId) c.deviceId = { exact: deviceId };
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
+    catch (e) { if (e.name !== 'OverconstrainedError') throw e; stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    const tr = stream.getAudioTracks()[0];
+    tr.onmute = () => { log('Mic bị hệ thống tạm tắt'); say('Micro bị tạm tắt.', 'warn', ['Bật lại', resume]); };
+    tr.onunmute = () => { log('Mic có lại'); onCtxState(); };
+    tr.onended = () => { log('Mic bị ngắt'); say('Micro bị ngắt (rút tai nghe?).', 'warn', ['Bật lại', resume]); };
+    await build();
+    try { await ctx.resume(); } catch (_) {}
+    if (src) src.disconnect();
+    src = ctx.createMediaStreamSource(stream);
+    src.connect(analyser); src.connect(hAnalyser); src.connect(notchIn); src.connect(latNode);
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    const cur = tr.getSettings ? tr.getSettings().deviceId : '';
+    const sel = $('devices'); sel.innerHTML = '';
+    devs.forEach(d => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'Micro'; o.selected = d.deviceId === cur; sel.appendChild(o); });
+    sel.disabled = devs.length < 2;
+    ready = true;
+    $('go').hidden = true; $('ctrls').hidden = false; $('volRow').hidden = false; $('latBtn').disabled = false;
+    const l = (tr.label || '').toLowerCase();
+    say(/airpods|bluetooth|buds/.test(l) ? 'Đang dùng tai nghe Bluetooth: trễ cao, nên dùng tai nghe có dây.' : 'Mic: ' + (tr.label || 'mặc định') + ' · hát thử đi.', /airpods|bluetooth|buds/.test(l) ? 'bad' : '');
+    const st = tr.getSettings ? tr.getSettings() : {};
+    log(`Mic "${tr.label}" · ${JSON.stringify({ sampleRate: st.sampleRate, echoCancellation: st.echoCancellation })} · ctx ${ctx.sampleRate} Hz · base ${((ctx.baseLatency || 0) * 1000).toFixed(1)} ms · out ${((ctx.outputLatency || 0) * 1000).toFixed(1)} ms`);
+    log('Các mic: ' + devs.map(d => d.label || '?').join(' | '));
+  } catch (e) {
+    log('Không mở được mic: ' + e.name + ': ' + (e.message || ''));
+    say(TIPS[e.name] || ('Không mở được micro: ' + (e.message || e.name)), 'bad');
+  }
+}
+$('go').onclick = () => { unlock(); start(); };
+$('devices').onchange = e => { unlock(); start(e.target.value); };
+$('aec').onchange = e => { log('Khử vọng: ' + e.target.checked); if (stream) { unlock(); start($('devices').value || undefined); } };
+
+// Nghe trực tiếp
+function setMon() {
+  if (!monGain) return;
+  const on = monitoring && !measuring, t = ctx.currentTime;
+  monGain.gain.setTargetAtTime(on ? +$('monVol').value : 0, t, 0.01);
+  revWet.gain.setTargetAtTime(on ? +$('revVol').value : 0, t, 0.01);
+}
+$('monBtn').onclick = () => {
+  unlock(); monitoring = !monitoring; setMon();
+  $('monBtn').classList.toggle('on', monitoring);
+  log('Nghe trực tiếp: ' + (monitoring ? 'bật' : 'tắt'));
+};
+$('monVol').oninput = $('revVol').oninput = setMon;
+
+// Chống hú
+function setShift() {
+  const hz = +$('fsHz').value; $('fsVal').textContent = hz + ' Hz';
+  if (fsNode) fsNode.parameters.get('shift').setValueAtTime(fsOn ? hz : 0, ctx.currentTime);
+}
+$('fsBtn').onclick = () => { fsOn = !fsOn; setShift(); $('fsBtn').textContent = fsOn ? 'Bật' : 'Tắt'; $('fsBtn').classList.toggle('on', fsOn); log('Chống hú: ' + (fsOn ? $('fsHz').value + ' Hz' : 'tắt')); };
+$('fsHz').oninput = setShift;
+const hbuf = new Float32Array(4096);
+const bandMax = (k, w) => { let m = -200; for (let i = Math.max(1, k - w); i <= Math.min(hbuf.length - 1, k + w); i++) m = Math.max(m, hbuf[i]); return m; };
+function howlScan() {
+  hAnalyser.getFloatFrequencyData(hbuf);
+  const binHz = ctx.sampleRate / hAnalyser.fftSize, kLo = Math.ceil(80 / binHz), kHi = Math.min(hbuf.length - 3, Math.floor(10000 / binHz));
+  let k = kLo; for (let i = kLo; i <= kHi; i++) if (hbuf[i] > hbuf[k]) k = i;
+  const peak = hbuf[k];
+  if (peak < -45) { howlCand = null; return; }
+  const sorted = Array.from(hbuf.subarray(kLo, kHi)).sort((a, b) => a - b), med = sorted[sorted.length >> 1];
+  const near = Math.max(bandMax(k - 12, 4), bandMax(k + 12, 4));
+  const harm = Math.max(bandMax(2 * k, 3), k / 2 > kLo ? bandMax(Math.round(k / 2), 3) : -200, bandMax(Math.round(1.5 * k), 3));
+  if (!(peak - med > 35 && peak - near > 20 && peak - harm > 40)) { howlCand = null; return; }
+  if (howlCand && Math.abs(howlCand.k - k) <= 3) howlCand.n++; else howlCand = { k, n: 1 };
+  if (howlCand.n === 3) duckNow();
+  if (howlCand.n >= 6) { addNotch(k * binHz, peak); howlCand = null; }
+}
+function duckNow() {
+  const t = ctx.currentTime;
+  duck.gain.cancelScheduledValues(t); duck.gain.setValueAtTime(duck.gain.value, t);
+  duck.gain.linearRampToValueAtTime(Math.max(0.15, duck.gain.value * 0.4), t + 0.02);
+  duck.gain.setTargetAtTime(1, t + 0.5, 1.2);
+}
+function relink() { notchIn.disconnect(); notches.forEach(n => n.node.disconnect()); let last = notchIn; for (const n of notches) { last.connect(n.node); last = n.node; } last.connect(notchOut); }
+function addNotch(f, db) {
+  const now = performance.now(), ex = notches.find(n => Math.abs(n.f - f) < f * 0.02);
+  if (ex && now - ex.t < 1000) return;
+  if (ex) ex.t = now;
+  howlEvents = howlEvents.filter(x => now - x < 5000); howlEvents.push(now);
+  log(`Hú ở ${f.toFixed(0)} Hz (${db.toFixed(0)} dB)` + (fsOn ? ` · lệch ${$('fsHz').value} Hz` : ''));
+  if ($('howlGuard').checked && howlEvents.length >= 4) { howlEvents = []; howlCut(); return; }
+  if (!$('notchOn').checked) return;
+  if (ex) { ex.node.Q.value = Math.max(8, ex.node.Q.value * 0.7); return; }
+  if (notches.length >= 12) notches.shift();
+  const node = ctx.createBiquadFilter(); node.type = 'notch'; node.frequency.value = f; node.Q.value = 20;
+  notches.push({ f, node, t: now }); relink();
+}
+$('notchOn').onchange = e => { if (!e.target.checked) { notches = []; if (notchIn) relink(); } };
+function howlCut() {
+  monitoring = false; setMon(); $('monBtn').classList.remove('on');
+  say(`Bị hú nên đã tắt nghe giọng. Giảm âm lượng${fsOn ? ', tăng độ lệch chống hú' : ', bật Chống hú trong Cài đặt'}, hoặc dùng tai nghe.`, 'bad');
+  log('Tự tắt do hú · âm lượng ' + $('monVol').value);
+}
+
+// Đo độ trễ
+let latClicks = [];
+$('latBtn').onclick = () => {
+  unlock(); measuring = true; setMon(); $('latBtn').disabled = true; $('latRes').textContent = 'Đang đo…';
+  const sr = ctx.sampleRate;
+  latClicks = [0, 1, 2, 3, 4].map(k => Math.round((0.5 + k * 0.6) * sr));
+  latNode.port.postMessage({ total: Math.round(3.6 * sr), clicks: latClicks, clickLen: Math.round(0.002 * sr) });
+};
+function finishLatency(buf) {
+  measuring = false; setMon(); $('latBtn').disabled = false;
+  const sr = ctx.sampleRate, res = [];
+  for (const c of latClicks) {
+    let floor = 0;
+    for (let i = c - Math.round(0.1 * sr); i < c; i++) floor = Math.max(floor, Math.abs(buf[i]));
+    const thr = Math.max(floor * 4, 0.01), end = c + Math.round(0.5 * sr);
+    for (let i = c; i < end; i++) if (Math.abs(buf[i]) > thr) { res.push((i - c) / sr * 1000); break; }
+  }
+  if (res.length < 3) { $('latRes').innerHTML = '<span class="bad">Mic không nghe thấy tiếng tách. Áp sát hơn, tăng âm lượng.</span>'; log('Đo trễ thất bại: ' + res.length + '/5'); return; }
+  res.sort((a, b) => a - b);
+  const med = res[res.length >> 1]; lastLatency = med.toFixed(0);
+  const v = med <= 25 ? ['ok', 'tốt'] : med <= 45 ? ['warn', 'hơi vọng'] : ['bad', 'quá trễ'];
+  $('latRes').innerHTML = `<b class="${v[0]}">${lastLatency} ms · ${v[1]}</b>`;
+  log(`Độ trễ: ${med.toFixed(1)} ms · ${res.map(x => x.toFixed(1)).join(', ')}`);
+}
+
+// Cao độ (YIN)
+const tbuf = new Float32Array(2048);
+function detectPitch(buf, sr) {
+  const W = 1024, maxTau = Math.min(1024, Math.ceil(sr / 55)), minTau = Math.floor(sr / 1200);
+  let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+  rms = Math.sqrt(rms / buf.length);
+  if (rms < 0.01) return { rms, f: 0 };
+  const d = new Float32Array(maxTau); let sum = 0;
+  for (let tau = 1; tau < maxTau; tau++) { let s = 0; for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + tau]; s += x * x; } sum += s; d[tau] = s * tau / (sum || 1); }
+  let tau = -1;
+  for (let t = minTau; t < maxTau - 1; t++) if (d[t] < 0.15) { while (t + 1 < maxTau - 1 && d[t + 1] < d[t]) t++; tau = t; break; }
+  if (tau < 1) return { rms, f: 0 };
+  const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
+  return { rms, f: sr / (den ? tau + (a - c) / (2 * den) : tau) };
+}
+const hist = [], cv = $('graph'), g = cv.getContext('2d');
+let center = 60, W = 0, H = 0;
+function sizeCanvas() {
+  const dpr = window.devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+function tick() {
+  requestAnimationFrame(tick);
+  if (document.hidden) return;
+  analyser.getFloatTimeDomainData(tbuf);
+  const { rms, f } = detectPitch(tbuf, ctx.sampleRate);
+  $('meterFill').style.width = Math.min(100, rms * 400) + '%';
+  if (monitoring && $('howlGuard').checked && rms > 0.3) {
+    if (!loudSince) loudSince = performance.now(); else if (performance.now() - loudSince > 1200) { loudSince = 0; howlCut(); }
+  } else loudSince = 0;
+  if (monitoring && !measuring) howlScan();
+  const now = performance.now() / 1000;
+  if (f > 60 && f < 1200) {
+    const midi = 69 + 12 * Math.log2(f / 440), r = Math.round(midi), c = Math.round((midi - r) * 100);
+    $('note').textContent = NOTE[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
+    $('cents').textContent = (c > 0 ? '+' : '') + c;
+    $('cents').className = Math.abs(c) <= 15 ? 'ok' : Math.abs(c) <= 30 ? 'warn' : 'bad';
+    $('hz').textContent = f.toFixed(1) + ' Hz';
+    $('mark').style.left = (50 + c) + '%';
+    hist.push({ t: now, midi });
+    center += (midi - center) * 0.05;
+  }
+  while (hist.length && hist[0].t < now - 6) hist.shift();
+  draw(now);
+}
+function draw(now) {
+  g.clearRect(0, 0, W, H);
+  const span = 14, lo = center - span / 2, y = m => H - (m - lo) / span * H;
+  g.font = '11px -apple-system, sans-serif';
+  for (let m = Math.ceil(lo); m <= lo + span; m++) {
+    const nat = !NOTE[((m % 12) + 12) % 12].includes('#');
+    g.strokeStyle = m % 12 === 0 ? '#3a424d' : nat ? '#232830' : '#191c21';
+    g.beginPath(); g.moveTo(0, y(m)); g.lineTo(W, y(m)); g.stroke();
+    if (nat) { g.fillStyle = '#6c7580'; g.fillText(NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1), 4, y(m) - 2); }
+  }
+  g.fillStyle = '#4fc3a1';
+  for (const p of hist) g.fillRect(W - (now - p.t) / 6 * W - 2, y(p.midi) - 2, 4, 4);
+}
+
+// Thu âm: ghi thẳng luồng mic (Safari hay lỗi khi ghi qua MediaStreamDestination), ưu tiên mp4.
+let rec, chunks = [], recT0;
+$('recBtn').onclick = () => {
+  if (rec && rec.state === 'recording') { rec.stop(); return; }
+  if (!window.MediaRecorder) { say('Máy chưa hỗ trợ thu âm, cần iOS 14.5 trở lên.', 'bad'); return; }
+  $('playback').pause();
+  const mime = MediaRecorder.isTypeSupported ? (['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '') : '';
+  chunks = [];
+  try { rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+  catch (e) { say('Không thu âm được: ' + e.message, 'bad'); log('MediaRecorder lỗi: ' + e.message); return; }
+  rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    $('recBtn').classList.remove('rec'); $('recBtn').querySelector('span').textContent = 'Thu âm';
+    const sec = ((performance.now() - recT0) / 1000).toFixed(1), size = chunks.reduce((a, c) => a + c.size, 0);
+    log(`Thu xong ${sec} s, ${(size / 1024).toFixed(0)} KB, ${rec.mimeType}`);
+    if (!chunks.length) { say('Không thu được gì, thử lại.', 'bad'); return; }
+    $('playback').src = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || mime || 'audio/mp4' }));
+    $('playBtn').disabled = false; say(`Đã thu ${sec} giây. Bấm Nghe lại.`);
+  };
+  rec.start(1000); recT0 = performance.now();
+  $('recBtn').classList.add('rec'); $('recBtn').querySelector('span').textContent = 'Dừng';
+  say('Đang thu…');
+};
+const pb = $('playback');
+$('playBtn').onclick = () => { if (pb.paused) { pb.currentTime = 0; pb.play().catch(e => say('Không phát được: ' + e.message, 'bad')); } else pb.pause(); };
+pb.onplay = () => { $('playBtn').classList.add('on'); $('playBtn').querySelector('span').textContent = 'Dừng'; };
+pb.onpause = pb.onended = () => { $('playBtn').classList.remove('on'); $('playBtn').querySelector('span').textContent = 'Nghe lại'; };
+
+// Nhạc nền
+const mu = $('music');
+$('musicFile').onchange = e => { const f = e.target.files[0]; if (!f) return; mu.src = URL.createObjectURL(f); $('musicBtn').disabled = false; say('Đã chọn nhạc: ' + f.name); };
+$('musicBtn').onclick = () => {
+  unlock();
+  if (!musicSrc && musicGain) { try { musicSrc = ctx.createMediaElementSource(mu); musicSrc.connect(musicGain); } catch (e) { log('Nối nhạc lỗi: ' + e.message); } }
+  if (mu.paused) mu.play().catch(e => say('Không phát được nhạc: ' + e.message, 'bad')); else mu.pause();
+};
+mu.onplay = () => $('musicBtn').classList.add('on');
+mu.onpause = mu.onended = () => $('musicBtn').classList.remove('on');
+$('musicVol').oninput = e => { if (musicGain) musicGain.gain.value = +e.target.value; };
+
+// Cài đặt và nhật ký
+$('gear').onclick = () => { $('sheet').hidden = false; };
+$('close').onclick = () => { $('sheet').hidden = true; };
+$('sheet').onclick = e => { if (e.target.id === 'sheet') $('sheet').hidden = true; };
+$('copyBtn').onclick = async () => {
+  const text = `=== KẾT QUẢ TEST HỌC HÁT (iPhone) ===\nĐộ trễ: ${lastLatency != null ? lastLatency + ' ms' : 'chưa đo'}\n${LOG}`;
+  try { await navigator.clipboard.writeText(text); $('copyInfo').textContent = 'Đã chép, dán vào khung chat.'; }
+  catch (_) {
+    const ta = document.createElement('textarea'); ta.value = text; ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy'); ta.remove();
+    $('copyInfo').textContent = ok ? 'Đã chép, dán vào khung chat.' : 'Không chép được.';
+  }
+};
+}
+</script>
+</body>
+</html>
