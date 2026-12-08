@@ -485,7 +485,7 @@ function finishLatency(buf) {
 // Cao độ (YIN)
 const tbuf = new Float32Array(2048);
 function detectPitch(buf, sr) {
-  const W = 1024, maxTau = Math.min(1024, Math.ceil(sr / 55)), minTau = Math.floor(sr / 1200);
+  const W = 1024, maxTau = Math.min(1024, Math.ceil(sr / 55)), minTau = Math.max(2, Math.floor(sr / 4300)); // dò tới ~C8 (4186 Hz)
   let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
   rms = Math.sqrt(rms / buf.length);
   if (rms < 0.01) return { rms, f: 0 };
@@ -524,7 +524,7 @@ function tick() {
   } else loudSince = 0;
   if (monitoring && !measuring) howlScan();
   const now = performance.now() / 1000;
-  if (f > 60 && f < 1200) {
+  if (f > 60 && f < 4300) {
     const midi = 69 + 12 * Math.log2(f / 440), r = Math.round(midi), c = Math.round((midi - r) * 100);
     $('note').textContent = NOTE[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
     $('cents').textContent = (c > 0 ? '+' : '') + c;
