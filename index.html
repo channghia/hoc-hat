@@ -95,7 +95,7 @@
     <div class="r"><label><input type="checkbox" id="aec">Khử vọng của máy (giọng có thể méo)</label></div>
     <div class="r"><span>Nhạc nền</span><input id="musicFile" type="file" accept="audio/*"></div>
     <div class="r"><span>Mức nhạc</span><input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.6"></div>
-    <div class="r"><span>Độ trễ</span><button class="b" id="latBtn" disabled>Đo</button><span id="latRes" class="small">Tháo tai nghe, áp mic sát loa tai nghe rồi bấm Đo.</span></div>
+    <div class="r"><span>Độ trễ</span><button class="b" id="latBtn" disabled>Đo</button><span id="latRes" class="small">Đo đúng đường đang dùng: có tai nghe thì áp mic sát loa tai nghe; dùng loa ngoài thì cứ để máy như khi hát.</span></div>
     <div class="r"><span>Gửi kết quả</span><button class="b" id="copyBtn">Sao chép nhật ký</button><span id="copyInfo" class="small"></span></div>
     <p class="small" style="margin:2px 0 0">Mở bằng Safari, không mở trong Zalo/Messenger. Dùng tai nghe có dây (qua đầu chuyển Lightning), Bluetooth trễ quá nhiều. Nghe qua loa ngoài dễ hú: bật Chống hú 4–6 Hz, để giọng nhỏ.</p>
   </div>
@@ -127,7 +127,7 @@ function say(text, kind, action) {
 const WORKLET = `
 class Lat extends AudioWorkletProcessor {
   constructor() { super(); this.on = false;
-    this.port.onmessage = e => { this.total = e.data.total; this.clicks = e.data.clicks; this.clickLen = e.data.clickLen; this.buf = new Float32Array(this.total); this.pos = 0; this.on = true; }; }
+    this.port.onmessage = e => { this.total = e.data.total; this.clicks = e.data.clicks; this.sig = e.data.sig; this.buf = new Float32Array(this.total); this.pos = 0; this.on = true; }; }
   process(inputs, outputs) {
     if (!this.on) return true;
     const inp = inputs[0] && inputs[0][0], out = outputs[0], n = out[0].length;
@@ -135,7 +135,7 @@ class Lat extends AudioWorkletProcessor {
       const p = this.pos + i; if (p >= this.total) break;
       this.buf[p] = inp ? inp[i] : 0;
       let v = 0;
-      for (const c of this.clicks) { const d = p - c; if (d >= 0 && d < this.clickLen) v = 0.9 * Math.sin(2 * Math.PI * d * 3000 / sampleRate); }
+      for (const c of this.clicks) { const d = p - c; if (d >= 0 && d < this.sig.length) v = this.sig[d]; }
       for (const ch of out) ch[i] = v;
     }
     this.pos += n;
@@ -340,29 +340,60 @@ function howlCut() {
   log('Tự tắt do hú · âm lượng ' + $('monVol').value);
 }
 
-// Đo độ trễ
-let latClicks = [];
-$('latBtn').onclick = () => {
+// Đo độ trễ: phát một tiếng quét tần số ngắn rồi tìm nó trong tiếng mic bằng tương quan chéo.
+// Cách này bền hơn ngưỡng biên độ: không bị lẫn tiếng vọng hay tiếng ồn, và cho biết độ tin cậy.
+let latClicks = [], chirp = null, aecWasOn = false;
+function makeChirp(sr) {
+  const n = Math.round(0.012 * sr), c = new Float32Array(n), f0 = 800, f1 = 5000;
+  for (let i = 0; i < n; i++) {
+    const t = i / sr, T = n / sr, ph = 2 * Math.PI * (f0 * t + (f1 - f0) * t * t / (2 * T));
+    c[i] = 0.9 * Math.sin(ph) * Math.sin(Math.PI * i / n) ** 2;
+  }
+  return c;
+}
+$('latBtn').onclick = async () => {
   unlock(); measuring = true; setMon(); $('latBtn').disabled = true; $('latRes').textContent = 'Đang đo…';
-  const sr = ctx.sampleRate;
-  latClicks = [0, 1, 2, 3, 4].map(k => Math.round((0.5 + k * 0.6) * sr));
-  latNode.port.postMessage({ total: Math.round(3.6 * sr), clicks: latClicks, clickLen: Math.round(0.002 * sr) });
+  // Khử vọng của máy sẽ xoá chính tiếng đo, nên tạm tắt khi đo.
+  aecWasOn = $('aec').checked;
+  if (aecWasOn) { $('aec').checked = false; log('Tạm tắt khử vọng để đo'); await start($('devices').value || undefined); await new Promise(r => setTimeout(r, 400)); }
+  const sr = ctx.sampleRate; chirp = makeChirp(sr);
+  latClicks = [0, 1, 2, 3, 4, 5].map(k => Math.round((0.4 + k * 0.7) * sr));
+  latNode.port.postMessage({ total: Math.round(4.7 * sr), clicks: latClicks, sig: chirp });
 };
 function finishLatency(buf) {
-  measuring = false; setMon(); $('latBtn').disabled = false;
-  const sr = ctx.sampleRate, res = [];
+  const sr = ctx.sampleRate, L = chirp.length, maxLag = Math.round(0.6 * sr), res = [], weak = [];
+  let eC = 0; for (let i = 0; i < L; i++) eC += chirp[i] * chirp[i];
   for (const c of latClicks) {
-    let floor = 0;
-    for (let i = c - Math.round(0.1 * sr); i < c; i++) floor = Math.max(floor, Math.abs(buf[i]));
-    const thr = Math.max(floor * 4, 0.01), end = c + Math.round(0.5 * sr);
-    for (let i = c; i < end; i++) if (Math.abs(buf[i]) > thr) { res.push((i - c) / sr * 1000); break; }
+    const r = new Float32Array(maxLag);
+    let best = 0, bi = -1;
+    for (let lag = 0; lag < maxLag; lag++) {
+      const o = c + lag; if (o + L > buf.length) break;
+      let s = 0; for (let i = 0; i < L; i++) s += buf[o + i] * chirp[i];
+      r[lag] = Math.abs(s); if (r[lag] > best) { best = r[lag]; bi = lag; }
+    }
+    const sorted = Array.from(r).sort((x, y) => x - y), med = sorted[sorted.length >> 1] || 1e-9;
+    const ratio = best / med;
+    // Đỉnh đầu tiên đủ mạnh (≥ 50% đỉnh lớn nhất) là đường thẳng loa → mic; các đỉnh sau là tiếng vọng.
+    let first = bi; for (let lag = 0; lag < bi; lag++) if (r[lag] >= 0.5 * best) { first = lag; break; }
+    if (ratio >= 10 && bi >= 0) res.push(first / sr * 1000); else weak.push(ratio.toFixed(1));
   }
-  if (res.length < 3) { $('latRes').innerHTML = '<span class="bad">Mic không nghe thấy tiếng tách. Áp sát hơn, tăng âm lượng.</span>'; log('Đo trễ thất bại: ' + res.length + '/5'); return; }
+  measuring = false; setMon(); $('latBtn').disabled = false;
+  if (aecWasOn) { $('aec').checked = true; start($('devices').value || undefined); log('Bật lại khử vọng'); }
+  // Giữ nhóm kết quả trùng nhau nhiều nhất (lệch ≤ 2 ms); lần lạc nhóm là do tiếng ồn.
+  const all = res.slice();
+  let grp = [];
+  for (const x of res) { const g = res.filter(y => Math.abs(y - x) <= 2); if (g.length > grp.length) grp = g; }
+  res.length = 0; res.push(...grp);
+  if (res.length < 3) {
+    $('latRes').innerHTML = '<span class="bad">Mic không nghe rõ tiếng đo. Tăng âm lượng máy, để yên lặng rồi đo lại.</span>';
+    log(`Đo trễ thất bại: ${res.length}/6 khớp nhau · các lần đo ${all.map(x => x.toFixed(1)).join(', ')} · đỉnh yếu ${weak.join(', ')}`); return;
+  }
   res.sort((a, b) => a - b);
-  const med = res[res.length >> 1]; lastLatency = med.toFixed(0);
-  const v = med <= 25 ? ['ok', 'tốt'] : med <= 45 ? ['warn', 'hơi vọng'] : ['bad', 'quá trễ'];
-  $('latRes').innerHTML = `<b class="${v[0]}">${lastLatency} ms · ${v[1]}</b>`;
-  log(`Độ trễ: ${med.toFixed(1)} ms · ${res.map(x => x.toFixed(1)).join(', ')}`);
+  const med = res[res.length >> 1], spread = res[res.length - 1] - res[0];
+  lastLatency = med.toFixed(0);
+  const v = med <= 25 ? ['ok', 'tốt'] : med <= 45 ? ['warn', 'hơi vọng'] : ['bad', 'quá trễ để nghe trực tiếp'];
+  $('latRes').innerHTML = `<b class="${v[0]}">${lastLatency} ms · ${v[1]}</b>` + (spread > 15 ? ' <span class="small">(các lần lệch nhau, nên đo lại)</span>' : '');
+  log(`Độ trễ: ${med.toFixed(1)} ms · khớp ${res.length}/6 · tất cả ${all.map(x => x.toFixed(1)).join(', ')}` + (weak.length ? ` · ${weak.length} lần yếu` : ''));
 }
 
 // Cao độ (YIN)
