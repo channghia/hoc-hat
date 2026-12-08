@@ -333,13 +333,23 @@ async function speakerMode() {
   log('Chế độ loa ngoài: bật khử vọng, chống hú 5 Hz, âm lượng giọng ≤ 0,5');
   if (!fsOn) { fsOn = true; $('fsHz').value = 5; $('fsBtn').textContent = 'Bật'; $('fsBtn').classList.add('on'); setShift(); }
   if (+$('monVol').value > 0.5) { $('monVol').value = 0.5; showVol(); setMon(); }
-  if (!$('aec').checked) { $('aec').checked = true; await start($('devices').value || undefined); }
-  say('Không có tai nghe: đã bật khử vọng, chống hú và giảm âm lượng. Qua loa vẫn sẽ nghe hơi vọng.');
+  aecAuto = true; await syncAec();
+  say('Không có tai nghe: đã bật chống hú và giảm âm lượng. Khử vọng chỉ tự bật khi nghe giọng qua loa.');
+}
+// Khử vọng của iPhone cắt giọng thành từng mẩu (thấy rõ trong bản thu), nên chỉ bật khi thật cần:
+// đang nghe giọng qua loa ngoài. Chỉ thu âm, hoặc dùng tai nghe, thì tắt để giọng liền mạch.
+let aecAuto = false, aecBusy = false;
+async function syncAec() {
+  if (!aecAuto || aecBusy || (rec && rec.state === 'recording')) return;
+  const want = !!(monitoring && onSpk);
+  if ($('aec').checked === want) return;
+  aecBusy = true; $('aec').checked = want; log('Khử vọng tự động: ' + (want ? 'bật' : 'tắt'));
+  try { await start($('devices').value || undefined); } finally { aecBusy = false; }
 }
 $('go').onclick = () => { unlock(); start(); };
 $('devices').onchange = e => { unlock(); start(e.target.value); };
 $('ns').onchange = e => { log('Lọc ồn của máy: ' + e.target.checked); if (stream) { unlock(); start($('devices').value || undefined); } };
-$('aec').onchange = e => { log('Khử vọng: ' + e.target.checked); if (stream) { unlock(); start($('devices').value || undefined); } };
+$('aec').onchange = e => { aecAuto = false; log('Khử vọng (tự chọn): ' + e.target.checked); if (stream) { unlock(); start($('devices').value || undefined); } };
 
 // Nghe trực tiếp
 function setMon() {
@@ -352,6 +362,7 @@ $('monBtn').onclick = () => {
   unlock(); monitoring = !monitoring; setMon();
   $('monBtn').classList.toggle('on', monitoring);
   log('Nghe trực tiếp: ' + (monitoring ? 'bật' : 'tắt'));
+  syncAec();
 };
 $('monVol').oninput = () => { showVol(); setMon(); };
 $('revVol').oninput = setMon;
@@ -544,6 +555,7 @@ $('recBtn').onclick = () => {
   catch (e) { say('Không thu âm được: ' + e.message, 'bad'); log('MediaRecorder lỗi: ' + e.message); return; }
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
+    setTimeout(syncAec, 0);
     $('recBtn').classList.remove('rec'); $('recBtn').querySelector('span').textContent = 'Thu âm';
     const sec = ((performance.now() - recT0) / 1000).toFixed(1), size = chunks.reduce((a, c) => a + c.size, 0);
     log(`Thu xong ${sec} s, ${(size / 1024).toFixed(0)} KB, ${rec.mimeType}`);
