@@ -230,7 +230,12 @@ async function build() {
   limiter = ctx.createDynamicsCompressor();
   // Nén nhẹ cho giọng dày và to hơn, rồi giới hạn cứng ở -1,5 dBFS để tăng lên 400% vẫn không vỡ tiếng.
   limiter.threshold.value = -1.5; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.1;
-  limiter.connect(ctx.destination);
+  // Trần an toàn cho tai: mọi tiếng phát ra (giọng, vang, nhạc) không vượt -6 dBFS, dù kéo thanh tới đâu.
+  const safety = ctx.createDynamicsCompressor();
+  safety.threshold.value = -6; safety.knee.value = 0; safety.ratio.value = 20; safety.attack.value = 0.001; safety.release.value = 0.1;
+  const ceil = ctx.createGain(); ceil.gain.value = 0.5;
+  safety.connect(ceil); ceil.connect(ctx.destination);
+  limiter.connect(safety);
   const comp = ctx.createDynamicsCompressor();
   comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = 0.003; comp.release.value = 0.2;
   comp.connect(limiter);
@@ -252,7 +257,7 @@ async function build() {
   notchOut.connect(fsNode); fsNode.connect(duck); setShift();
   latNode = new AudioWorkletNode(ctx, 'lat', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
   latNode.connect(ctx.destination); latNode.port.onmessage = e => finishLatency(e.data);
-  musicGain = ctx.createGain(); musicGain.gain.value = +$('musicVol').value; musicGain.connect(ctx.destination);
+  musicGain = ctx.createGain(); musicGain.gain.value = +$('musicVol').value; musicGain.connect(safety);
   new ResizeObserver(sizeCanvas).observe($('graphBox')); sizeCanvas();
   requestAnimationFrame(tick);
 }
@@ -317,7 +322,6 @@ function setRoute(spk) {
 }
 function showVol() {
   const v = +$('monVol').value; $('volVal').textContent = Math.round(v * 100) + '%';
-  $('volVal').style.color = v > 2.5 ? 'var(--warn)' : 'var(--text)';
 }
 navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => {
   if (!ready) return;
@@ -351,7 +355,7 @@ $('monBtn').onclick = () => {
 };
 $('monVol').oninput = () => { showVol(); setMon(); };
 $('revVol').oninput = setMon;
-$('monVol').onchange = () => { log('Âm lượng giọng: ' + Math.round($('monVol').value * 100) + '%'); if (+$('monVol').value > 2.5) say('Âm lượng rất lớn: hạ âm lượng tổng của iPhone xuống trước, rồi mới tăng ở đây, để bảo vệ tai.', 'warn'); };
+$('monVol').onchange = () => { log('Âm lượng giọng: ' + Math.round($('monVol').value * 100) + '%'); };
 
 // Chống hú
 function setShift() {
