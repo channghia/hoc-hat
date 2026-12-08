@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Phát âm khi hát</title>
+<style>
+  :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  body { background: var(--bg); color: var(--text); font: 16px/1.4 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; gap: 10px; }
+  header b { font-size: 17px; flex: 1; }
+  .icon { width: 44px; height: 44px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--text); display: grid; place-items: center; padding: 0; text-decoration: none; }
+  .icon svg { width: 22px; height: 22px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 12px; cursor: pointer; touch-action: manipulation; color: var(--text); }
+  #speed { min-height: 44px; padding: 0 14px; background: var(--card); border: 1px solid var(--line); font-size: 14px; border-radius: 22px; }
+  #songsLink { min-height: 44px; padding: 0 14px; background: var(--acc); color: #0c1512; font-size: 14px; font-weight: 600; border-radius: 22px; display: grid; place-items: center; text-decoration: none; }
+  #speed.on { background: var(--acc); color: #0c1512; border-color: var(--acc); }
+  #langs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; background: var(--card); padding: 4px; border-radius: 14px; }
+  #langs button { min-height: 44px; background: transparent; font-size: 15px; color: var(--dim); border-radius: 10px; }
+  #langs button.on { background: var(--acc); color: #0c1512; }
+  #secs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 0 0 auto; }
+  #secs::-webkit-scrollbar { display: none; }
+  #secs button { flex: 0 0 auto; min-height: 36px; padding: 0 14px; background: transparent; border: 1px solid var(--line); color: var(--dim); font-size: 14px; border-radius: 18px; }
+  #secs button.on { border-color: var(--acc); color: var(--acc); }
+  #list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 8px; padding-bottom: 4px; }
+  .tip { font-size: 14px; color: var(--dim); background: #101215; border-left: 3px solid var(--warn); border-radius: 8px; padding: 8px 10px; }
+  .tip b { color: var(--text); }
+  .it { display: flex; gap: 10px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+  .it:active, .it.play { border-color: var(--acc); }
+  .it .w { flex: 0 0 auto; min-width: 64px; text-align: center; }
+  .it .t { font-size: 26px; font-weight: 600; line-height: 1.15; }
+  .it .r { font-size: 13px; color: var(--acc); }
+  .it .d { flex: 1; font-size: 14px; }
+  .it .d i { font-style: normal; color: var(--warn); }
+  .it .mic { flex: 0 0 44px; height: 44px; border-radius: 50%; background: #14161a; border: 1px solid var(--line); display: grid; place-items: center; padding: 0; position: relative; color: var(--acc); }
+  .it .mic svg { width: 20px; height: 20px; color: var(--acc); }
+  .it .mic span { position: absolute; bottom: -6px; right: -6px; min-width: 22px; height: 18px; border-radius: 9px; background: var(--acc); color: #0c1512; font-size: 11px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; z-index: 9; }
+  .sheet[hidden] { display: none; }
+  .panel { width: 100%; max-height: 100%; overflow: auto; background: var(--card); border-radius: 18px 18px 0 0; padding: 16px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 10px; }
+  .panel .big { font-size: 34px; font-weight: 700; text-align: center; }
+  .panel .score { font-size: 56px; font-weight: 800; text-align: center; line-height: 1; font-variant-numeric: tabular-nums; }
+  .panel .score small { font-size: 18px; color: var(--dim); font-weight: 600; }
+  .panel .st { color: var(--dim); font-size: 14px; text-align: center; }
+  .panel .st.bad { color: var(--bad); }
+  .panel .row { display: flex; justify-content: space-between; font-size: 15px; } .panel .row span { color: var(--dim); }
+  .panel .heard { font-size: 20px; text-align: center; background: #14161a; border-radius: 10px; padding: 8px; }
+  .panel canvas { width: 100%; height: 110px; background: #14161a; border-radius: 10px; }
+  .panel .tones { display: flex; justify-content: space-around; text-align: center; font-size: 20px; }
+  .panel .tones small { display: block; font-size: 12px; color: var(--dim); }
+  .meter { height: 8px; background: #14161a; border-radius: 4px; overflow: hidden; } .meter .lv { height: 100%; width: 0; background: var(--acc); }
+  .acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  .act { min-height: 50px; background: #333a44; font-size: 15px; }
+  .act.again, .act.stop { background: var(--acc); color: #0c1512; }
+  .act.ghost { background: transparent; color: var(--dim); min-height: 40px; }
+  .it .d small { display: block; color: var(--dim); font-size: 13px; margin-top: 2px; }
+  #say { display: flex; gap: 8px; }
+  #say input { flex: 1; font: inherit; font-size: 16px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; min-height: 48px; }
+  #say button { min-width: 64px; min-height: 48px; background: var(--acc); color: #0c1512; }
+  #warn { font-size: 13px; color: var(--warn); }
+  #warn:empty { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a class="icon" href="./" aria-label="Về app học hát"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <b>Phát âm</b>
+    <a id="songsLink" href="./luyen-bai.html">Luyện bài</a>
+    <button id="speed" aria-pressed="false">Đọc chậm</button>
+  </header>
+  <div id="langs"></div>
+  <div id="secs"></div>
+  <div id="warn"></div>
+  <div id="list"></div>
+  <form id="say" autocomplete="off">
+    <input id="sayText" placeholder="Dán một câu lời bài hát để nghe" enterkeyhint="go">
+    <button type="submit">Nghe</button>
+  </form>
+</div>
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel"></div></div>
+
+<script>
+// Mỗi mục: [chữ, phiên âm, đọc gần giống (tiếng Việt), mẹo]. Mục bắt đầu bằng "!" là ghi chú.
+const DATA = {
+  zh: { name: 'Trung', voice: 'zh-CN', ph: 'Dán câu tiếng Trung, ví dụ 我爱你',
+    secs: {
+      'Thanh điệu': [
+        '!Khi hát, <b>giai điệu thay cho thanh điệu</b>. Đừng cố uốn giọng theo dấu, hãy đọc rõ phụ âm đầu và vần. Phần này để bạn đọc lời cho đúng trước khi hát.',
+        ['妈', 'mā', 'Thanh 1: cao và bằng', 'Như "ma" giữ giọng cao, đều.'],
+        ['麻', 'má', 'Thanh 2: đi lên', 'Gần dấu sắc, từ trung lên cao.'],
+        ['马', 'mǎ', 'Thanh 3: xuống thấp', 'Gần dấu hỏi. Nói nhanh thường chỉ hạ thấp, không cần vòng lên.'],
+        ['骂', 'mà', 'Thanh 4: rơi mạnh', 'Từ cao rơi xuống dứt khoát, gần dấu huyền nhưng bắt đầu cao.'],
+        ['吗', 'ma', 'Thanh nhẹ', 'Ngắn, nhẹ. Khi hát các chữ 的 了 吗 hát nhẹ, không nhấn.'],
+      ],
+      'Phụ âm': [
+        '!Lỗi hay gặp nhất của người Việt: đọc b, d, g có rung như tiếng Việt. Trong tiếng Trung <b>b d g không rung</b>, còn <b>p t k bật hơi mạnh</b>.',
+        ['爸 · 怕', 'bà · pà', '"p" nhẹ · "p" bật hơi', 'Đặt tay trước miệng: 怕 phải thấy luồng hơi, 爸 thì không.'],
+        ['大 · 他', 'dà · tā', '"t" · "th"', 'd giống "t" tiếng Việt, t giống "th" tiếng Việt.'],
+        ['哥 · 可', 'gē · kě', '"c" · "c" bật hơi', 'k là "c" kèm hơi, không phải "kh".'],
+        ['好', 'hǎo', 'gần "khảo"', 'h đọc ở cuống họng, gần "kh" tiếng Việt.'],
+        ['知', 'zhī', 'gần "trư" cong lưỡi', 'Cong đầu lưỡi lên chạm vòm, không bật hơi.'],
+        ['吃', 'chī', 'gần "trư" + hơi', 'Như zh nhưng bật hơi mạnh.'],
+        ['是', 'shì', 'gần "sư" cong lưỡi', 'Cong lưỡi như zh, cho hơi thoát ra.'],
+        ['日 · 人', 'rì · rén', 'gần "rư", "rân"', 'Cong lưỡi như sh nhưng có rung. Không rung lưỡi kiểu "r" miền Nam.'],
+        ['在', 'zài', 'gần "chai" lưỡi phẳng', 'Đầu lưỡi sau răng trên, như "ts" không hơi.'],
+        ['菜', 'cài', '"ts" bật hơi', 'Như z nhưng thổi hơi mạnh. Không đọc thành "cai".'],
+        ['三', 'sān', '"xan"', 'Như "x" tiếng Việt.'],
+        ['家', 'jiā', 'gần "chia"', 'Mặt lưỡi áp vòm, môi dẹt.'],
+        ['去', 'qù', 'gần "chuy" + hơi', 'Như j nhưng bật hơi. Vần là ü, không phải u.'],
+        ['心', 'xīn', 'gần "xin"', 'Lưỡi phẳng, môi dẹt, nghe mềm hơn "x" tiếng Việt.'],
+        ['风', 'fēng', '"phâng"', 'f như "ph".'],
+      ],
+      'Vần': [
+        '!Sau j q x y, chữ <b>u thật ra là ü</b>: 去 qù, 雨 yǔ, 云 yún, 远 yuǎn đều đọc ü.',
+        ['雨', 'yǔ', 'giữa "uy" và "i"', 'ü: lưỡi đọc "i" nhưng môi chúm tròn như "u". Giữ môi tròn suốt.'],
+        ['绿', 'lǜ', 'ü sau l, n', 'Viết rõ hai chấm. Khác 路 lù.'],
+        ['是 · 字', 'shì · zì', 'gần "ư"', '-i sau zh ch sh r z c s không đọc "i" mà giữ lưỡi, gần "ư".'],
+        ['歌', 'gē', 'giữa "ơ" và "ưa"', 'e đơn: miệng không tròn, lưỡi lùi sau. Không đọc "e".'],
+        ['人 · 风', 'rén · fēng', '"rân" · "phâng"', 'en = ân, eng = âng.'],
+        ['天', 'tiān', '"thiên"', 'ian đọc "iên", không đọc "ian".'],
+        ['心 · 星', 'xīn · xīng', '-n · -ng', 'Cuối câu hay rơi vào hai vần này. Đóng đúng n hoặc ng ở cuối nốt.'],
+        ['我', 'wǒ', '"uổ"', 'uo: "u" lướt sang "ô/ơ".'],
+        ['走', 'zǒu', '"chẩu"', 'ou đọc "âu".'],
+        ['美', 'měi', '"mẩy"', 'ei đọc "ây".'],
+        ['对', 'duì', '"tuây"', 'ui = uei, có "ê" ẩn ở giữa.'],
+        ['六', 'liù', '"liêu"', 'iu = iou, có "ô" ẩn ở giữa.'],
+        ['春', 'chūn', '"truân"', 'un = uen, có "ơ" ẩn.'],
+        ['远', 'yuǎn', 'gần "doén" với ü', 'yuan = ü + en, không đọc "doan".'],
+        ['儿', 'ér', '"ơ" cong lưỡi', 'Đọc "ơ" rồi cong đầu lưỡi lên.'],
+      ],
+      'Nhả chữ': [
+        '!Người Trung dạy hát theo 3 phần của chữ: <b>đầu chữ</b> (phụ âm, nhanh và rõ), <b>bụng chữ</b> (nguyên âm chính, ngân dài), <b>đuôi chữ</b> (khép vần, chỉ ở cuối nốt).',
+        ['爱', 'ài', 'ngân "a", cuối mới "i"', 'Đừng chuyển sang "i" quá sớm, tiếng sẽ bị bẹt.'],
+        ['想', 'xiǎng', 'x → ngân "a" → ng', 'i chỉ lướt qua. Khép "ng" ngay trước khi hết nốt.'],
+        ['天', 'tiān', 't → ngân "iê/a" → n', 'Giữ miệng mở khi ngân, đóng n ở cuối.'],
+        ['我', 'wǒ', 'ngân "ô/ơ"', 'Chữ mở, ngân thoải mái.'],
+        ['心', 'xīn', 'ngân "i" → n nhẹ', 'Nốt cao thì mở miệng hơn một chút, đừng ép "i" quá hẹp.'],
+        ['梦', 'mèng', 'ngân "â" → ng', 'eng ngân "â", không ngân "ng".'],
+        ['了 · 的', 'le · de', 'nhẹ, ngắn', 'Thường rơi vào nốt yếu. Hát nhẹ, đừng nhấn.'],
+        '!Câu luyện: chọn chế độ <b>Đọc chậm</b>, nghe từng chữ, rồi hát từng chữ trên một nốt dài trong app chính.',
+      ],
+      'Từ hay gặp': [
+        ['我爱你', 'wǒ ài nǐ', '"uổ ai nỉ"', '爱 ngân "a", cuối mới khép "i".'],
+        ['想你', 'xiǎng nǐ', '"xiáng nỉ"', 'Hai thanh 3 liền nhau thì chữ đầu đọc thành thanh 2.'],
+        ['永远', 'yǒngyuǎn', '"dủng doẻn"', 'Hai thanh 3: 永 đọc thành thanh 2. yuan có ü.'],
+        ['月亮', 'yuèliàng', '"duê liang"', 'yue = ü + ê.'],
+        ['回忆', 'huíyì', '"khuấy y"', 'hui = huei.'],
+        ['眼泪', 'yǎnlèi', '"dẻn lây"', 'yan đọc "dên", không phải "dan".'],
+        ['温柔', 'wēnróu', '"uân râu"', 'rou cong lưỡi.'],
+        ['思念', 'sīniàn', '"xư niên"', 'si là "xư", không phải "xi".'],
+        ['世界', 'shìjiè', '"sư chiê"', 'shi cong lưỡi, jie = "chiê".'],
+        ['时间', 'shíjiān', '"sứ chiên"', ''],
+        ['离开', 'líkāi', '"lí khai"', 'k bật hơi, không phải "kh" sát.'],
+        ['喜欢', 'xǐhuan', '"xỉ khoan"', 'huan thanh nhẹ.'],
+        ['春天', 'chūntiān', '"truân thiên"', ''],
+        ['一生', 'yìshēng', '"y sâng"', ''],
+        ['自由', 'zìyóu', '"chư dâu"', 'zi lưỡi phẳng.'],
+      ],
+    } },
+
+  en: { name: 'Anh', voice: 'en-US', ph: 'Dán câu tiếng Anh, ví dụ I will always love you',
+    secs: {
+      'Âm khó': [
+        ['think', '/θ/', 'lưỡi giữa răng, thổi', 'Không phải "th" hay "t" tiếng Việt. Thè nhẹ đầu lưỡi ra giữa hai hàm răng.'],
+        ['the · that', '/ð/', 'như trên, có rung', 'Không đọc thành "đờ" hay "dơ".'],
+        ['very · wave', '/v/ · /w/', 'v: răng chạm môi', 'w là tròn môi rồi mở, không chạm răng.'],
+        ['light · right', '/l/ · /r/', 'l chạm vòm · r không chạm', 'r: cong lưỡi về sau, không chạm đâu cả, môi hơi tròn.'],
+        ['she · see', '/ʃ/ · /s/', '"s" chu môi · "x"', 'sh tròn môi đẩy ra trước.'],
+        ['judge · jump', '/dʒ/', 'gần "tr" có rung', ''],
+        ['zero · easy', '/z/', '"x" có rung', 'Người Việt hay đọc thành "d" hoặc "s".'],
+      ],
+      'Âm cuối': [
+        '!Lỗi phổ biến nhất của người Việt: <b>bỏ âm cuối</b>. Hát tiếng Anh phải nghe thấy s, t, d, v, l cuối từ.',
+        ['kiss · eyes', '-s · -z', 'đọc rõ "x" cuối', 'Âm s cuối giúp nghe ra số nhiều và ngôi thứ ba.'],
+        ['love', '-v', 'răng chạm môi cuối từ', 'Không đọc "lớp".'],
+        ['world', '-rld', 'r → l → d', 'Không đọc "guốc".'],
+        ['night · tonight', '-t', '"t" nhẹ, không bật', 'Khi hát nốt dài, t đặt đúng lúc hết nốt.'],
+        ['heart · start', '-rt', 'r rồi t', ''],
+        ['dreams · streets', 'cụm phụ âm', 'không chèn "ơ"', 'dreams không phải "đơ-rim".'],
+      ],
+      'Nguyên âm': [
+        ['ship · sheep', '/ɪ/ · /iː/', '"i" ngắn · "i" dài', 'Trong bài hát, độ dài theo nốt, nhưng độ căng của miệng phải đúng.'],
+        ['full · fool', '/ʊ/ · /uː/', '"u" lỏng · "u" tròn', ''],
+        ['bed · bad', '/e/ · /æ/', '"e" · giữa "e" và "a"', 'bad mở miệng rộng.'],
+        ['cup · love', '/ʌ/', 'gần "ă"', 'Không đọc "ơ" hay "o".'],
+        ['about · to', '/ə/', '"ơ" rất nhẹ', 'Âm yếu: to, of, the, a thường đọc nhẹ thành "ơ".'],
+        ['my · time', '/aɪ/', 'ngân "a", cuối mới "i"', 'Ngân "a" là chính.'],
+        ['go · know', '/oʊ/', '"ô" rồi lướt "u"', ''],
+      ],
+      'Hát': [
+        '!Nguyên tắc chung: <b>ngân trên nguyên âm</b>, phụ âm đầu đặt đúng phách, <b>phụ âm cuối đặt ở cuối nốt</b>.',
+        ['hold on', 'nối âm', '"hôl-đon"', 'Phụ âm cuối nối sang nguyên âm sau.'],
+        ['all of us', 'nối âm', '"o-lơ-vớt"', ''],
+        ['I will always love you', '', 'ngân "a" trong I, "ô" trong always', 'love ngân /ʌ/, đóng v ở cuối.'],
+        ['falling', '-ing', 'ngân "o", cuối "ing" ngắn', ''],
+      ],
+    } },
+
+  ja: { name: 'Nhật', voice: 'ja-JP', ph: 'Dán câu tiếng Nhật, ví dụ ありがとう',
+    secs: {
+      'Nhịp': [
+        '!Tiếng Nhật đếm theo <b>phách (mora)</b>, không theo âm tiết. Trong bài hát, thường <b>mỗi phách một nốt</b>, nên phải biết đếm phách đúng.',
+        ['東京', 'to-o-kyo-o', '4 phách', 'Không phải 2 âm "tô-ky-ô".', 'とうきょう'],
+        ['おばさん · おばあさん', 'oba-san · obaa-san', 'cô · bà', 'Nguyên âm dài là thêm một phách.'],
+        ['きって', 'ki-t-te', 'っ = ngừng một phách', 'Giữ miệng ở phụ âm sau, im một nhịp rồi bật.', '切手'],
+        ['さんぽ', 'sa-n-po', 'ん = một phách', 'ん có thể ngân riêng một nốt.', '散歩'],
+        ['ありがとう', 'a-ri-ga-to-o', '5 phách', '', '有難う'],
+      ],
+      'Âm khó': [
+        ['う · す', 'u · su', '"ư" môi hơi tròn', 'う môi thả lỏng, không chu tròn như "u".'],
+        ['です', 'desu', 'nói: "đét"', 'Khi nói, u cuối thường câm. Khi hát thì thường hát rõ "su".'],
+        ['ら り る れ ろ', 'ra ri ru re ro', 'giữa "l" và "đ"', 'Đầu lưỡi vỗ nhẹ một lần vào lợi trên, không rung.'],
+        ['つ', 'tsu', '"ts" + ư', 'Không đọc "chư" hay "xư".'],
+        ['ふ', 'fu', 'thổi giữa 2 môi', 'Răng không chạm môi, khác "ph".'],
+        ['し · ち', 'shi · chi', '"si" · "chi"', ''],
+        ['私が', 'watashi nga', 'g mũi mềm', 'Ca sĩ Nhật (nhất là nhạc cũ) hay hát が giữa câu thành "nga" mềm.', 'わたしが'],
+        ['しんぶん', 'shimbun', 'thành "m"', 'ん trước b, p, m đọc thành "m": shinbun → shimbun.', '新聞'],
+        ['を', 'o', '"ô"', 'Hát như お.'],
+      ],
+      'Từ hay gặp': [
+        ['愛', 'ai', '"a-i" 2 phách', '', 'あい'],
+        ['心', 'kokoro', '"cô-cô-rô"', 'ro vỗ lưỡi.', 'こころ'],
+        ['夢', 'yume', '"dư-mê"', '', 'ゆめ'],
+        ['空', 'sora', '"xô-ra"', '', 'そら'],
+        ['涙', 'namida', '"na-mi-đa"', '', 'なみだ'],
+        ['君', 'kimi', '"ki-mi"', '', 'きみ'],
+        ['好き', 'suki', '"xư-ki"', 'Nói thì su gần câm, hát thì hát nhẹ.', 'すき'],
+        ['さよなら', 'sayonara', '"xa-dô-na-ra"', ''],
+        ['桜', 'sakura', '"xa-cư-ra"', '', 'さくら'],
+      ],
+    } },
+
+  ko: { name: 'Hàn', voice: 'ko-KR', ph: 'Dán câu tiếng Hàn, ví dụ 사랑해',
+    secs: {
+      'Phụ âm': [
+        '!Tiếng Hàn có <b>3 loại phụ âm</b>: thường (nhẹ), bật hơi (mạnh), căng (cứng, không hơi). Hát sai sẽ thành từ khác.',
+        ['가 · 카 · 까', 'ga · ka · kka', '"c" nhẹ · "c" bật hơi · "c" căng', 'Căng: siết họng, không cho hơi ra.'],
+        ['다 · 타 · 따', 'da · ta · tta', '"ta" · "tha" · "ta" căng', ''],
+        ['바 · 파 · 빠', 'ba · pa · ppa', '"pa" · "pha" · "pa" căng', ''],
+        ['자 · 차 · 짜', 'ja · cha · jja', '"cha" · "chha" · "cha" căng', ''],
+        ['사 · 싸', 'sa · ssa', '"xa" · "xa" căng', ''],
+        ['라 · 달', 'ra · dal', 'đầu: "r" vỗ · cuối: "l"', 'ㄹ đầu âm tiết vỗ nhẹ, cuối âm tiết là "l".'],
+      ],
+      'Nguyên âm': [
+        ['어 · 오', 'eo · o', '"ơ" mở · "ô" tròn', 'Lỗi hay gặp: đọc 어 thành "o". 어 miệng mở rộng, không tròn môi.'],
+        ['으', 'eu', '"ư"', ''],
+        ['애 · 에', 'ae · e', '"e" · "ê"', 'Ngày nay hai âm gần như giống nhau.'],
+        ['워 · 의', 'wo · ui', '"uơ" · "ưi"', '의 thường đọc "ê" khi là "của".'],
+      ],
+      'Patchim & nối âm': [
+        '!Âm cuối (patchim) chỉ có 7 âm: k, n, t, l, m, p, ng. Giống âm cuối tiếng Việt: <b>không bật hơi</b>, rất dễ với người Việt.',
+        ['사랑이', 'sa-ra-ngi', 'nối âm', 'Patchim nối sang âm tiết sau khi gặp nguyên âm.'],
+        ['마음이', 'ma-eu-mi', '"ma-ư-mi"', ''],
+        ['있어요', 'i-sseo-yo', '"i-xơ-dô"', ''],
+        ['감사합니다', 'gam-sa-ham-ni-da', 'ㅂ + ㄴ → m', 'Biến âm mũi: 합니다 đọc "hamnida".'],
+        ['꽃', 'kkot', '"cốt"', 'ㅊ cuối đọc "t" không bật.'],
+      ],
+      'Từ hay gặp': [
+        ['사랑해', 'saranghae', '"xa-rang-he"', ''],
+        ['보고 싶어', 'bogo sipeo', '"pô-cô xi-phơ"', '어 cuối mở miệng, không thành "o".'],
+        ['눈물', 'nunmul', '"nun-mul"', ''],
+        ['하늘', 'haneul', '"ha-nưl"', ''],
+        ['기억', 'gieok', '"ki-ơc"', ''],
+        ['영원히', 'yeongwonhi', '"dơng-uơ-ni"', 'ㅎ giữa từ gần như câm.'],
+        ['그대', 'geudae', '"cư-te"', ''],
+        ['마음', 'maeum', '"ma-ưm"', ''],
+      ],
+    } },
+};
+
+const $ = id => document.getElementById(id);
+let lang = localStorage.getItem('pa.lang') || 'zh', sec = null, slow = localStorage.getItem('pa.slow') === '1';
+const best = JSON.parse(localStorage.getItem('pa.best') || '{}');
+let voices = [];
+const loadVoices = () => { voices = speechSynthesis.getVoices(); checkVoice(); };
+if ('speechSynthesis' in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+function pickVoice(code) {
+  const base = code.slice(0, 2);
+  return voices.find(v => v.lang.replace('_', '-') === code && v.localService)
+      || voices.find(v => v.lang.replace('_', '-') === code)
+      || voices.find(v => v.lang.toLowerCase().startsWith(base));
+}
+function checkVoice() {
+  if (!('speechSynthesis' in window)) { $('warn').textContent = 'Trình duyệt này không đọc được thành tiếng.'; return; }
+  $('warn').textContent = voices.length && !pickVoice(DATA[lang].voice)
+    ? 'Máy chưa có giọng đọc ' + DATA[lang].name + '. Cài trong Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói.' : '';
+}
+function speak(text, el) {
+  if (!('speechSynthesis' in window) || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/ · /g, '，'));
+  u.lang = DATA[lang].voice;
+  const v = pickVoice(u.lang); if (v) u.voice = v;
+  u.rate = slow ? 0.55 : 0.9;
+  if (el) { el.classList.add('play'); u.onend = u.onerror = () => el.classList.remove('play'); }
+  speechSynthesis.speak(u);
+}
+
+const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const key = i => lang + '|' + sec + '|' + i;
+
+function render() {
+  const L = DATA[lang], names = Object.keys(L.secs);
+  if (!names.includes(sec)) sec = names[0];
+  $('langs').innerHTML = Object.entries(DATA).map(([k, d]) => `<button data-l="${k}" class="${k === lang ? 'on' : ''}">${d.name}</button>`).join('');
+  $('secs').innerHTML = names.map(n => `<button data-s="${esc(n)}" class="${n === sec ? 'on' : ''}">${n}</button>`).join('');
+  $('list').innerHTML = L.secs[sec].map((x, i) => typeof x === 'string'
+    ? `<div class="tip">${x.slice(1)}</div>`
+    : `<div class="it" data-i="${i}"><div class="w"><div class="t" lang="${L.voice}">${esc(x[0])}</div><div class="r">${esc(x[1])}</div></div>
+       <div class="d"><i>${esc(x[2])}</i>${x[3] ? `<small>${esc(x[3])}</small>` : ''}</div>
+       <button class="mic" aria-label="Thu âm và chấm điểm">${MIC}${best[key(i)] != null ? `<span>${best[key(i)]}</span>` : ''}</button></div>`).join('');
+  $('list').scrollTop = 0;
+  $('sayText').placeholder = L.ph;
+  $('speed').classList.toggle('on', slow); $('speed').setAttribute('aria-pressed', slow);
+  checkVoice();
+}
+
+$('langs').onclick = e => { const b = e.target.closest('button'); if (!b) return; lang = b.dataset.l; sec = null; localStorage.setItem('pa.lang', lang); speechSynthesis?.cancel(); render(); };
+$('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return; sec = b.dataset.s; render(); b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); };
+$('list').onclick = e => {
+  const it = e.target.closest('.it'); if (!it) return;
+  const i = +it.dataset.i;
+  if (e.target.closest('.mic')) startTest(i); else speak(DATA[lang].secs[sec][i][0], it);
+};
+$('speed').onclick = () => { slow = !slow; localStorage.setItem('pa.slow', slow ? '1' : '0'); render(); };
+$('say').onsubmit = e => { e.preventDefault(); $('sayText').blur(); speak($('sayText').value.trim()); };
+
+/* ================= Chấm điểm ================= */
+// Thanh điệu tiếng Trung từ pinyin có dấu. Trả về mảng 1..4, 0 = thanh nhẹ.
+const TONE_MARK = { 'ā':1,'ē':1,'ī':1,'ō':1,'ū':1,'ǖ':1,'á':2,'é':2,'í':2,'ó':2,'ú':2,'ǘ':2,'ǎ':3,'ě':3,'ǐ':3,'ǒ':3,'ǔ':3,'ǚ':3,'à':4,'è':4,'ì':4,'ò':4,'ù':4,'ǜ':4 };
+function zhTones(item) {
+  const chars = [...item[0].replace(/[\s·]/g, '')];
+  const parts = item[1].split(/\s*·\s*|\s+/).filter(Boolean);
+  let tones = [];
+  for (const p of parts) {
+    const marks = [...p].map(c => TONE_MARK[c]).filter(Boolean);
+    tones.push(...(marks.length ? marks : [0]));
+  }
+  while (tones.length < chars.length) tones.push(0);        // thanh nhẹ cuối từ, vd xǐhuan
+  tones = tones.slice(0, chars.length);
+  const spoken = tones.slice();                              // biến điệu 3-3 → 2-3
+  for (let i = 0; i < spoken.length - 1; i++) if (tones[i] === 3 && tones[i + 1] === 3) spoken[i] = 2;
+  return { chars, tones, spoken };
+}
+
+// Mẫu đường thanh (bán cung so với giọng nói trung bình), 5 điểm. Thanh 3 có 2 dạng: 214 và 21.
+const TPL = { 1: [[4, 4, 4, 4, 4]], 2: [[0, .5, 1.5, 3, 4]], 3: [[-2, -3.5, -4, -1.5, 2], [-2, -3, -4, -4.5, -4.5]], 4: [[4, 3, 1, -1.5, -4]] };
+const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+const median = a => { const b = a.slice().sort((x, y) => x - y); return b[b.length >> 1]; };
+function toneDist(c, t, w) {
+  const mc = mean(c), mt = mean(t), cc = c.map(v => v - mc), tc = t.map(v => v - mt);
+  const tt = tc.reduce((s, v) => s + v * v, 0);
+  const sc = tt ? Math.min(1.6, Math.max(0.5, cc.reduce((s, v, i) => s + v * tc[i], 0) / tt)) : 1;
+  return mean(cc.map((v, i) => (v - sc * tc[i]) ** 2)) + w * (mc - mt) ** 2;
+}
+function classify(c, w = 0.13) {
+  const d = {};
+  for (const k in TPL) d[k] = Math.min(...TPL[k].map(t => toneDist(c, t, w)));
+  const bestT = +Object.keys(d).sort((a, b) => d[a] - d[b])[0];
+  return { d, best: bestT };
+}
+
+// Dò cao độ YIN
+function yin(buf, sr) {
+  const W = buf.length >> 1, tMin = Math.floor(sr / 500), tMax = Math.min(W, Math.floor(sr / 70));
+  const d = new Float32Array(tMax + 1);
+  for (let tau = 1; tau <= tMax; tau++) { let s = 0; for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + tau]; s += x * x; } d[tau] = s; }
+  let run = 0;
+  for (let tau = 1; tau <= tMax; tau++) { run += d[tau]; d[tau] = run ? d[tau] * tau / run : 1; }
+  let tau = -1;
+  for (let t = tMin; t < tMax; t++) if (d[t] < 0.15) { while (t + 1 < tMax && d[t + 1] < d[t]) t++; tau = t; break; }
+  if (tau < 0) return 0;
+  const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a + c - 2 * b;
+  return sr / (tau + (den ? (a - c) / (2 * den) : 0));
+}
+
+let ac, stream, an, rec, recChunks, recURL, frames, raf, recog, heard, recogErr, testing = null, stopTimer;
+
+async function startTest(i) {
+  if (testing) return stopTest();
+  const item = DATA[lang].secs[sec][i];
+  speechSynthesis?.cancel();
+  testing = { i, item, t0: 0, units: lang === 'zh' ? zhTones(item).chars.length : Math.max(1, item[0].split(/[\s·]+/).filter(Boolean).length * (lang === 'en' ? 1 : 2)) };
+  showSheet(`<div class="big">${esc(item[0])}</div><div class="st">Đang mở micro…</div><button class="act stop">Dừng</button>`);
+  try {
+    if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); an = ac.createAnalyser(); an.fftSize = 2048; ac.createMediaStreamSource(stream).connect(an); }
+    await ac.resume();
+  } catch (e) { testing = null; showSheet(`<div class="st bad">Không mở được micro. Hãy cho phép Safari dùng micro rồi thử lại.</div><button class="act close">Đóng</button>`); return; }
+
+  frames = []; heard = null; recogErr = null; recChunks = [];
+  if (recURL) { URL.revokeObjectURL(recURL); recURL = null; }
+  try { rec = new MediaRecorder(stream); rec.ondataavailable = e => e.data.size && recChunks.push(e.data); rec.start(); } catch { rec = null; }
+  if (SR) {
+    try {
+      recog = new SR(); recog.lang = DATA[lang].voice; recog.interimResults = false; recog.continuous = false; recog.maxAlternatives = 5;
+      recog.onresult = e => { heard = [...e.results[0]].map(a => a.transcript); };
+      recog.onerror = e => { recogErr = e.error; };
+      recog.start();
+    } catch (e) { recog = null; recogErr = 'start'; }
+  }
+  $('panel').querySelector('.st').textContent = 'Đọc to: ' + item[0];
+  testing.t0 = performance.now();
+  const buf = new Float32Array(an.fftSize), maxT = 2200 + 600 * testing.units;
+  let noise = 1, started = false, lastVoice = 0;
+  const loop = () => {
+    an.getFloatTimeDomainData(buf);
+    let r = 0; for (let k = 0; k < buf.length; k++) r += buf[k] * buf[k]; r = Math.sqrt(r / buf.length);
+    const t = performance.now() - testing.t0;
+    if (t < 250) noise = Math.min(noise, r);
+    const thr = Math.max(0.006, noise * 3);
+    const f = r > thr ? yin(buf, ac.sampleRate) : 0;
+    frames.push({ t, r, f });
+    if (f) { if (!started && frames.filter(x => x.f).length > 4) started = true; lastVoice = t; }
+    const lv = $('panel').querySelector('.lv'); if (lv) lv.style.width = Math.min(100, r * 400) + '%';
+    if (t > maxT || (started && t - lastVoice > 750)) return stopTest();
+    raf = requestAnimationFrame(loop);
+  };
+  $('panel').querySelector('.st').insertAdjacentHTML('afterend', '<div class="meter"><div class="lv"></div></div>');
+  raf = requestAnimationFrame(loop);
+}
+
+async function stopTest() {
+  if (!testing || testing.stopping) return;
+  testing.stopping = true;
+  cancelAnimationFrame(raf);
+  $('panel').querySelector('.st').textContent = 'Đang chấm…';
+  const recDone = rec && rec.state !== 'inactive' ? new Promise(r => { rec.onstop = r; rec.stop(); }) : Promise.resolve();
+  const recogDone = recog ? new Promise(r => { const t = setTimeout(r, 2500); recog.onend = () => { clearTimeout(t); r(); }; try { recog.stop(); } catch { r(); } }) : Promise.resolve();
+  await Promise.all([recDone, recogDone]);
+  if (recChunks.length) recURL = URL.createObjectURL(new Blob(recChunks, { type: rec.mimeType || 'audio/mp4' }));
+  const res = score(testing.item);
+  const k = key(testing.i);
+  if (res.total != null && (best[k] == null || res.total > best[k])) { best[k] = res.total; localStorage.setItem('pa.best', JSON.stringify(best)); }
+  showResult(testing.item, res);
+  testing = null;
+    const sc = $('list').scrollTop; render(); $('list').scrollTop = sc;
+}
+
+// So chữ máy nghe được với chữ mẫu
+function lev(a, b) {
+  const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[m][n];
+}
+function normText(s) {
+  s = s.toLowerCase().replace(/[·.,!?;:'"“”‘’。，！？、「」…\-]/g, ' ');
+  return lang === 'en' ? s.split(/\s+/).filter(Boolean) : [...s.replace(/\s+/g, '')];
+}
+function textScore(item) {
+  if (!heard) return null;
+  const targets = [item[0], item[4]].filter(Boolean).map(normText);
+  let bestS = 0, bestH = heard[0];
+  for (const h of heard) { const hn = normText(h); for (const t of targets) { const s = 1 - lev(hn, t) / Math.max(hn.length, t.length, 1); if (s > bestS) { bestS = s; bestH = h; } } }
+  return { score: Math.round(100 * Math.max(0, bestS)), heard: bestH };
+}
+
+function toneScore(item) {
+  const { chars, tones, spoken } = zhTones(item);
+  const N = chars.length;
+  // làm mượt + bỏ khung lệch quãng 8
+  const v = frames.filter(x => x.f);
+  if (v.length < 6) return { none: 'Không nghe rõ giọng. Đọc to hơn, gần micro hơn.' };
+  const st = f => 12 * Math.log2(f);
+  for (let k = 0; k < v.length; k++) {
+    const win = v.slice(Math.max(0, k - 3), k + 4).map(x => st(x.f)), m = median(win);
+    v[k].s = Math.abs(st(v[k].f) - m) > 6 ? m : st(v[k].f);
+  }
+  // tách âm tiết theo đoạn có tiếng
+  let runs = [];
+  for (const x of v) { const r = runs[runs.length - 1]; if (r && x.t - r[r.length - 1].t < 70) r.push(x); else runs.push([x]); }
+  runs = runs.filter(r => r[r.length - 1].t - r[0].t > 60);
+  if (!runs.length) return { none: 'Không nghe rõ giọng.' };
+  while (runs.length > N) {
+    let g = 1, gm = 1e9;
+    for (let k = 1; k < runs.length; k++) { const gap = runs[k][0].t - runs[k - 1][runs[k - 1].length - 1].t; if (gap < gm) { gm = gap; g = k; } }
+    runs.splice(g - 1, 2, runs[g - 1].concat(runs[g]));
+  }
+  while (runs.length < N) {
+    let L = 0; runs.forEach((r, k) => { if (r.length > runs[L].length) L = k; });
+    if (runs[L].length < 8) break;
+    const r = runs[L], tm = (r[0].t + r[r.length - 1].t) / 2;
+    runs.splice(L, 1, r.filter(x => x.t < tm), r.filter(x => x.t >= tm));
+  }
+  // mức giọng gốc: trung vị bản thu này, kết hợp giọng đã học từ các lần trước
+  const recMed = median(v.map(x => x.s)), saved = parseFloat(localStorage.getItem('pa.f0st'));
+  const base = isNaN(saved) ? recMed : (N >= 3 ? recMed * 0.6 + saved * 0.4 : saved);
+  localStorage.setItem('pa.f0st', isNaN(saved) ? recMed : saved * 0.8 + recMed * 0.2);
+  const syl = chars.map((ch, k) => {
+    const r = runs[k], exp = spoken[k];
+    if (!r) return { ch, exp, miss: true };
+    const a = Math.floor(r.length * 0.12), seg = r.slice(a, r.length - a || undefined).map(x => x.s - base);
+    const curve = [0, 1, 2, 3, 4].map(b => mean(seg.slice(Math.floor(b * seg.length / 5), Math.max(Math.floor(b * seg.length / 5) + 1, Math.floor((b + 1) * seg.length / 5)))));
+    if (!exp) return { ch, exp, seg };
+    const c = classify(curve, isNaN(saved) && N < 3 ? 0 : 0.13); // lần đầu chưa biết giọng: chỉ xét hình dạng
+    const sc = c.best === exp ? 100 : Math.round(100 * Math.exp(-(c.d[exp] - c.d[c.best]) / 1.5));
+    return { ch, exp, seg, got: c.best, sc };
+  });
+  const scored = syl.filter(s => s.exp);
+  return { syl, score: scored.length ? Math.round(mean(scored.map(s => s.miss ? 0 : s.sc))) : null, sandhi: spoken.some((t, k) => t !== tones[k]) };
+}
+
+function score(item) {
+  const text = textScore(item), tone = lang === 'zh' ? toneScore(item) : null;
+  let total = null;
+  if (tone && tone.score != null && text) total = Math.round(tone.score * 0.6 + text.score * 0.4);
+  else if (tone && tone.score != null) total = tone.score;
+  else if (text) total = text.score;
+  return { text, tone, total };
+}
+
+const TN = ['nhẹ', '1', '2', '3', '4'];
+function showResult(item, res) {
+  const { text, tone, total } = res;
+  const col = s => s >= 80 ? 'var(--acc)' : s >= 50 ? 'var(--warn)' : 'var(--bad)';
+  let h = `<div class="big">${esc(item[0])}</div>`;
+  h += total != null ? `<div class="score" style="color:${col(total)}">${total}<small>/100</small></div>` : `<div class="st">Chưa chấm được</div>`;
+  if (tone && tone.syl) {
+    h += `<div class="row"><span>Thanh điệu</span><b style="color:${tone.score != null ? col(tone.score) : 'var(--dim)'}">${tone.score ?? '–'}</b></div>`;
+    h += `<canvas id="tc" height="110"></canvas><div class="tones">${tone.syl.map(s => `<span>${esc(s.ch)}<small>${!s.exp ? 'nhẹ' : s.miss ? 'thiếu' : s.got === s.exp ? '✓ ' + TN[s.exp] : 'cần ' + TN[s.exp] + ', nghe ' + TN[s.got]}</small></span>`).join('')}</div>`;
+    if (tone.sandhi) h += '<div class="st">Đã tính biến điệu: 2 thanh 3 liền nhau, chữ đầu đọc thanh 2.</div>';
+  } else if (tone && tone.none) h += `<div class="st">${tone.none}</div>`;
+  if (text) h += `<div class="row"><span>Máy nghe được</span><b style="color:${col(text.score)}">${text.score}</b></div><div class="heard" lang="${DATA[lang].voice}">${esc(text.heard)}</div>`;
+  else h += `<div class="st">${!SR ? 'Trình duyệt không có nhận dạng giọng nói, chỉ chấm được thanh điệu.' : recogErr === 'not-allowed' || recogErr === 'service-not-allowed' ? 'Nhận dạng giọng nói bị chặn. Bật Siri & Đọc chính tả trong Cài đặt rồi thử lại.' : recogErr === 'network' ? 'Nhận dạng giọng nói cần mạng.' : 'Máy không nhận ra chữ nào.'}${lang !== 'zh' ? ' Hãy nghe lại bản thu để tự so.' : ''}</div>`;
+  h += `<div class="acts">${recURL ? '<button class="act me">Nghe mình</button>' : ''}<button class="act ref">Nghe mẫu</button><button class="act again">Thu lại</button></div><button class="act close ghost">Đóng</button>`;
+  showSheet(h);
+  if (tone && tone.syl) drawTones(tone.syl);
+}
+
+function drawTones(syl) {
+  const cv = $('tc'), dpr = devicePixelRatio || 1, W = cv.clientWidth, H = 110;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const n = syl.length, cw = W / n, y = s => H / 2 - s * (H / 2 - 8) / 7;
+  g.strokeStyle = '#2e343d'; g.lineWidth = 1;
+  for (let k = 1; k < n; k++) { g.beginPath(); g.moveTo(k * cw, 4); g.lineTo(k * cw, H - 4); g.stroke(); }
+  syl.forEach((s, k) => {
+    const x0 = k * cw + 8, w = cw - 16;
+    if (s.exp) {
+      const t = TPL[s.exp][0]; g.setLineDash([4, 4]); g.strokeStyle = '#9aa3ad'; g.lineWidth = 2; g.beginPath();
+      t.forEach((v, j) => { const x = x0 + w * j / 4; j ? g.lineTo(x, y(v)) : g.moveTo(x, y(v)); }); g.stroke(); g.setLineDash([]);
+    }
+    if (s.seg && s.seg.length > 1) {
+      g.strokeStyle = !s.exp ? '#9aa3ad' : s.sc >= 80 ? '#4fc3a1' : s.sc >= 50 ? '#f0b354' : '#ef6b6b'; g.lineWidth = 3; g.beginPath();
+      s.seg.forEach((v, j) => { const x = x0 + w * j / (s.seg.length - 1), yy = y(Math.max(-7, Math.min(7, v))); j ? g.lineTo(x, yy) : g.moveTo(x, yy); }); g.stroke();
+    }
+  });
+}
+
+function showSheet(html) { $('panel').innerHTML = html; $('sheet').hidden = false; }
+let lastItem = null;
+$('panel').onclick = e => {
+  const b = e.target.closest('.act'); if (!b) return;
+  if (b.classList.contains('stop')) stopTest();
+  else if (b.classList.contains('close')) { if (testing) stopTest(); $('sheet').hidden = true; }
+  else if (b.classList.contains('me')) new Audio(recURL).play();
+  else if (b.classList.contains('ref')) speak($('panel').querySelector('.big').textContent);
+  else if (b.classList.contains('again')) startTest(lastItem);
+};
+const _start = startTest; startTest = i => { lastItem = i; return _start(i); };
+render();
+</script>
+</body>
+</html>
