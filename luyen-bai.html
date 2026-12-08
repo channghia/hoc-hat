@@ -61,6 +61,30 @@
   #play svg { width: 30px; height: 30px; }
   #hint { font-size: 13px; color: var(--dim); text-align: center; min-height: 18px; }
   #hint.warn { color: var(--warn); }
+  #opts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  #opts button { min-height: 34px; padding: 0 12px; border: 1px solid var(--line); background: transparent; color: var(--dim); font-size: 13px; border-radius: 17px; }
+  #opts button.on { border-color: var(--acc); color: var(--acc); }
+  #opts button[hidden] { display: none; }
+  .tk.g { background: rgba(79,195,161,.18); } .tk.y { background: rgba(240,179,84,.22); } .tk.r { background: rgba(239,107,107,.25); }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; z-index: 10; }
+  .sheet[hidden] { display: none; }
+  .panel { width: 100%; max-height: 92%; overflow: auto; background: var(--card); border-radius: 18px 18px 0 0; padding: 16px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 10px; }
+  .panel .score { font-size: 56px; font-weight: 800; text-align: center; line-height: 1; font-variant-numeric: tabular-nums; }
+  .panel .score small { font-size: 18px; color: var(--dim); font-weight: 600; }
+  .bars { display: flex; flex-direction: column; gap: 6px; }
+  .bars .b { display: grid; grid-template-columns: 84px 1fr 34px; gap: 8px; align-items: center; font-size: 14px; }
+  .bars .b span:first-child { color: var(--dim); }
+  .bars .t { height: 8px; background: #14161a; border-radius: 4px; overflow: hidden; } .bars .t i { display: block; height: 100%; }
+  .bars .b b { text-align: right; font-variant-numeric: tabular-nums; }
+  .panel canvas { width: 100%; height: 120px; background: #14161a; border-radius: 10px; }
+  .panel .note { font-size: 13px; color: var(--dim); }
+  .panel .acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+  .panel .acts button, .panel .menu button { min-height: 50px; background: #333a44; font-size: 15px; }
+  .panel .acts .pri { background: var(--acc); color: #0c1512; }
+  .panel .menu { display: flex; flex-direction: column; gap: 8px; }
+  .panel .menu button { text-align: left; padding: 10px 14px; }
+  .panel .menu small { display: block; font-weight: 400; font-size: 12px; color: var(--dim); }
+  .ghost { background: transparent !important; color: var(--dim) !important; min-height: 40px !important; }
   /* Căn câu */
   #sync { position: fixed; inset: auto 0 0 0; background: var(--card); border-radius: 18px 18px 0 0; padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 10px; z-index: 9; box-shadow: 0 -8px 30px rgba(0,0,0,.5); }
   #sync[hidden] { display: none; }
@@ -78,7 +102,8 @@
     <b>Luyện bài hát</b>
   </header>
   <div id="songs"></div>
-  <button class="primary" id="addBtn">+ Thêm bài</button>
+  <div class="row"><button class="primary" id="addBtn" style="flex:2">+ Thêm bài</button><button class="primary" id="impBtn" style="flex:1;background:var(--card);color:var(--text);border:1px solid var(--line)">Nhập bài</button></div>
+  <input type="file" id="impFile" hidden>
 </section>
 
 <!-- Thêm bài -->
@@ -88,6 +113,7 @@
     <b>Thêm bài</b>
   </header>
   <div class="f"><label>File nhạc (mp3, m4a… trong máy)</label><input type="file" id="fFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac"></div>
+  <div class="f"><label>Giọng ca sĩ đã tách riêng (không bắt buộc, giúp chấm điểm chính xác hơn)</label><input type="file" id="fVoc" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac"></div>
   <div class="f"><label>Tên bài</label><input id="fTitle" placeholder="Ví dụ: 月亮代表我的心"></div>
   <div class="f grow"><label>Lời bài hát (mỗi câu một dòng; dán lời có mốc thời gian dạng LRC cũng được)</label><textarea id="fLyr"></textarea></div>
   <div class="f"><label>Bản dịch tiếng Việt (không bắt buộc, mỗi câu một dòng)</label><textarea id="fTr" rows="3"></textarea></div>
@@ -99,10 +125,17 @@
   <header>
     <button class="icon" id="songBack" aria-label="Về danh sách"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <b id="sTitle"></b>
+    <button class="icon" id="menuBtn" aria-label="Thêm"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
     <button class="icon" id="syncBtn" aria-label="Căn câu theo nhạc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></button>
   </header>
   <div id="lines"></div>
   <div id="bar">
+    <div id="opts">
+      <button id="srcBtn" hidden>Nghe: bài gốc</button>
+      <button id="modeBtn">Thu: nghe xong rồi hát</button>
+      <button id="nudgeL" hidden>Đầu câu −0,2s</button>
+      <button id="nudgeR" hidden>+0,2s</button>
+    </div>
     <div id="hint"></div>
     <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Vị trí">
     <div class="row">
@@ -121,10 +154,13 @@
   <div class="row"><button id="syncUndo">Lùi 1 câu</button><button id="syncDone">Xong</button></div>
 </div>
 
+<div class="sheet" id="sheet" hidden><div class="panel" id="panel"></div></div>
+<input type="file" id="vFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac" hidden>
 <audio id="au" playsinline preload="auto"></audio>
 
 <script src="lib/pinyin-pro.js"></script>
 <script src="lib/wanakana.js"></script>
+<script src="cham-diem.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -230,7 +266,7 @@ $('songs').onclick = async e => {
   openSong(el.dataset.id);
 };
 function confirmDel(el) { const b = el.querySelector('.del'); if (b.dataset.armed) return true; b.dataset.armed = 1; b.textContent = 'Chắc chắn xoá?'; b.style.color = 'var(--bad)'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Xoá'; b.style.color = ''; }, 3000); return false; }
-$('addBtn').onclick = () => { $('fFile').value = ''; $('fTitle').value = ''; $('fLyr').value = ''; $('fTr').value = ''; show('add'); };
+$('addBtn').onclick = () => { $('fFile').value = ''; $('fVoc').value = ''; $('fTitle').value = ''; $('fLyr').value = ''; $('fTr').value = ''; show('add'); };
 $('addBack').onclick = showLib;
 $('fFile').onchange = () => { const f = $('fFile').files[0]; if (f && !$('fTitle').value) $('fTitle').value = f.name.replace(/\.[^.]+$/, ''); };
 $('addSave').onclick = async () => {
@@ -238,7 +274,7 @@ $('addSave').onclick = async () => {
   if (!f) return alertIn('add', 'Chọn file nhạc trước đã.');
   if (!lines.length) return alertIn('add', 'Dán lời bài hát vào ô Lời.');
   const tr = $('fTr').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  const song = { id: 's' + Date.now(), title: $('fTitle').value.trim() || f.name, lang: detectLang(lines.join('')), lines, times, tr, audio: f, type: f.type, created: Date.now() };
+  const song = { id: 's' + Date.now(), title: $('fTitle').value.trim() || f.name, lang: detectLang(lines.join('')), lines, times, tr, audio: f, type: f.type, vocal: $('fVoc').files[0] || null, created: Date.now() };
   $('addSave').disabled = true; $('addSave').textContent = 'Đang lưu…';
   try { await dbPut(song); openSong(song.id); }
   catch (e) { alertIn('add', 'Không lưu được: ' + e.message); }
@@ -257,7 +293,7 @@ async function openSong(id) {
   show('song');
   $('sTitle').textContent = S.title;
   if (url) URL.revokeObjectURL(url);
-  url = URL.createObjectURL(S.audio); au.src = url; au.load();
+  src = null; setSrc('audio');
   sel = -1; loopOn = false; clearRec();
   if (S.lang === 'ja' && !kuro) { renderLines(); hint('Đang tải từ điển tiếng Nhật (17 MB, chỉ lần đầu)…'); loadKuromoji().then(() => { renderLines(); hint(''); }).catch(() => hint('Không tải được từ điển tiếng Nhật.', 1)); }
   else renderLines();
@@ -266,7 +302,7 @@ async function openSong(id) {
 }
 function renderLines() {
   $('lines').innerHTML = S.lines.map((l, i) => `<div class="ln${S.times[i] == null ? ' notime' : ''}${i === sel ? ' sel' : ''} ${S.lang}" data-i="${i}">
-    <span class="tm">${fmt(S.times[i])}</span>
+    <span class="tm">${S.best && S.best[i] != null ? `<b style="color:${col(S.best[i])}">${S.best[i]}</b> · ` : ''}${fmt(S.times[i])}</span>
     <div class="tks" lang="${VOICE[S.lang]}">${tokens(S.lang, l).map(t => `<span class="tk${t.pn ? ' pn' : ''}">${S.lang === 'ja' ? `<span class="f">${esc(t.f || '')}</span>` : ''}<span class="s">${esc(t.s)}</span><span class="p">${esc(t.p || '')}</span></span>`).join('')}</div>
     ${S.tr && S.tr[i] ? `<div class="tr">${esc(S.tr[i])}</div>` : ''}</div>`).join('');
 }
@@ -278,9 +314,10 @@ $('lines').onclick = e => {
   const el = e.target.closest('.ln'); if (!el) return;
   const i = +el.dataset.i;
   if (S.times[i] == null) { hint('Câu này chưa có mốc thời gian. Bấm nút đồng hồ để căn câu.', 1); return; }
+  if (recording) return;
   sel = i; clearRec();
   document.querySelectorAll('.ln.sel').forEach(x => x.classList.remove('sel')); el.classList.add('sel');
-  playLine(i);
+  updateUI(); playLine(i);
 };
 function playLine(i) {
   segStart = lineStart(i); segEnd = lineEnd(i);
@@ -306,6 +343,13 @@ function updateUI() {
   $('speed').classList.toggle('on', rate !== 1);
   $('loop').classList.toggle('on', loopOn);
   $('cmp').disabled = !(recURL && sel >= 0);
+  $('cmp').querySelector('span').textContent = lastRes && !lastRes.error ? 'Điểm' : 'Xen kẽ';
+  $('srcBtn').hidden = !(S && S.vocal);
+  $('srcBtn').textContent = src === 'vocal' ? 'Nghe: giọng ca sĩ' : 'Nghe: bài gốc';
+  $('srcBtn').classList.toggle('on', src === 'vocal');
+  $('modeBtn').textContent = mode === 'cung' ? 'Thu: hát cùng nhạc (tai nghe)' : 'Thu: nghe xong rồi hát';
+  $('modeBtn').classList.toggle('on', mode === 'cung');
+  $('nudgeL').hidden = $('nudgeR').hidden = sel < 0;
 }
 let lastNow = -2;
 function frame() {
@@ -352,48 +396,228 @@ $('syncUndo').onclick = () => { if (syncK > 0) { syncK--; au.currentTime = Math.
 $('syncDone').onclick = syncEnd;
 async function syncEnd() { $('sync').hidden = true; au.pause(); await dbPut(S); renderLines(); hint('Đã lưu mốc thời gian. Chạm vào một câu để luyện câu đó.'); }
 
-/* ---------- Hát theo: thu, nghe lại, xen kẽ ---------- */
-let recording = false, mr = null, chunks = [], recURL = null, recStream = null, recTimer = null;
-function clearRec() { if (recURL) URL.revokeObjectURL(recURL); recURL = null; updateUI && $('cmp') && updateUI(); }
+/* ---------- Hát theo: thu, chấm điểm, nghe lại, xen kẽ ---------- */
+let recording = false, mr = null, chunks = [], recURL = null, recBlob = null, recStream = null, recTimer = null, recT0 = 0, playT0 = null, lastRes = null;
+let mode = localStorage.getItem('lb.mode') || 'sau';   // 'sau': nghe xong rồi hát; 'cung': hát cùng nhạc (đeo tai nghe)
+function clearRec() { if (recURL) URL.revokeObjectURL(recURL); recURL = null; recBlob = null; lastRes = null; if ($('cmp')) updateUI(); }
+$('modeBtn').onclick = () => { mode = mode === 'sau' ? 'cung' : 'sau'; localStorage.setItem('lb.mode', mode); updateUI(); hint(mode === 'cung' ? 'Hát cùng nhạc: hãy đeo tai nghe có dây để micro không thu tiếng nhạc.' : ''); };
 $('rec').onclick = async () => {
   if (recording) return stopRec();
   if (sel < 0) return hint('Chạm vào một câu trước, rồi bấm Hát theo.', 1);
-  au.pause(); loopOn = false;
-  // Nghe câu của ca sĩ một lần, rồi thu
-  hint('Nghe ca sĩ hát câu này…');
-  onSegDone = () => { onSegDone = null; beginRec(); };
-  playLine(sel); updateUI();
+  au.pause(); loopOn = false; clearRec(); updateUI();
+  if (mode === 'cung') {
+    if (!await openMic()) return;
+    startRecorder();
+    hint('Hát cùng ca sĩ…');
+    playT0 = null; au.addEventListener('playing', () => { playT0 = performance.now(); }, { once: true });
+    onSegDone = () => { onSegDone = null; setTimeout(stopRec, 500); };
+    playLine(sel);
+  } else {
+    hint('Nghe ca sĩ hát câu này…');
+    onSegDone = async () => { onSegDone = null; if (!await openMic()) return; startRecorder(); hint('Đến lượt bạn hát…'); recTimer = setTimeout(stopRec, Math.min(30, (lineEnd(sel) - lineStart(sel)) / rate + 1.5) * 1000); };
+    playLine(sel);
+  }
 };
-async function beginRec() {
-  try {
-    recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-  } catch { return hint('Không mở được micro. Cho phép Safari dùng micro rồi thử lại.', 1); }
+async function openMic() {
+  try { recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); return true; }
+  catch { hint('Không mở được micro. Cho phép Safari dùng micro rồi thử lại.', 1); return false; }
+}
+function startRecorder() {
   chunks = []; mr = new MediaRecorder(recStream);
   mr.ondataavailable = e => e.data.size && chunks.push(e.data);
   mr.onstop = () => {
     recStream.getTracks().forEach(t => t.stop()); recStream = null;   // trả loa ngoài cho iPhone
-    clearRec(); recURL = URL.createObjectURL(new Blob(chunks, { type: mr.mimeType || 'audio/mp4' }));
-    hint('Xong. Bấm Xen kẽ để nghe ca sĩ rồi đến giọng bạn.'); updateUI();
+    recBlob = new Blob(chunks, { type: mr.mimeType || 'audio/mp4' }); recURL = URL.createObjectURL(recBlob);
+    updateUI(); grade();
   };
-  mr.start(); recording = true;
+  mr.start(); recT0 = performance.now(); recording = true;
   $('rec').classList.add('rec'); $('rec').querySelector('span').textContent = 'Dừng';
-  hint('Đến lượt bạn hát…');
-  const dur = (lineEnd(sel) - lineStart(sel)) / rate + 1.2;
-  recTimer = setTimeout(stopRec, Math.min(30, dur) * 1000);
 }
 function stopRec() {
-  clearTimeout(recTimer);
+  clearTimeout(recTimer); onSegDone = null;
+  if (mode === 'cung') au.pause();
   if (mr && mr.state !== 'inactive') mr.stop();
   recording = false; $('rec').classList.remove('rec'); $('rec').querySelector('span').textContent = 'Hát theo';
 }
-$('cmp').onclick = () => {
+
+// Mẫu để chấm: giọng ca sĩ tách riêng nếu có, không thì bài gốc. Giải mã một lần, giữ mono 16 kHz.
+let refCache = { id: null, src: null, pcm: null };
+async function refPCM() {
+  const src = S.vocal ? 'vocal' : 'audio';
+  if (refCache.id === S.id && refCache.src === src) return refCache.pcm;
+  const buf = await ChamDiem.decodeBlob(S[src]);
+  const pcm = await ChamDiem.toMono16k(buf);
+  refCache = { id: S.id, src, pcm };
+  return pcm;
+}
+const unitCount = i => tokens(S.lang, S.lines[i]).filter(t => !t.pn).length;
+async function grade() {
+  const i = sel; if (i < 0 || !recBlob) return;
+  hint('Đang chấm…');
+  try {
+    const [ref, ub] = await Promise.all([refPCM(), ChamDiem.decodeBlob(recBlob)]);
+    const user = await ChamDiem.toMono16k(ub);
+    const a = Math.floor(lineStart(i) * ChamDiem.SR), b = Math.min(ref.length, Math.ceil(lineEnd(i) * ChamDiem.SR));
+    const offset = mode === 'cung' && playT0 ? (playT0 - recT0) / 1000 : null;
+    lastRes = ChamDiem.compare(user, ref.subarray(a, b), { units: unitCount(i), offset, rate });
+    lastRes.line = i;
+    if (!lastRes.error && (S.best?.[i] ?? -1) < lastRes.total) { S.best = S.best || {}; S.best[i] = lastRes.total; dbPut(S); }
+    hint('');
+    showResult(lastRes);
+    colorLine(i, lastRes);
+  } catch (e) { hint('Không chấm được: ' + (e.message || e), 1); }
+}
+// Tên nốt: Đô Rê Mi hoặc C D E (dùng chung khoá với app chính)
+const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], doremi: ['Đô', 'Đô#', 'Rê', 'Rê#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'] };
+let noteStyle = localStorage.getItem('hh.notenames') || 'doremi';
+const noteName = m => { const r = Math.round(m); return NN[noteStyle].at(((r % 12) + 12) % 12) + (Math.floor(r / 12) - 1); };
+const col = s => s == null ? 'var(--dim)' : s >= 80 ? 'var(--acc)' : s >= 55 ? 'var(--warn)' : 'var(--bad)';
+function colorLine(i, r) {
+  if (r.error) return;
+  const tk = [...document.querySelectorAll(`.ln[data-i="${i}"] .tk:not(.pn)`)];
+  tk.forEach((el, k) => { const p = r.per[k]; if (!p) return; const v = Math.min(p.pitch ?? 100, p.diction ?? 100); el.classList.remove('g', 'y', 'r'); el.classList.add(v >= 80 ? 'g' : v >= 55 ? 'y' : 'r'); });
+}
+function showResult(r) {
+  if (r.error) return openSheet(`<div class="note" style="text-align:center;font-size:15px">${esc(r.error)}</div><div class="acts"><button class="pri" data-a="again">Thu lại</button></div><button class="ghost" data-a="close">Đóng</button>`);
+  const bar = (n, v, extra = '') => `<div class="b"><span>${n}</span><div class="t"><i style="width:${v ?? 0}%;background:${col(v)}"></i></div><b style="color:${col(v)}">${v ?? '–'}</b></div>${extra}`;
+  const lag = r.startLag != null && Math.abs(r.startLag) > 120 ? `<div class="note">Bạn vào câu ${r.startLag > 0 ? 'chậm' : 'sớm'} khoảng ${Math.abs(r.startLag)} ms.</div>` : '';
+  const words = tokens(S.lang, S.lines[r.line]).filter(t => !t.pn).map(t => t.s);
+  const tips = [];
+  r.per.map((p, k) => ({ p, w: words[k] })).filter(x => x.p.pitch != null && x.p.pitch < 60 && x.p.refNote != null)
+    .sort((a, b) => a.p.pitch - b.p.pitch).slice(0, 3)
+    .forEach(({ p, w }) => tips.push(`<b>${esc(w || '')}</b>: ca sĩ ${noteName(p.refNote)}, bạn ${noteName(p.userNote)} (${p.sharp > 0 ? 'cao' : 'thấp'} hơn ${Math.abs(p.sharp).toFixed(1).replace('.', ',')} nửa cung)`));
+  if (r.diction != null && r.diction < 60) tips.push('Khẩu hình khác ca sĩ nhiều: nghe chậm từng chữ, chú ý nguyên âm ngân dài.');
+  if (r.highCount) tips.push(`${r.highCount === r.per.length ? 'Cả câu' : r.highCount + ' chữ'} từ ${noteName(72)} trở lên: chỉ chấm cao độ, không chấm khẩu hình vì ở nốt cao ca sĩ nào cũng phải đổi nguyên âm.`);
+  openSheet(`<div class="score" style="color:${col(r.total)}">${r.total}<small>/100</small></div>
+    <div class="bars">${bar('Cao độ', r.pitch)}${bar('Nhịp', r.rhythm)}${r.diction == null ? '' : bar('Khẩu hình', r.diction)}</div>${lag}
+    <canvas id="pc" height="120"></canvas>
+    <div class="note">Xám: ca sĩ · màu: bạn.${S.vocal ? '' : ' Chưa có giọng ca sĩ tách riêng nên điểm chỉ để tham khảo.'} Điểm khẩu hình đang thử nghiệm.</div>
+    ${tips.map(t => `<div class="note">• ${t}</div>`).join('')}
+    <div class="acts"><button data-a="me">Nghe mình</button><button data-a="cmp">Xen kẽ</button><button class="pri" data-a="again">Thu lại</button></div>
+    <button class="ghost" data-a="close">Đóng</button>`);
+  drawPitch(r);
+}
+function drawPitch(r) {
+  const cv = $('pc'); if (!cv) return;
+  const dpr = devicePixelRatio || 1, W = cv.clientWidth, H = 120; cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  const { ref, from, to, pairs } = r.curve, vals = []; for (let j = from; j <= to; j++) if (!isNaN(ref[j])) vals.push(ref[j]);
+  if (!vals.length) return;
+  vals.sort((a, b) => a - b); const lo = vals[Math.floor(vals.length * .03)] - 3, hi = vals[Math.floor(vals.length * .97)] + 3;
+  const x = j => (j - from) / Math.max(1, to - from) * (W - 40) + 34, y = v => H - 6 - (v - lo) / Math.max(1, hi - lo) * (H - 12);
+  g.font = '10px -apple-system, system-ui, sans-serif'; g.textBaseline = 'middle';
+  for (let m = Math.ceil(lo); m <= hi; m++) if (m % 12 === 0 || m % 12 === 7) { g.fillStyle = '#2e343d'; g.fillRect(28, y(m), W - 34, 1); g.fillStyle = '#9aa3ad'; g.fillText(noteName(m), 2, y(m)); }
+  g.fillStyle = '#5a636e'; for (let j = from; j <= to; j++) if (!isNaN(ref[j])) g.fillRect(x(j) - 1, y(ref[j]) - 2, 2.5, 4);
+  for (const [j, , u, d] of pairs) { g.fillStyle = Math.abs(d) <= 0.5 ? '#4fc3a1' : Math.abs(d) <= 1.5 ? '#f0b354' : '#ef6b6b'; g.fillRect(x(j) - 1, y(Math.max(lo, Math.min(hi, u))) - 1.5, 2.5, 3); }
+}
+function playAlternate() {
   if (!recURL || sel < 0) return;
-  loopOn = false; updateUI();
-  hint('Ca sĩ…');
+  loopOn = false; updateUI(); hint('Ca sĩ…');
   onSegDone = () => { onSegDone = null; hint('Bạn…'); const a = new Audio(recURL); a.onended = () => hint(''); a.play(); };
   playLine(sel);
+}
+$('cmp').onclick = () => lastRes && !lastRes.error ? showResult(lastRes) : playAlternate();
+
+/* ---------- Bảng chọn ---------- */
+function openSheet(html) { $('panel').innerHTML = html; $('sheet').hidden = false; }
+$('sheet').onclick = e => { if (e.target === $('sheet')) $('sheet').hidden = true; };
+$('panel').onclick = async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'close') $('sheet').hidden = true;
+  else if (a === 'me') new Audio(recURL).play();
+  else if (a === 'cmp') playAlternate();
+  else if (a === 'again') { $('sheet').hidden = true; $('rec').click(); }
+  else if (a === 'voc') $('vFile').click();
+  else if (a === 'vocdel') { S.vocal = null; await dbPut(S); setSrc('audio'); $('sheet').hidden = true; updateUI(); hint('Đã bỏ giọng ca sĩ tách riêng.'); }
+  else if (a === 'export') { $('sheet').hidden = true; exportSong(S); }
+  else if (a === 'sep') separateVocals();
+  else if (a === 'notes') { noteStyle = noteStyle === 'doremi' ? 'abc' : 'doremi'; localStorage.setItem('hh.notenames', noteStyle); $('menuBtn').click(); }
 };
-function stopAll() { au.pause(); if (recording) stopRec(); $('sync').hidden = true; }
+$('menuBtn').onclick = () => openSheet(`<div class="menu">
+  <button data-a="sep">Tách giọng ca sĩ trên máy này<small>${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'Nên làm trên máy tính: điện thoại có thể rất chậm hoặc hết bộ nhớ. ' : ''}Lần đầu tải mô hình 172 MB, mỗi bài mất vài phút.</small></button>
+  <button data-a="voc">${S.vocal ? 'Thay' : 'Gắn'} giọng ca sĩ đã tách riêng<small>File chỉ có giọng hát, không có nhạc. Giúp chấm điểm chính xác hơn.</small></button>
+  ${S.vocal ? '<button data-a="vocdel">Bỏ giọng ca sĩ tách riêng</button>' : ''}
+  <button data-a="notes">Tên nốt: ${noteStyle === 'doremi' ? 'Đô Rê Mi' : 'C D E'}<small>Bấm để đổi sang ${noteStyle === 'doremi' ? 'C D E' : 'Đô Rê Mi'}.</small></button>
+  <button data-a="export">Xuất bài thành file<small>Để chuyển sang iPhone qua AirDrop, Zalo hoặc iCloud Drive, rồi mở bằng Nhập bài.</small></button>
+  </div><button class="ghost" data-a="close">Đóng</button>`);
+$('vFile').onchange = async () => {
+  const f = $('vFile').files[0]; $('vFile').value = ''; if (!f) return;
+  S.vocal = f; await dbPut(S); $('sheet').hidden = true; updateUI(); hint('Đã gắn giọng ca sĩ. Bấm "Nghe: bài gốc" để chuyển sang nghe riêng giọng.');
+};
+let src = 'audio';
+function setSrc(s) {
+  if (s === src && au.src) return;
+  const t = au.currentTime, playing = !au.paused; src = s;
+  if (url) URL.revokeObjectURL(url);
+  url = URL.createObjectURL(S[s]); au.src = url;
+  au.addEventListener('loadedmetadata', () => { au.currentTime = t; au.playbackRate = rate; if (playing) au.play(); }, { once: true });
+  updateUI();
+}
+$('srcBtn').onclick = () => setSrc(src === 'audio' ? 'vocal' : 'audio');
+$('nudgeL').onclick = () => nudge(-0.2); $('nudgeR').onclick = () => nudge(0.2);
+async function nudge(d) { if (sel < 0) return; S.times[sel] = Math.max(0, +(S.times[sel] + d).toFixed(2)); await dbPut(S); renderLines(); playLine(sel); }
+
+/* ---------- Tách giọng ca sĩ (Demucs trong trình duyệt) ---------- */
+let separating = false;
+async function separateVocals() {
+  if (separating) return;
+  separating = true; au.pause();
+  const song = S, t0 = Date.now();
+  const names = { download: 'Tải mô hình', init: 'Khởi động mô hình', decode: 'Đọc file nhạc', separate: 'Tách giọng', encode: 'Lưu kết quả' };
+  openSheet(`<div style="font-weight:700;font-size:17px">Đang tách giọng ca sĩ</div><div class="note" id="sepTxt">Chuẩn bị…</div>
+    <div class="bars"><div class="b"><span id="sepPh"></span><div class="t"><i id="sepBar" style="width:0;background:var(--acc)"></i></div><b id="sepPct"></b></div></div>
+    <div class="note">Giữ trang này mở cho tới khi xong.</div>`);
+  const step = (ph, f) => {
+    if (!$('sepBar')) return;
+    $('sepPh').textContent = names[ph] || ph; $('sepBar').style.width = Math.round(f * 100) + '%'; $('sepPct').textContent = Math.round(f * 100) + '%';
+    const el = (Date.now() - t0) / 1000; $('sepTxt').textContent = ph === 'separate' && f > 0.02 ? `Còn khoảng ${Math.max(1, Math.round(el / f * (1 - f) / 60))} phút` : '';
+  };
+  try {
+    const mod = await import('./lib/tach-giong.js');
+    const vocal = await mod.tachGiong(song.audio, step);
+    song.vocal = vocal; await dbPut(song); refCache.id = null;
+    if (S === song) { setSrc('vocal'); updateUI(); }
+    openSheet(`<div style="font-weight:700;font-size:17px">Đã tách xong (${Math.round((Date.now() - t0) / 1000)} giây, ${mod.backend()})</div>
+      <div class="note">Đang phát riêng giọng ca sĩ. Bấm "Nghe: giọng ca sĩ" để chuyển lại bài gốc. Muốn luyện trên iPhone: bấm ⋯ rồi Xuất bài thành file.</div>
+      <button class="ghost" data-a="close">Đóng</button>`);
+  } catch (e) {
+    openSheet(`<div style="font-weight:700;font-size:17px">Không tách được</div><div class="note">${esc(e.message || String(e))}</div>
+      <div class="note">Hãy thử Chrome hoặc Edge bản mới trên máy tính. Nếu máy yếu, có thể tách bằng công cụ khác rồi dùng "Gắn giọng ca sĩ đã tách riêng".</div><button class="ghost" data-a="close">Đóng</button>`);
+  } finally { separating = false; }
+}
+
+/* ---------- Xuất / nhập bài (máy tính ↔ iPhone) ---------- */
+async function exportSong(s) {
+  const meta = { v: 1, title: s.title, lang: s.lang, lines: s.lines, times: s.times, tr: s.tr, type: s.type, audioLen: s.audio.size, vocalLen: s.vocal ? s.vocal.size : 0, vocalType: s.vocal ? s.vocal.type : '' };
+  const js = new TextEncoder().encode(JSON.stringify(meta)), head = new Uint8Array(12);
+  head.set(new TextEncoder().encode('HOCHAT01')); new DataView(head.buffer).setUint32(8, js.length, true);
+  const parts = [head, js, s.audio]; if (s.vocal) parts.push(s.vocal);
+  const name = s.title.replace(/[\\/:*?"<>|]/g, '_') + '.hochat';
+  const file = new File(parts, name, { type: 'application/octet-stream' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: s.title }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  hint('Đã xuất ' + name);
+}
+async function importSong(f) {
+  const head = new Uint8Array(await f.slice(0, 12).arrayBuffer());
+  if (new TextDecoder().decode(head.slice(0, 8)) !== 'HOCHAT01') throw new Error('Không phải file bài hát của app.');
+  const n = new DataView(head.buffer).getUint32(8, true);
+  const meta = JSON.parse(await f.slice(12, 12 + n).text());
+  let o = 12 + n;
+  const audio = new Blob([f.slice(o, o + meta.audioLen)], { type: meta.type }); o += meta.audioLen;
+  const vocal = meta.vocalLen ? new Blob([f.slice(o, o + meta.vocalLen)], { type: meta.vocalType }) : null;
+  const song = { id: 's' + Date.now(), title: meta.title, lang: meta.lang, lines: meta.lines, times: meta.times, tr: meta.tr || [], audio, type: meta.type, vocal, created: Date.now() };
+  await dbPut(song); return song;
+}
+$('impFile').onchange = async () => {
+  const f = $('impFile').files[0]; $('impFile').value = ''; if (!f) return;
+  try { const s = await importSong(f); openSong(s.id); } catch (e) { alert(e.message); }
+};
+$('impBtn').onclick = () => $('impFile').click();
+
+function stopAll() { au.pause(); if (recording) stopRec(); $('sync').hidden = true; $('sheet').hidden = true; }
 $('songBack').onclick = showLib;
 
 showLib();
