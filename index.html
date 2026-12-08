@@ -105,6 +105,7 @@
     <div class="r"><span>Chống hú</span><button class="b" id="fsBtn">Tắt</button><input id="fsHz" type="range" min="0.5" max="15" step="0.1" value="4"><b id="fsVal" style="min-width:48px;font-size:14px">4 Hz</b></div>
     <div class="r"><label><input type="checkbox" id="notchOn" checked>Lọc tần số hú</label><label><input type="checkbox" id="howlGuard" checked>Tự tắt khi hú</label></div>
     <div class="r"><label><input type="checkbox" id="aec">Khử vọng</label><label><input type="checkbox" id="ns">Lọc ồn của máy</label><label><input type="checkbox" id="gateOn" checked>Cổng ồn</label></div>
+    <div class="r"><span>Lọc tiếng ù</span><select id="hpSel"><option value="85">Dưới 85 Hz (mặc định)</option><option value="40">Dưới 40 Hz (giọng rất trầm)</option><option value="0">Tắt (dò tới A0)</option></select></div>
     <div class="r"><span>Nhạc nền</span><input id="musicFile" type="file" accept="audio/*"></div>
     <div class="r"><span>Mức nhạc</span><input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.6"></div>
     <div class="r"><span>Độ trễ</span><button class="b" id="latBtn" disabled>Đo</button><span id="latRes" class="small">Đo đúng đường đang dùng: có tai nghe thì áp mic sát loa tai nghe; dùng loa ngoài thì cứ để máy như khi hát.</span></div>
@@ -233,7 +234,7 @@ async function build() {
   if (!ctx.audioWorklet) throw Object.assign(new Error('Thiếu AudioWorklet'), { name: 'NoWorklet' });
   try { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }))); }
   catch (_) { await ctx.audioWorklet.addModule('data:application/javascript;base64,' + btoa(WORKLET)); }
-  analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
+  analyser = ctx.createAnalyser(); analyser.fftSize = 4096;
   hAnalyser = ctx.createAnalyser(); hAnalyser.fftSize = 8192; hAnalyser.smoothingTimeConstant = 0;
   limiter = ctx.createDynamicsCompressor();
   // Nén nhẹ cho giọng dày và to hơn, rồi giới hạn cứng ở -1,5 dBFS để tăng lên 400% vẫn không vỡ tiếng.
@@ -257,7 +258,7 @@ async function build() {
   // Lọc tần thấp 85 Hz (2 tầng) bỏ tiếng ù máy bơm, quạt, rung bàn; giọng hát gần như không bị ảnh hưởng.
   hp1 = ctx.createBiquadFilter(); hp1.type = 'highpass'; hp1.frequency.value = 85; hp1.Q.value = 0.707;
   hp2 = ctx.createBiquadFilter(); hp2.type = 'highpass'; hp2.frequency.value = 85; hp2.Q.value = 0.707;
-  hp1.connect(hp2);
+  hp1.connect(hp2); applyHp();
   // Cổng ồn: chỉ cho giọng ra tai nghe khi to hơn hẳn mức ồn nền đã học.
   gate = ctx.createGain(); gate.gain.value = 0;
   hp2.connect(analyser); hp2.connect(hAnalyser); hp2.connect(gate); gate.connect(notchIn);
@@ -356,6 +357,15 @@ async function syncAec() {
 }
 $('go').onclick = () => { unlock(); start(); };
 $('devices').onchange = e => { unlock(); start(e.target.value); };
+function applyHp() {
+  let v = '85'; try { v = localStorage.getItem('hh.hp') || '85'; } catch (_) {}
+  $('hpSel').value = v;
+  if (!hp1) return;
+  const f = +v || 10; hp1.frequency.value = f; hp2.frequency.value = f;
+  log('Lọc tiếng ù: ' + (+v ? v + ' Hz' : 'tắt'));
+}
+applyHp();
+$('hpSel').onchange = e => { try { localStorage.setItem('hh.hp', e.target.value); } catch (_) {} applyHp(); };
 $('ns').onchange = e => { log('Lọc ồn của máy: ' + e.target.checked); if (stream) { unlock(); start($('devices').value || undefined); } };
 $('aec').onchange = e => { aecAuto = false; log('Khử vọng (tự chọn): ' + e.target.checked); if (stream) { unlock(); start($('devices').value || undefined); } };
 
@@ -483,19 +493,58 @@ function finishLatency(buf) {
 }
 
 // Cao độ (YIN)
-const tbuf = new Float32Array(2048);
+// Cao độ: YIN tính nhanh bằng FFT, khung 4096 mẫu. Dò từ A0 (27,5 Hz) đến C8 (4186 Hz), tức trọn dải piano.
+const FMIN = 26, FMAX = 4300;
+const tbuf = new Float32Array(4096);
+// Fast YIN via FFT cross-correlation
+const fyin = (() => {
+  let N = 0, re, im, re2, im2, cos, sin, rev;
+  function setup(n) {
+    N = n; re = new Float64Array(n); im = new Float64Array(n); re2 = new Float64Array(n); im2 = new Float64Array(n);
+    cos = new Float64Array(n / 2); sin = new Float64Array(n / 2);
+    for (let i = 0; i < n / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / n); sin[i] = -Math.sin(2 * Math.PI * i / n); }
+    rev = new Uint32Array(n); const bits = Math.log2(n);
+    for (let i = 0; i < n; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); rev[i] = r; }
+  }
+  function fft(r, m, inv) {
+    for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = r[i]; r[i] = r[j]; r[j] = t; t = m[i]; m[i] = m[j]; m[j] = t; } }
+    for (let size = 2; size <= N; size <<= 1) {
+      const half = size >> 1, step = N / size;
+      for (let i = 0; i < N; i += size) for (let j = 0, k = 0; j < half; j++, k += step) {
+        const wr = cos[k], wi = inv ? -sin[k] : sin[k], a = i + j, b = a + half;
+        const tr = r[b] * wr - m[b] * wi, ti = r[b] * wi + m[b] * wr;
+        r[b] = r[a] - tr; m[b] = m[a] - ti; r[a] += tr; m[a] += ti;
+      }
+    }
+  }
+  return function (buf, sr, fmin, fmax, W) {
+    const maxTau = Math.min(buf.length - W, Math.ceil(sr / fmin)), minTau = Math.max(2, Math.floor(sr / fmax));
+    let n = 1; while (n < W + maxTau + W) n <<= 1; if (n !== N) setup(n);
+    re.fill(0); im.fill(0); re2.fill(0); im2.fill(0);
+    for (let i = 0; i < W + maxTau; i++) re[i] = buf[i];
+    for (let i = 0; i < W; i++) re2[i] = buf[i];
+    fft(re, im, false); fft(re2, im2, false);
+    for (let i = 0; i < N; i++) { const a = re[i], b = im[i], c = re2[i], d = -im2[i]; re[i] = a * c - b * d; im[i] = a * d + b * c; }
+    fft(re, im, true); // re[tau]*N = sum x[i+tau]*x[i]
+    const e = new Float64Array(W + maxTau + 1); for (let i = 0; i < W + maxTau; i++) e[i + 1] = e[i] + buf[i] * buf[i];
+    const d = new Float32Array(maxTau + 1); let sum = 0; d[0] = 1;
+    const e0 = e[W];
+    for (let tau = 1; tau <= maxTau; tau++) {
+      const v = e0 + (e[tau + W] - e[tau]) - 2 * re[tau] / N;
+      sum += v; d[tau] = sum > 0 ? v * tau / sum : 1;
+    }
+    let tau = -1;
+    for (let t = minTau; t < maxTau; t++) if (d[t] < 0.15) { while (t + 1 < maxTau && d[t + 1] < d[t]) t++; tau = t; break; }
+    if (tau < 1) return 0;
+    const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
+    return sr / (den ? tau + (a - c) / (2 * den) : tau);
+  };
+})();
 function detectPitch(buf, sr) {
-  const W = 1024, maxTau = Math.min(1024, Math.ceil(sr / 55)), minTau = Math.max(2, Math.floor(sr / 4300)); // dò tới ~C8 (4186 Hz)
   let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
   rms = Math.sqrt(rms / buf.length);
   if (rms < 0.01) return { rms, f: 0 };
-  const d = new Float32Array(maxTau); let sum = 0;
-  for (let tau = 1; tau < maxTau; tau++) { let s = 0; for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + tau]; s += x * x; } sum += s; d[tau] = s * tau / (sum || 1); }
-  let tau = -1;
-  for (let t = minTau; t < maxTau - 1; t++) if (d[t] < 0.15) { while (t + 1 < maxTau - 1 && d[t + 1] < d[t]) t++; tau = t; break; }
-  if (tau < 1) return { rms, f: 0 };
-  const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
-  return { rms, f: sr / (den ? tau + (a - c) / (2 * den) : tau) };
+  return { rms, f: fyin(buf, sr, FMIN, FMAX, 2048) };
 }
 const hist = [], cv = $('graph'), g = cv.getContext('2d');
 let center = 60, W = 0, H = 0;
@@ -524,7 +573,7 @@ function tick() {
   } else loudSince = 0;
   if (monitoring && !measuring) howlScan();
   const now = performance.now() / 1000;
-  if (f > 60 && f < 4300) {
+  if (f > FMIN && f < FMAX) {
     const midi = 69 + 12 * Math.log2(f / 440), r = Math.round(midi), c = Math.round((midi - r) * 100);
     $('note').textContent = NOTE[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
     $('cents').textContent = (c > 0 ? '+' : '') + c;
