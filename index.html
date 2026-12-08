@@ -93,7 +93,7 @@
     <button class="ctl" id="playBtn" disabled><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><span>Nghe lại</span></button>
     <button class="ctl" id="musicBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Nhạc</span></button>
   </div>
-  <div class="vol" id="volRow" hidden>Giọng<input id="monVol" type="range" min="0" max="2" step="0.01" value="1" aria-label="Âm lượng giọng"></div>
+  <div class="vol" id="volRow" hidden>Giọng<input id="monVol" type="range" min="0" max="4" step="0.05" value="1" aria-label="Âm lượng giọng"><b id="volVal" style="min-width:46px;text-align:right;color:var(--text)">100%</b></div>
 </div>
 
 <div id="sheet" hidden>
@@ -228,9 +228,13 @@ async function build() {
   analyser = ctx.createAnalyser(); analyser.fftSize = 2048;
   hAnalyser = ctx.createAnalyser(); hAnalyser.fftSize = 8192; hAnalyser.smoothingTimeConstant = 0;
   limiter = ctx.createDynamicsCompressor();
-  limiter.threshold.value = -18; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.002; limiter.release.value = 0.15;
+  // Nén nhẹ cho giọng dày và to hơn, rồi giới hạn cứng ở -1,5 dBFS để tăng lên 400% vẫn không vỡ tiếng.
+  limiter.threshold.value = -1.5; limiter.knee.value = 0; limiter.ratio.value = 20; limiter.attack.value = 0.001; limiter.release.value = 0.1;
   limiter.connect(ctx.destination);
-  monGain = ctx.createGain(); monGain.gain.value = 0; monGain.connect(limiter);
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 3; comp.attack.value = 0.003; comp.release.value = 0.2;
+  comp.connect(limiter);
+  monGain = ctx.createGain(); monGain.gain.value = 0; monGain.connect(comp);
   const delay = ctx.createDelay(1); delay.delayTime.value = 0.11;
   const fb = ctx.createGain(); fb.gain.value = 0.4;
   revWet = ctx.createGain(); revWet.gain.value = 0;
@@ -291,7 +295,9 @@ async function start(deviceId) {
     const l = (tr.label || '').toLowerCase();
     say(/airpods|bluetooth|buds/.test(l) ? 'Đang dùng tai nghe Bluetooth: trễ cao, nên dùng tai nghe có dây.' : 'Mic: ' + (tr.label || 'mặc định') + ' · hát thử đi.', /airpods|bluetooth|buds/.test(l) ? 'bad' : '');
     // Mic của chính iPhone nghĩa là không có tai nghe có dây: tiếng ra loa ngoài, sát mic, rất dễ hú.
-    if (IS_IOS && /iphone|ipad|built-in|tích hợp/.test(l) && !/headset|tai nghe|earpods|usb/.test(l) && !speakerApplied) return speakerMode();
+    const onSpeaker = IS_IOS && /iphone|ipad|built-in|tích hợp/.test(l) && !/headset|tai nghe|earpods|usb/.test(l);
+    setRoute(onSpeaker);
+    if (onSpeaker && !speakerApplied) return speakerMode();
     const st = tr.getSettings ? tr.getSettings() : {};
     log(`Mic "${tr.label}" · ${JSON.stringify({ sampleRate: st.sampleRate, echoCancellation: st.echoCancellation })} · ctx ${ctx.sampleRate} Hz · base ${((ctx.baseLatency || 0) * 1000).toFixed(1)} ms · out ${((ctx.outputLatency || 0) * 1000).toFixed(1)} ms`);
     log('Các mic: ' + devs.map(d => d.label || '?').join(' | '));
@@ -300,11 +306,29 @@ async function start(deviceId) {
     say(TIPS[e.name] || ('Không mở được micro: ' + (e.message || e.name)), 'bad');
   }
 }
+// Qua loa ngoài giới hạn 60% vì dễ hú; có tai nghe thì cho tới 400% để át tiếng mình nghe qua xương.
+let onSpk = null;
+function setRoute(spk) {
+  if (spk === onSpk) return; onSpk = spk;
+  const v = $('monVol'); v.max = spk ? 0.6 : 4;
+  if (+v.value > +v.max) v.value = v.max;
+  showVol(); setMon();
+  log(spk ? 'Đầu ra: loa ngoài (giới hạn 60%)' : 'Đầu ra: tai nghe (tối đa 400%)');
+}
+function showVol() {
+  const v = +$('monVol').value; $('volVal').textContent = Math.round(v * 100) + '%';
+  $('volVal').style.color = v > 2.5 ? 'var(--warn)' : 'var(--text)';
+}
+navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => {
+  if (!ready) return;
+  log('Thiết bị thay đổi (cắm/rút tai nghe?), mở lại mic');
+  setTimeout(() => start(), 600);
+});
 async function speakerMode() {
   speakerApplied = true;
   log('Chế độ loa ngoài: bật khử vọng, chống hú 5 Hz, âm lượng giọng ≤ 0,5');
   if (!fsOn) { fsOn = true; $('fsHz').value = 5; $('fsBtn').textContent = 'Bật'; $('fsBtn').classList.add('on'); setShift(); }
-  if (+$('monVol').value > 0.5) { $('monVol').value = 0.5; setMon(); }
+  if (+$('monVol').value > 0.5) { $('monVol').value = 0.5; showVol(); setMon(); }
   if (!$('aec').checked) { $('aec').checked = true; await start($('devices').value || undefined); }
   say('Không có tai nghe: đã bật khử vọng, chống hú và giảm âm lượng. Qua loa vẫn sẽ nghe hơi vọng.');
 }
@@ -325,7 +349,9 @@ $('monBtn').onclick = () => {
   $('monBtn').classList.toggle('on', monitoring);
   log('Nghe trực tiếp: ' + (monitoring ? 'bật' : 'tắt'));
 };
-$('monVol').oninput = $('revVol').oninput = setMon;
+$('monVol').oninput = () => { showVol(); setMon(); };
+$('revVol').oninput = setMon;
+$('monVol').onchange = () => { log('Âm lượng giọng: ' + Math.round($('monVol').value * 100) + '%'); if (+$('monVol').value > 2.5) say('Âm lượng rất lớn: hạ âm lượng tổng của iPhone xuống trước, rồi mới tăng ở đây, để bảo vệ tai.', 'warn'); };
 
 // Chống hú
 function setShift() {
