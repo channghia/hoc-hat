@@ -385,6 +385,7 @@ function yin(buf, sr) {
   return sr / (tau + (den ? (a - c) / (2 * den) : 0));
 }
 
+let micSrc;
 let ac, stream, an, rec, recChunks, recURL, frames, raf, recog, heard, recogErr, testing = null, stopTimer;
 
 async function startTest(i) {
@@ -395,7 +396,9 @@ async function startTest(i) {
   showSheet(`<div class="big">${esc(item[0])}</div><div class="st">Đang mở micro…</div><button class="act stop">Dừng</button>`);
   try {
     if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); an = ac.createAnalyser(); an.fftSize = 2048; ac.createMediaStreamSource(stream).connect(an); }
+    if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); an = ac.createAnalyser(); an.fftSize = 2048; }
+    if (micSrc) micSrc.disconnect();
+    micSrc = ac.createMediaStreamSource(stream); micSrc.connect(an);
     await ac.resume();
   } catch (e) { testing = null; showSheet(`<div class="st bad">Không mở được micro. Hãy cho phép Safari dùng micro rồi thử lại.</div><button class="act close">Đóng</button>`); return; }
 
@@ -439,6 +442,9 @@ async function stopTest() {
   const recDone = rec && rec.state !== 'inactive' ? new Promise(r => { rec.onstop = r; rec.stop(); }) : Promise.resolve();
   const recogDone = recog ? new Promise(r => { const t = setTimeout(r, 2500); recog.onend = () => { clearTimeout(t); r(); }; try { recog.stop(); } catch { r(); } }) : Promise.resolve();
   await Promise.all([recDone, recogDone]);
+  // Tắt mic ngay sau khi chấm: khi mic còn mở, iPhone phát tiếng mẫu và bản thu ra loa trong thay vì loa ngoài.
+  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (micSrc) { micSrc.disconnect(); micSrc = null; }
   if (recChunks.length) recURL = URL.createObjectURL(new Blob(recChunks, { type: rec.mimeType || 'audio/mp4' }));
   const res = score(testing.item);
   const k = key(testing.i);

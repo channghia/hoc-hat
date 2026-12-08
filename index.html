@@ -100,6 +100,7 @@
   <div id="panel">
     <h3>Cài đặt <button id="close">Xong</button></h3>
     <div class="r"><span>Micro</span><select id="devices" disabled><option>Mặc định</option></select></div>
+    <div class="r" id="sessRow" hidden><span>Âm thanh ra</span><select id="sess"><option value="auto">Loa ngoài (mặc định)</option><option value="play-and-record">Kiểu cuộc gọi</option></select></div>
     <div class="r"><span>Vang</span><input id="revVol" type="range" min="0" max="0.8" step="0.01" value="0"></div>
     <div class="r"><span>Chống hú</span><button class="b" id="fsBtn">Tắt</button><input id="fsHz" type="range" min="0.5" max="15" step="0.1" value="4"><b id="fsVal" style="min-width:48px;font-size:14px">4 Hz</b></div>
     <div class="r"><label><input type="checkbox" id="notchOn" checked>Lọc tần số hú</label><label><input type="checkbox" id="howlGuard" checked>Tự tắt khi hú</label></div>
@@ -188,9 +189,16 @@ class FShift extends AudioWorkletProcessor {
 }
 registerProcessor('fshift', FShift);`;
 
+// Kiểu phiên âm thanh iOS. Ép 'play-and-record' làm iPhone phát ra loa trong (loa nghe gọi),
+// nên mặc định để 'auto'. Có thể đổi trong Cài đặt để thử.
+function sessType() { try { return localStorage.getItem('hh.sess') || 'auto'; } catch (_) { return 'auto'; } }
+function setSession(t) {
+  if (!navigator.audioSession) return;
+  try { navigator.audioSession.type = t || sessType(); } catch (_) {}
+}
 // iOS chỉ cho phát âm thanh khi AudioContext được tạo/resume ngay trong lần chạm, trước mọi await.
 function unlock() {
-  if (navigator.audioSession) try { navigator.audioSession.type = 'play-and-record'; } catch (_) {}
+  setSession();
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); }
@@ -570,7 +578,26 @@ $('recBtn').onclick = () => {
   say('Đang thu…');
 };
 const pb = $('playback');
-$('playBtn').onclick = () => { if (pb.paused) { pb.currentTime = 0; pb.play().catch(e => say('Không phát được: ' + e.message, 'bad')); } else pb.pause(); };
+// Khi mic đang mở, iPhone có thể đẩy tiếng ra loa trong. Lúc nghe lại thì tạm tắt mic để tiếng ra loa ngoài,
+// nghe xong mở lại mic.
+let micHeld = false;
+function releaseMicForPlayback() {
+  if (monitoring) { monitoring = false; setMon(); $('monBtn').classList.remove('on'); }
+  if (!IS_IOS || !stream || (rec && rec.state === 'recording')) return;
+  stream.getTracks().forEach(t => { t.onended = t.onmute = t.onunmute = null; t.stop(); });
+  if (src) { src.disconnect(); src = null; }
+  stream = null; micHeld = true;
+  setSession('playback');
+  log('Tạm tắt mic để nghe lại qua loa ngoài');
+}
+function reacquireMic() {
+  if (!micHeld) return; micHeld = false;
+  setSession(); log('Mở lại mic sau khi nghe lại');
+  start($('devices').value || undefined);
+}
+pb.addEventListener('pause', () => setTimeout(reacquireMic, 150));
+pb.addEventListener('ended', () => setTimeout(reacquireMic, 150));
+$('playBtn').onclick = () => { if (pb.paused) { releaseMicForPlayback(); pb.currentTime = 0; pb.play().catch(e => say('Không phát được: ' + e.message, 'bad')); } else pb.pause(); };
 pb.onplay = () => { $('playBtn').classList.add('on'); $('playBtn').querySelector('span').textContent = 'Dừng'; };
 pb.onpause = pb.onended = () => { $('playBtn').classList.remove('on'); $('playBtn').querySelector('span').textContent = 'Nghe lại'; };
 
@@ -614,7 +641,7 @@ function renderList() {
     const play = document.createElement('button'); play.textContent = playingId === r.id ? 'Dừng' : 'Nghe'; if (playingId === r.id) play.className = 'on';
     play.onclick = () => {
       if (playingId === r.id) { pb.pause(); return; }
-      pb.src = URL.createObjectURL(new Blob([r.data], { type: r.type })); pb.play().catch(e => say('Không phát được: ' + e.message, 'bad'));
+      releaseMicForPlayback(); pb.src = URL.createObjectURL(new Blob([r.data], { type: r.type })); pb.play().catch(e => say('Không phát được: ' + e.message, 'bad'));
       playingId = r.id; renderList();
     };
     const save = document.createElement('button'); save.textContent = 'Lưu'; save.onclick = () => shareRec(r);
@@ -656,6 +683,12 @@ mu.onpause = mu.onended = () => $('musicBtn').classList.remove('on');
 $('musicVol').oninput = e => { if (musicGain) musicGain.gain.value = +e.target.value; };
 
 // Cài đặt và nhật ký
+if (navigator.audioSession) { $('sessRow').hidden = false; $('sess').value = sessType(); }
+$('sess').onchange = e => {
+  try { localStorage.setItem('hh.sess', e.target.value); } catch (_) {}
+  log('Kiểu âm thanh iOS: ' + e.target.value); setSession();
+  if (stream) { unlock(); start($('devices').value || undefined); }
+};
 $('gear').onclick = () => { $('sheet').hidden = false; };
 $('close').onclick = () => { $('sheet').hidden = true; };
 $('sheet').onclick = e => { if (e.target.id === 'sheet') $('sheet').hidden = true; };
