@@ -139,7 +139,7 @@ const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 
 let ctx, stream, src, analyser, hAnalyser, monGain, revWet, latNode, fsNode, duck, limiter, notchIn, notchOut, musicGain, musicSrc;
 let speakerApplied = false, hp1, hp2, gate, floorRms = 0, floorInit = 0, gateOpen = false;
-let ready = false, monitoring = false, measuring = false, fsOn = false, notches = [], howlCand = null, howlEvents = [], loudSince = 0, lastLatency = null;
+let monAutoDone = false, ready = false, monitoring = false, measuring = false, fsOn = false, notches = [], howlCand = null, howlEvents = [], loudSince = 0, lastLatency = null;
 
 function say(text, kind, action) {
   const m = $('msg'); m.className = kind || ''; m.textContent = text;
@@ -306,6 +306,8 @@ async function start(deviceId) {
     devs.forEach(d => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'Micro'; o.selected = d.deviceId === cur; sel.appendChild(o); });
     sel.disabled = devs.length < 2;
     ready = true;
+    // Nghe giọng bật sẵn ở lần mở mic đầu tiên; cổng ồn, lọc hú và tự tắt khi hú vẫn chạy như khi bấm tay.
+    if (!monAutoDone) { monAutoDone = true; monitoring = true; $('monBtn').classList.add('on'); setMon(); log('Nghe trực tiếp: bật (mặc định)'); }
     $('go').hidden = true; $('ctrls').hidden = false; $('volRow').hidden = false; $('latBtn').disabled = false;
     const l = (tr.label || '').toLowerCase();
     say(/airpods|bluetooth|buds/.test(l) ? 'Đang dùng tai nghe Bluetooth: trễ cao, nên dùng tai nghe có dây.' : 'Mic: ' + (tr.label || 'mặc định') + ' · hát thử đi.', /airpods|bluetooth|buds/.test(l) ? 'bad' : '');
