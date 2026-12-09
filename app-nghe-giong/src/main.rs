@@ -245,7 +245,7 @@ impl App {
                 None => ("—".to_string(), if self.running.is_some() { "Hát một nốt…".into() } else { "Bật app để xem cao độ".into() }, None),
             };
             ui.vertical(|ui| {
-                ui.set_width(150.0);
+                ui.set_width(170.0);
                 ui.label(egui::RichText::new(big).size(44.0).strong());
                 ui.label(small);
             });
@@ -285,7 +285,7 @@ impl App {
         let span = 14.0f32;
         let lo = self.view_center - span / 2.0;
         let width = ui.available_width().max(300.0);
-        let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 220.0), egui::Sense::hover());
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 260.0), egui::Sense::hover());
         let p = ui.painter_at(rect);
         p.rect_filled(rect, 4.0, egui::Color32::from_gray(22));
         let y_of = |m: f32| rect.bottom() - (m - lo) / span * rect.height();
