@@ -110,7 +110,8 @@
   <div id="panel">
     <h3>Cài đặt <button id="close">Xong</button></h3>
     <div class="r"><span>Micro</span><select id="devices" disabled><option>Mặc định</option></select></div>
-    <div class="r" id="sessRow" hidden><span>Âm thanh ra</span><select id="sess"><option value="auto">Loa ngoài (mặc định)</option><option value="play-and-record">Kiểu cuộc gọi</option></select></div>
+    <div class="r"><span>Âm thanh ra</span><b id="outName" style="flex:1;font-weight:500;font-size:15px">–</b></div>
+    <div class="r" id="sessRow" hidden><span>Kiểu âm thanh iPhone</span><select id="sess"><option value="auto">Tự động (mặc định)</option><option value="play-and-record">Kiểu cuộc gọi</option></select></div>
     <div class="r"><span>Bộ đệm</span><select id="bufSel"><option value="bal">Cân bằng (mặc định, không ngắt)</option><option value="min">Thấp nhất (nhanh hơn, có thể ngắt quãng)</option></select></div>
     <div class="r"><span>Nhạc nền</span><input id="musicFile" type="file" accept="audio/*"></div>
     <div class="r"><span>Mức nhạc</span><input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.6"></div>
@@ -154,7 +155,7 @@ function say(text, kind, action) {
 function bufMode() { try { return localStorage.getItem('hh.buf') || 'bal'; } catch (_) { return 'bal'; } }
 function sessType() { try { return localStorage.getItem('hh.sess') || 'auto'; } catch (_) { return 'auto'; } }
 function setSession(t) {
-  if (!navigator.audioSession) return;
+  if (!IS_IOS || !navigator.audioSession) return;
   try { navigator.audioSession.type = t || sessType(); } catch (_) {}
 }
 // iOS chỉ cho phát âm thanh khi AudioContext được tạo/resume ngay trong lần chạm, trước mọi await.
@@ -274,6 +275,7 @@ async function start(deviceId) {
     curMic = tr.getSettings ? tr.getSettings().deviceId || tr.label : tr.label;
     // Nghe giọng là mặc định, nhưng chỉ chạy khi đã có tai nghe/mic rời để tránh vọng và hú.
     const ex = externalAudio(tr.label, outDef && outDef.label);
+    $('outName').textContent = outDef && outDef.label ? outDef.label.replace(/^(default|mặc định)\s*-\s*/i, '') : 'Theo cài đặt âm thanh của máy';
     log(`Thiết bị ngoài: ${ex.ok ? 'có' : 'chưa'} (${ex.why}) · ra: "${outDef ? outDef.label : '?'}"`);
     hasExt = ex.ok || confirmed().includes(curMic);
     if (hasExt !== lastExt) { lastExt = hasExt; setMonitoring(hasExt); }
@@ -593,7 +595,8 @@ mu.onpause = mu.onended = () => $('musicBtn').classList.remove('on');
 $('musicVol').oninput = e => { if (musicGain) musicGain.gain.value = +e.target.value; };
 
 // Cài đặt và nhật ký
-if (navigator.audioSession) { $('sessRow').hidden = false; $('sess').value = sessType(); }
+// Kiểu phiên âm thanh chỉ có nghĩa trên iPhone/iPad; Safari trên Mac cũng có audioSession nhưng không dùng tới.
+if (IS_IOS && navigator.audioSession) { $('sessRow').hidden = false; $('sess').value = sessType(); }
 $('sess').onchange = e => {
   try { localStorage.setItem('hh.sess', e.target.value); } catch (_) {}
   log('Kiểu âm thanh iOS: ' + e.target.value); setSession();
