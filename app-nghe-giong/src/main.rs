@@ -239,8 +239,8 @@ impl App {
             let (big, small, cents) = match self.current {
                 Some((hz, m)) => {
                     let n = m.round() as i32;
-                    let (vn, en) = pitch::note_name(n);
-                    (vn, format!("{en} · {hz:.1} Hz"), Some(((m - n as f32) * 100.0).round()))
+                    let (_, en) = pitch::note_name(n);
+                    (en, format!("{hz:.1} Hz"), Some(((m - n as f32) * 100.0).round()))
                 }
                 None => ("—".to_string(), if self.running.is_some() { "Hát một nốt…".into() } else { "Bật app để xem cao độ".into() }, None),
             };
@@ -289,13 +289,13 @@ impl App {
         let p = ui.painter_at(rect);
         p.rect_filled(rect, 4.0, egui::Color32::from_gray(22));
         let y_of = |m: f32| rect.bottom() - (m - lo) / span * rect.height();
-        let label_w = 62.0;
+        let label_w = 40.0;
         for n in (lo.floor() as i32)..=((lo + span).ceil() as i32) {
             let y = y_of(n as f32);
             if y < rect.top() || y > rect.bottom() {
                 continue;
             }
-            let (vn, en) = pitch::note_name(n);
+            let (_, en) = pitch::note_name(n);
             let natural = !en.contains('#');
             p.line_segment(
                 [egui::pos2(rect.left() + label_w, y), egui::pos2(rect.right(), y)],
@@ -305,7 +305,7 @@ impl App {
                 p.text(
                     egui::pos2(rect.left() + 4.0, y),
                     egui::Align2::LEFT_CENTER,
-                    format!("{vn} {en}"),
+                    en.clone(),
                     egui::FontId::proportional(12.0),
                     egui::Color32::from_gray(150),
                 );
