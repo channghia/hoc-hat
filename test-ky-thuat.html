@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<title>Test nhận diện kỹ thuật thanh nhạc</title>
+<style>
+  :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  #app { max-width: 820px; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) 14px 30px; display: flex; flex-direction: column; gap: 12px; }
+  h1 { font-size: 19px; margin: 4px 0; } h2 { font-size: 17px; margin: 0 0 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .dim { color: var(--dim); } .small { font-size: 13px; color: var(--dim); }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 10px; cursor: pointer; color: var(--text); background: #2a3038; min-height: 40px; padding: 0 14px; }
+  button.main { background: var(--acc); color: #0c1512; } button.rec { background: var(--bad); color: #fff; } button:disabled { opacity: .5; }
+  select { font: inherit; color: var(--text); background: #14161a; border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-height: 40px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; } td, th { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: left; vertical-align: top; }
+  .ok { color: var(--acc); font-weight: 700; } .no { color: var(--bad); font-weight: 700; } .mid { color: var(--warn); font-weight: 700; }
+  .play { min-height: 28px; padding: 0 8px; font-size: 12px; }
+  #huong { background: #101215; border-left: 3px solid var(--acc); border-radius: 8px; padding: 8px 10px; }
+  #meter { height: 10px; background: #101215; border-radius: 5px; overflow: hidden; } #meter i { display: block; height: 100%; width: 0; background: var(--acc); }
+  .tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 10px; background: #14161a; margin: 2px; }
+  .tag.dung { background: #173a2f; color: var(--acc); }
+  pre { white-space: pre-wrap; font-size: 12px; background: #101215; padding: 8px; border-radius: 8px; max-height: 220px; overflow: auto; }
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>Test bộ nhận diện kỹ thuật thanh nhạc</h1>
+  <div class="small">Trang kiểm tra riêng cho phần logic (lib/nhan-dien-ky-thuat.js), không phụ thuộc giao diện Phân tích.</div>
+
+  <div class="card">
+    <h2>1. Bộ mẫu có nhãn sẵn</h2>
+    <div class="small">Tiếng hát tổng hợp, biết trước đáp án: mỗi mẫu có kỹ thuật phải nhận ra và kỹ thuật không được báo nhầm. Có bản sạch, bản có nhạc nền và bản thu trong phòng ồn. Bấm ▶ để nghe mẫu.</div>
+    <div class="row"><button class="main" id="runAll">Chạy bộ mẫu</button><span id="tongMau" class="dim"></span></div>
+    <table id="bang" hidden><thead><tr><th></th><th>Mẫu</th><th>Kết quả</th><th>App thấy</th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <div class="card">
+    <h2>2. Tự hát thử từng kỹ thuật</h2>
+    <div class="small">Chọn một kỹ thuật, đọc hướng dẫn, bấm Ghi rồi hát. App sẽ nói nó nghe ra kỹ thuật gì. Nên đeo tai nghe có micro hoặc để máy cách miệng một gang tay, phòng yên tĩnh.</div>
+    <div class="row">
+      <select id="kt"></select>
+      <select id="giong"><option value="nam">Giọng nam</option><option value="nu">Giọng nữ</option></select>
+      <select id="dai"><option value="5">5 giây</option><option value="8" selected>8 giây</option><option value="12">12 giây</option></select>
+    </div>
+    <div id="huong"></div>
+    <div class="row"><button class="rec" id="ghi">● Ghi</button><label class="small"><input type="file" id="tep" accept="audio/*,video/*" style="max-width:220px"> hoặc chọn file</label></div>
+    <div id="meter"><i></i></div><div id="trangThai" class="small" style="margin-top:6px"></div>
+    <div id="ketQua"></div>
+  </div>
+
+  <div class="card">
+    <h2>3. Nhật ký lần hát thử</h2>
+    <div class="small">Lưu trên máy này. Bấm Sao chép rồi dán cho Claude để chỉnh ngưỡng theo giọng thật của bạn.</div>
+    <div class="row"><button id="chep">Sao chép kết quả</button><button id="xoa">Xoá nhật ký</button><span id="tongTu" class="dim"></span></div>
+    <table id="nk"><thead><tr><th>Lúc</th><th>Hát</th><th>Kết quả</th><th>App thấy</th></tr></thead><tbody></tbody></table>
+  </div>
+</div>
+
+<script type="module">
+import { phanTich, TEN_KY_THUAT as TEN } from './lib/nhan-dien-ky-thuat.js';
+import { MAU, MAU_NHAC, MAU_ON, taoMau, cham, SR } from './lib/mau-thu-ky-thuat.js';
+const $ = id => document.getElementById(id);
+const NN = ['Đô', 'Đô#', 'Rê', 'Rê#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'];
+const nm = m => { m = Math.round(m); return NN[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); };
+const ten = k => TEN[k] || k;
+
+function wav(x, sr) {
+  const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, x.length * 2, true);
+  for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+const nghe = new Audio();
+document.addEventListener('click', e => { const b = e.target.closest('.play'); if (b) { nghe.src = b.dataset.u; nghe.play().catch(() => {}); } });
+
+// ---------- 1. Bộ mẫu ----------
+$('runAll').onclick = async () => {
+  $('runAll').disabled = true; const tb = $('bang').tBodies[0]; tb.innerHTML = ''; $('bang').hidden = false;
+  const ds = [...MAU, ...MAU_NHAC, ...MAU_ON]; let dat = 0;
+  for (let i = 0; i < ds.length; i++) {
+    const m = ds[i]; $('tongMau').textContent = `Đang chạy ${i + 1}/${ds.length}…`;
+    const x = taoMau(m), kq = await phanTich(x, SR, { sach: !m.nhac, voice: m.giong || '' }), c = cham(m, kq);
+    if (c.dat) dat++;
+    const loi = [c.thieu.length ? 'thiếu: ' + c.thieu.map(ten).join(', ') : '', c.thua.length ? 'báo nhầm: ' + c.thua.map(ten).join(', ') : '', ...c.sai].filter(Boolean).join('; ');
+    const v = kq.ev.find(e => e.k === 'vib' || e.k === 'vibLate');
+    tb.insertAdjacentHTML('beforeend', `<tr><td><button class="play" data-u="${wav(x, SR)}">▶</button></td><td>${m.ten}<div class="small">cần: ${(m.can || []).map(ten).join(', ') || '(không có)'}</div></td>
+      <td class="${c.dat ? 'ok' : 'no'}">${c.dat ? 'Đạt' : 'Trượt'}${loi ? `<div class="small">${loi}</div>` : ''}</td>
+      <td>${c.co.map(k => `<span class="tag${(m.can || []).includes(k) ? ' dung' : ''}">${ten(k)}</span>`).join('') || '–'}${v ? `<div class="small">rung ${v.toc}/giây, ±${v.rong} cent</div>` : ''}</td></tr>`);
+    await new Promise(r => setTimeout(r));
+  }
+  $('tongMau').innerHTML = `<b class="${dat === ds.length ? 'ok' : 'mid'}">${dat}/${ds.length} mẫu đạt</b>`; $('runAll').disabled = false;
+};
+
+// ---------- 2. Tự hát thử ----------
+const BAI = {
+  vib: 'Ngân "a" một nốt thoải mái khoảng 4 giây, thả lỏng cho giọng tự rung.',
+  straight: 'Ngân "a" một nốt khoảng 4 giây thật thẳng, cố tình không rung.',
+  vibLate: 'Ngân "a" thẳng khoảng 1,5 giây, rồi mới thả cho giọng rung tới hết.',
+  run: 'Hát nhanh trên "a": Đô Rê Mi Fa Sol Fa Mi Rê Đô liền một hơi, rồi ngân nốt cuối.',
+  turn: 'Ngân một nốt, rồi láy nhanh: lên một nốt, về, xuống một nốt, về, rồi ngân tiếp.',
+  scoop: 'Bắt đầu thấp hơn một chút rồi vuốt lên vào nốt, ngân 1–2 giây. Làm 2–3 lần, nghỉ giữa các lần.',
+  slide: 'Ngân một nốt, rồi trượt liền (không ngắt) lên một nốt cao hơn khoảng quãng 5, ngân tiếp.',
+  fall: 'Ngân một nốt rồi buông giọng rơi xuống ở cuối như thở dài. Làm 2–3 lần.',
+  leap: 'Hát một nốt, ngắt rất ngắn, rồi bật thẳng lên nốt cao hơn một quãng 8, không trượt.',
+  stacc: 'Hát "ha ha ha ha ha" ngắn, nảy, mỗi tiếng tách rời.',
+  belt: 'Hát to, sáng một nốt cao (nam khoảng Sol4, nữ khoảng Rê5) bằng giọng ngực. Chỉ thử nếu không bị đau cổ.',
+  mix: 'Hát một nốt cao (nam khoảng Sol4, nữ khoảng Rê5) vừa phải, đầy mà không gào.',
+  head: 'Hát một nốt cao bằng giọng gió hoặc giọng đầu: nhẹ, mỏng, như tiếng sáo.',
+  breathy: 'Hát một câu nhỏ, nhiều hơi như thì thầm, nhưng vẫn có cao độ. Nên hát thêm một câu bình thường trước để app so sánh.',
+  cresc: 'Ngân một nốt khoảng 5 giây: bắt đầu nhỏ, to dần, rồi nhỏ dần.',
+  longPhrase: 'Hát một câu dài trên 8 giây không lấy hơi (chọn 12 giây).',
+  khong: 'Hát bình thường một câu bất kỳ. Dùng để xem app có báo nhầm gì không.'
+};
+$('kt').innerHTML = Object.keys(BAI).map(k => `<option value="${k}">${k === 'khong' ? 'Hát bình thường (kiểm tra báo nhầm)' : ten(k)}</option>`).join('');
+const showHuong = () => { $('huong').textContent = BAI[$('kt').value]; };
+$('kt').onchange = showHuong; showHuong();
+try { const v = localStorage.getItem('hh.kt.voice'); if (v) $('giong').value = v; } catch (_) {}
+
+let ghiDang = false;
+$('ghi').onclick = async () => {
+  if (ghiDang) return; ghiDang = true; $('ghi').disabled = true; $('ketQua').innerHTML = '';
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(); await ctx.resume();
+    const src = ctx.createMediaStreamSource(stream), sp = ctx.createScriptProcessor(4096, 1, 1), parts = [];
+    const dai = +$('dai').value, t0 = ctx.currentTime;
+    sp.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); parts.push(new Float32Array(d)); let p = 0; for (const v of d) p = Math.max(p, Math.abs(v)); $('meter').firstChild.style.width = Math.min(100, p * 140) + '%'; };
+    src.connect(sp); sp.connect(ctx.destination);
+    await new Promise(r => { const tick = () => { const left = dai - (ctx.currentTime - t0); $('trangThai').textContent = left > 0 ? `Đang ghi… còn ${Math.ceil(left)} giây` : ''; if (left <= 0) r(); else setTimeout(tick, 150); }; tick(); });
+    sp.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
+    const n = parts.reduce((a, p) => a + p.length, 0), x = new Float32Array(n); let o = 0; for (const p of parts) { x.set(p, o); o += p.length; }
+    const sr = ctx.sampleRate; ctx.close();
+    $('meter').firstChild.style.width = '0';
+    await chay(x, sr, 'micro');
+  } catch (e) { $('trangThai').textContent = 'Không ghi được: ' + (e.message || e.name || e); }
+  ghiDang = false; $('ghi').disabled = false;
+};
+$('tep').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; $('trangThai').textContent = 'Đọc file…';
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), ab = await f.arrayBuffer();
+    const b = await new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, () => {}); }); ctx.close();
+    const x = new Float32Array(b.length); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) x[i] += d[i] / b.numberOfChannels; }
+    await chay(x, b.sampleRate, f.name);
+  } catch (err) { $('trangThai').textContent = 'Không đọc được file: ' + (err.message || err); }
+};
+
+async function chay(x, sr, nguon) {
+  $('trangThai').textContent = 'Đang phân tích…';
+  const k = $('kt').value, giong = $('giong').value;
+  const kq = await phanTich(x, sr, { sach: true, voice: giong });
+  const co = [...new Set(kq.ev.map(e => e.k))];
+  const dung = k === 'khong' ? null : co.includes(k);
+  const tt = k === 'khong' ? `App thấy ${co.length} kỹ thuật` : dung ? 'App nhận ra đúng' : 'App không nhận ra';
+  const v = kq.ev.find(e => e.k === 'vib' || e.k === 'vibLate');
+  const notes = kq.notes.filter(n => n.t1 - n.t0 >= 0.3);
+  $('trangThai').textContent = '';
+  $('ketQua').innerHTML = `<p class="${dung === null ? 'mid' : dung ? 'ok' : 'no'}" style="font-size:17px">${tt}${dung === false ? `: ${ten(k)}` : ''}</p>
+    <div>${co.map(q => `<span class="tag${q === k ? ' dung' : ''}">${ten(q)} ×${kq.ev.filter(e => e.k === q).length}</span>`).join('') || '<span class="dim">Không thấy kỹ thuật nào.</span>'}</div>
+    <div class="row"><button class="play" data-u="${wav(x, sr)}">▶ Nghe lại</button><span class="small">Có tiếng hát ${kq.tong.tiLeCoTieng}% thời gian${v ? ` · rung ${v.toc}/giây, ±${v.rong} cent` : ''}</span></div>
+    ${notes.length ? `<table><thead><tr><th>Nốt</th><th>Lúc</th><th>H1–H2</th><th>Sáng</th><th>Hơi</th><th>So với to nhất</th><th>Rung</th></tr></thead><tbody>${notes.map(n => `<tr><td>${nm(n.p)}</td><td>${n.t0}s</td><td>${n.h12} dB</td><td>${n.sang} dB</td><td>${n.hoi} dB</td><td>${n.rel} dB</td><td>${Math.round(n.rung * 100)}%</td></tr>`).join('')}</tbody></table>
+    <div class="small">H1–H2 cao (trên ~9 dB) gợi ý giọng gió/giọng đầu, thấp (dưới ~3 dB) gợi ý giọng ngực. "Sáng" là năng lượng 2–4 kHz so với 0–1 kHz. "Hơi" là năng lượng trên 5 kHz.</div>` : ''}`;
+  luu({ luc: new Date().toISOString(), hat: k, giong, nguon, dung, co, rung: v ? { toc: v.toc, rong: v.rong } : null, coTieng: kq.tong.tiLeCoTieng, notes });
+}
+
+// ---------- 3. Nhật ký ----------
+const NK = 'hh.test.kythuat';
+const doc = () => { try { return JSON.parse(localStorage.getItem(NK) || '[]'); } catch (_) { return []; } };
+function luu(r) { const a = doc(); a.push(r); try { localStorage.setItem(NK, JSON.stringify(a.slice(-100))); } catch (_) {} veNK(); }
+function veNK() {
+  const a = doc(), cham_ = a.filter(r => r.dung !== null), dat = cham_.filter(r => r.dung).length;
+  $('tongTu').textContent = cham_.length ? `Đúng ${dat}/${cham_.length} lần` : '';
+  $('nk').tBodies[0].innerHTML = a.slice().reverse().map(r => `<tr><td>${new Date(r.luc).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</td><td>${r.hat === 'khong' ? 'Hát bình thường' : ten(r.hat)}</td>
+    <td class="${r.dung === null ? 'mid' : r.dung ? 'ok' : 'no'}">${r.dung === null ? '–' : r.dung ? 'Đúng' : 'Sai'}</td><td>${r.co.map(ten).join(', ') || '–'}</td></tr>`).join('');
+}
+$('chep').onclick = async () => { const s = JSON.stringify(doc()); try { await navigator.clipboard.writeText(s); $('chep').textContent = 'Đã chép'; } catch (_) { prompt('Chép đoạn này:', s); } setTimeout(() => { $('chep').textContent = 'Sao chép kết quả'; }, 1500); };
+$('xoa').onclick = () => { if (confirm('Xoá toàn bộ nhật ký hát thử?')) { localStorage.removeItem(NK); veNK(); } };
+veNK();
+</script>
+</body>
+</html>
