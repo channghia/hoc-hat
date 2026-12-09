@@ -405,7 +405,7 @@ const fyin = (() => {
       }
     }
   }
-  return function (buf, sr, fmin, fmax, W) {
+  return function (buf, sr, fmin, fmax, W, loose) {
     const maxTau = Math.min(buf.length - W, Math.ceil(sr / fmin)), minTau = Math.max(2, Math.floor(sr / fmax));
     let n = 1; while (n < W + maxTau + W) n <<= 1; if (n !== N) setup(n);
     re.fill(0); im.fill(0); re2.fill(0); im2.fill(0);
@@ -424,17 +424,24 @@ const fyin = (() => {
     let tau = -1;
     for (let t = minTau; t < maxTau; t++) if (d[t] < 0.2) { while (t + 1 < maxTau && d[t + 1] < d[t]) t++; tau = t; break; }
     // Không có điểm nào dưới ngưỡng (giọng hơi khàn, có hơi): lấy điểm thấp nhất nếu vẫn đủ rõ, để đường cao độ không đứt.
-    if (tau < 0) { let m = minTau; for (let t = minTau; t < maxTau; t++) if (d[t] < d[m]) m = t; if (d[m] < 0.35) tau = m; }
+    if (tau < 0) { let m = minTau; for (let t = minTau; t < maxTau; t++) if (d[t] < d[m]) m = t; if (d[m] < (loose || 0.35)) tau = m; }
     if (tau < 1) return 0;
     const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
     return sr / (den ? tau + (a - c) / (2 * den) : tau);
   };
 })();
-function detectPitch(buf, sr) {
+// Khi đang ngân một nốt, đuôi nốt nhỏ dần và có hơi: nới ngưỡng (tiếng nhỏ hơn, độ rõ thấp hơn)
+// nhưng chỉ nhận kết quả nằm sát nốt vừa hát, để không bám nhầm tiếng ồn.
+function detectPitch(buf, sr, hold) {
   let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
   rms = Math.sqrt(rms / buf.length);
-  if (rms < 0.003) return { rms, f: 0 };
-  return { rms, f: fyin(buf, sr, FMIN, FMAX, 2048) };
+  if (rms < (hold ? 0.001 : 0.003)) return { rms, f: 0 };
+  let f = rms >= 0.003 ? fyin(buf, sr, FMIN, FMAX, 2048) : 0;
+  if (!f && hold) {
+    const g = fyin(buf, sr, FMIN, FMAX, 2048, 0.55), m = g ? 69 + 12 * Math.log2(g / 440) : 0;
+    if (g && Math.abs(m - hold) < 1) f = g;
+  }
+  return { rms, f };
 }
 let lastClip = 0;
 const hist = [], cv = $('graph'), g = cv.getContext('2d');
@@ -448,7 +455,8 @@ function tick() {
   if (document.hidden) return;
   const playing = pbAnalyser && !$('playback').paused;
   (playing ? pbAnalyser : analyser).getFloatTimeDomainData(tbuf);
-  const { rms, f } = detectPitch(tbuf, ctx.sampleRate);
+  const lh = hist[hist.length - 1], tNow = performance.now() / 1000;
+  const { rms, f } = detectPitch(tbuf, ctx.sampleRate, lh && tNow - lh.t < 0.25 ? lh.midi : 0);
   $('meterFill').style.width = Math.min(100, rms * 400) + '%';
   // Báo khi mic bị quá to (vỡ tiếng): tiếng rè/rung trong bản thu thường do đây, không sửa được sau khi thu.
   if (!playing) { let pk = 0; for (let i = 0; i < tbuf.length; i++) { const v = Math.abs(tbuf[i]); if (v > pk) pk = v; }
