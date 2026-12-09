@@ -1,0 +1,38 @@
+name: App nghe giọng
+on:
+  push:
+    paths: ["app-nghe-giong/**", ".github/workflows/app-nghe-giong.yml"]
+  workflow_dispatch:
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: app-nghe-giong } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - run: cargo build --release --target aarch64-apple-darwin
+      - run: cargo build --release --target x86_64-apple-darwin
+      - name: Đóng gói .app
+        run: |
+          APP="Nghe giọng.app"
+          mkdir -p "$APP/Contents/MacOS"
+          lipo -create -output "$APP/Contents/MacOS/nghe-giong" \
+            target/aarch64-apple-darwin/release/nghe-giong target/x86_64-apple-darwin/release/nghe-giong
+          cp macos/Info.plist "$APP/Contents/Info.plist"
+          codesign --force --deep -s - "$APP"
+          codesign -dv "$APP"
+          ditto -c -k --keepParent "$APP" NgheGiong-mac.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: NgheGiong-mac, path: app-nghe-giong/NgheGiong-mac.zip }
+
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: app-nghe-giong } }
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release
+      - run: Compress-Archive -Path target/release/nghe-giong.exe -DestinationPath NgheGiong-windows.zip
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        with: { name: NgheGiong-windows, path: app-nghe-giong/NgheGiong-windows.zip }
