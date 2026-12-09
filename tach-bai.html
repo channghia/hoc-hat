@@ -347,7 +347,7 @@ function show(r) {
   $('dlJ').href = uJ; $('dlJ').download = r.title + '.json';
   const mb = b => (b.size / 1e6).toFixed(1).replace('.', ',') + ' MB', sec = ms => Math.round(ms / 1000) + ' giây';
   const voiced = r.midi.reduce((s, v) => s + !isNaN(v), 0), vs = r.midi.filter(v => !isNaN(v)).sort((a, b) => a - b);
-  const range = vs.length > 20 ? noteName(vs[Math.floor(vs.length * 0.02)]) + ' đến ' + noteName(vs[Math.floor(vs.length * 0.98)]) : 'không rõ';
+  const range = vs.length > 20 ? noteName(vs[Math.floor(vs.length * 0.05)]) + ' đến ' + noteName(vs[Math.floor(vs.length * 0.95)]) : 'không rõ';
   $('info').innerHTML = [
     ['Ngôn ngữ', (TEN_NGON_NGU[r.lang] || 'Không nhận ra') + (r.forced ? ' (bạn chọn)' : ' (tự nhận)')],
     ['Độ dài', fmt(r.duration) + ', giọng hát có tiếng ' + Math.round(voiced / 100) + ' giây'],
@@ -409,7 +409,8 @@ function draw() {
   // khoảng nốt hiển thị: theo phần đang thấy, tối thiểu 1 quãng 8 rưỡi
   let lo = Infinity, hi = -Infinity;
   for (let i = i0; i < i1; i++) { const v = R.midi[i]; if (!isNaN(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } }
-  if (lo === Infinity) { lo = 55; hi = 72; }
+  const empty = lo === Infinity;
+  if (empty) { lo = 55; hi = 72; }
   const mid = (lo + hi) / 2, span = Math.max(18, hi - lo + 4); lo = mid - span / 2; hi = mid + span / 2;
   const X = s => (s - t0) / WINS * W, Y = m => H - 22 * d - (m - lo) / (hi - lo) * (H - 30 * d);
   g.clearRect(0, 0, W, H);
@@ -441,6 +442,7 @@ function draw() {
   let pen = false;
   for (let i = i0; i < i1; i++) { const v = R.midi[i]; if (isNaN(v)) { pen = false; continue; } const x = X(i / 100), y = Y(v); if (pen) g.lineTo(x, y); else g.moveTo(x, y); pen = true; }
   g.stroke();
+  if (empty) { g.fillStyle = '#9AAAB6'; g.font = `${13 * d}px system-ui, sans-serif`; g.textAlign = 'center'; g.fillText('Đoạn này không có giọng hát', W / 2, H / 2 - 10 * d); g.textAlign = 'start'; }
   // vạch phát
   g.strokeStyle = '#B42318'; g.lineWidth = d; g.beginPath(); g.moveTo(X(t), 0); g.lineTo(X(t), H - 20 * d); g.stroke();
   const v = R.midi[Math.round(t * 100)];
