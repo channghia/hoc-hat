@@ -422,7 +422,9 @@ const fyin = (() => {
       sum += v; d[tau] = sum > 0 ? v * tau / sum : 1;
     }
     let tau = -1;
-    for (let t = minTau; t < maxTau; t++) if (d[t] < 0.15) { while (t + 1 < maxTau && d[t + 1] < d[t]) t++; tau = t; break; }
+    for (let t = minTau; t < maxTau; t++) if (d[t] < 0.2) { while (t + 1 < maxTau && d[t + 1] < d[t]) t++; tau = t; break; }
+    // Không có điểm nào dưới ngưỡng (giọng hơi khàn, có hơi): lấy điểm thấp nhất nếu vẫn đủ rõ, để đường cao độ không đứt.
+    if (tau < 0) { let m = minTau; for (let t = minTau; t < maxTau; t++) if (d[t] < d[m]) m = t; if (d[m] < 0.35) tau = m; }
     if (tau < 1) return 0;
     const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
     return sr / (den ? tau + (a - c) / (2 * den) : tau);
@@ -431,7 +433,7 @@ const fyin = (() => {
 function detectPitch(buf, sr) {
   let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
   rms = Math.sqrt(rms / buf.length);
-  if (rms < 0.01) return { rms, f: 0 };
+  if (rms < 0.003) return { rms, f: 0 };
   return { rms, f: fyin(buf, sr, FMIN, FMAX, 2048) };
 }
 let lastClip = 0;
@@ -454,7 +456,11 @@ function tick() {
     else if (performance.now() - lastClip > 1500) $('meterFill').style.background = ''; }
   const now = performance.now() / 1000;
   if (f > FMIN && f < FMAX) {
-    const midi = 69 + 12 * Math.log2(f / 440), r = Math.round(midi), c = Math.round((midi - r) * 100);
+    let midi = 69 + 12 * Math.log2(f / 440);
+    // Bộ dò đôi khi nhảy nhầm một quãng tám trong một khung: kéo về gần nốt vừa hát.
+    const lp = hist[hist.length - 1];
+    if (lp && now - lp.t < 0.2) { if (Math.abs(midi - lp.midi - 12) < 0.8) midi -= 12; else if (Math.abs(midi - lp.midi + 12) < 0.8) midi += 12; }
+    const r = Math.round(midi), c = Math.round((midi - r) * 100);
     $('note').textContent = NOTE[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
     $('cents').textContent = (c > 0 ? '+' : '') + c;
     $('cents').className = Math.abs(c) <= 15 ? 'ok' : Math.abs(c) <= 30 ? 'warn' : 'bad';
@@ -485,7 +491,15 @@ function draw(now) {
     for (const [t, m] of BAI.caoDo) { if (t < mt - 6) continue; if (t > mt) break; g.fillRect(W - (mt - t) / 6 * W - 2, y(m) - 1.5, 4, 3); }
   }
   g.fillStyle = '#075784';
-  for (const p of hist) g.fillRect(W - (now - p.t) / 6 * W - 2, y(p.midi) - 2, 4, 4);
+  // Vẽ thành đường liền: nối hai điểm liên tiếp nếu cách nhau dưới 0,15 s và không nhảy quá 2 nửa cung.
+  g.strokeStyle = '#075784'; g.lineWidth = 3; g.lineJoin = g.lineCap = 'round';
+  g.beginPath(); let pp = null;
+  for (const p of hist) {
+    const x = W - (now - p.t) / 6 * W, yy = y(p.midi);
+    if (pp && p.t - pp.t < 0.15 && Math.abs(p.midi - pp.midi) < 2) g.lineTo(x, yy); else { g.moveTo(x, yy); g.lineTo(x + 0.1, yy); }
+    pp = p;
+  }
+  g.stroke();
 }
 
 // ---------- Chỗ nối với phần 2 (tách lời, nhạc nền, cao độ ca sĩ) ----------
