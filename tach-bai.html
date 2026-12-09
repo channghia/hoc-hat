@@ -127,8 +127,8 @@
     <h2>2. Đang xử lý <small id="pTitle"></small></h2>
     <ol id="steps">
       <li data-k="sep"><span class="ic"></span><span>Tách giọng ca sĩ và nhạc nền <small class="note" id="sepNote"></small></span><span class="pc"></span></li>
-      <li data-k="asr"><span class="ic"></span><span>Nhận ngôn ngữ và chép lời <small class="note" id="asrNote"></small></span><span class="pc"></span></li>
       <li data-k="pitch"><span class="ic"></span><span>Dò cao độ ca sĩ</span><span class="pc"></span></li>
+      <li data-k="asr"><span class="ic"></span><span>Nhận ngôn ngữ và chép lời <small class="note" id="asrNote"></small></span><span class="pc"></span></li>
     </ol>
     <div class="bar"><i id="barI"></i></div>
     <p class="err" id="pErr" hidden></p>
@@ -300,7 +300,7 @@ function setStep(k, pc, note) {
   const idx = steps.findIndex(li => li.dataset.k === k);
   $('barI').style.width = ((idx + (pc || 0)) / steps.length * 100) + '%';
 }
-const PHASE = { download: 'đang tải mô hình', init: 'đang nạp mô hình', decode: 'đang đọc file', separate: 'đang tách', encode: 'đang ghi file', transcribe: 'đang chép' };
+const PHASE = { download: 'đang tải mô hình', init: 'đang nạp mô hình', decode: 'đang đọc file', separate: 'đang tách', encode: 'đang ghi file', transcribe: 'đang chép', detect: 'đang nhận ngôn ngữ' };
 
 // Hỏi trước khi tải mô hình lần đầu
 $('go').onclick = async () => {
@@ -327,19 +327,19 @@ async function run() {
     let t = performance.now();
     const sep = await tachBai(file, (ph, p) => { $('sepNote').textContent = '(' + PHASE[ph] + ', ' + backend() + ')'; setStep('sep', p); });
     times.sep = performance.now() - t; t = performance.now();
-    const big = $('model').value === 'small';
-    const asr = await chepLoi(sep.giong16k, { big, lang: $('lang').value, onStep: (ph, p) => { $('asrNote').textContent = '(' + PHASE[ph] + ', Whisper ' + (big ? 'small' : 'base') + ')'; setStep('asr', p); } });
-    times.asr = performance.now() - t; t = performance.now();
     setStep('pitch', 0);
     const midi = await pitchTrack(sep.giong16k, p => setStep('pitch', p));
-    times.pitch = performance.now() - t;
+    times.pitch = performance.now() - t; t = performance.now();
+    const big = $('model').value === 'small';
+    const asr = await chepLoi(sep.giong16k, { big, midi, lang: $('lang').value, onStep: (ph, p) => { $('asrNote').textContent = '(' + PHASE[ph] + ', Whisper ' + (big ? 'small' : 'base') + ')'; setStep('asr', p); } });
+    times.asr = performance.now() - t;
     const lang = asr.lang || '';
     const lines = asr.lines.map((l, i) => {
       const end = Math.min(l.end ?? l.t + 4, asr.lines[i + 1] ? asr.lines[i + 1].t : Infinity);
       const u = units(l.text, lang);
       return { t: l.t, end, text: l.text, units: u, notes: wordNotes(midi, l.t, end, u.length) };
     });
-    show({ title, lang, duration: sep.duration, giong: sep.giong, nhac: sep.nhac, midi, lines, times, total: performance.now() - t0, model: big ? 'whisper-small' : 'whisper-base', forced: !!$('lang').value });
+    show({ title, lang, duration: sep.duration, giong: sep.giong, nhac: sep.nhac, midi, lines, times, total: performance.now() - t0, model: big ? 'whisper-small' : 'whisper-base', forced: !asr.auto });
   } catch (e) {
     console.error(e);
     $('pErr').hidden = false;
@@ -380,8 +380,8 @@ function show(r) {
     ['File', 'giọng ' + mb(r.giong) + ', nhạc nền ' + mb(r.nhac)],
     ['Thời gian', 'tách ' + sec(r.times.sep) + ', chép lời ' + sec(r.times.asr) + ', dò cao độ ' + sec(r.times.pitch) + ' (' + backend() + ', ' + r.model + ')'],
   ].map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('');
-  $('langWarn').hidden = !r.lang || ['vi', 'zh', 'ja'].includes(r.lang);
-  $('langWarn').textContent = 'Bài này có vẻ là ' + (TEN_NGON_NGU[r.lang] || r.lang) + ', hiện mới hỗ trợ tiếng Việt, Trung, Nhật. Nếu nhận sai, chọn lại ngôn ngữ rồi tách lại.';
+  $('langWarn').hidden = !!r.lang;
+  $('langWarn').textContent = 'Không nhận ra bài hát tiếng Việt, Trung hay Nhật. Nếu là một trong ba tiếng đó, chọn tay ngôn ngữ rồi tách lại.';
   $('lyrCount').textContent = r.lines.length + ' câu';
   renderLyrics();
   $('procS').hidden = true; $('outS').hidden = false;
