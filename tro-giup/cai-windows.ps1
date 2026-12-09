@@ -1,5 +1,5 @@
 # Bo cai trinh tro giup tai bai (Windows). Chu trong cua so lenh de khong dau: font cua Windows tieng Nhat, Trung khong co chu tieng Viet. Khong can quyen quan tri, khong can Python.
-# Cai vao %LOCALAPPDATA%\HocHat: deno (chay trinh tro giup) va yt-dlp (tai bai), roi cho tu chay khi mo may.
+# Cai vao %LOCALAPPDATA%\HocHat: deno (chay trinh tro giup) va yt-dlp (tai bai), roi cho tu mo khi mo may trong mot cua so thu nho co ten ro rang (dong cua so la tat).
 function Cai([string]$Base) {
   $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
   [Console]::OutputEncoding = [Text.Encoding]::UTF8
@@ -9,7 +9,8 @@ function Cai([string]$Base) {
   Write-Host ''
   Write-Host 'CAI TRINH TRO GIUP TAI BAI TU YOUTUBE' -ForegroundColor Cyan
   Write-Host 'Se tai ve khoang 70 MB: yt-dlp (tai bai) va deno (chay trinh tro giup), cai vao' $dir
-  Write-Host 'Trinh tro giup tu chay ngam moi khi mo may, chi nhan lenh tu trang Tach bai tren chinh may nay.'
+  Write-Host 'Trinh tro giup chay trong mot cua so thu nho ten "HocHat - Tro giup tai bai", tu mo moi khi mo may.'
+  Write-Host 'Dong cua so do la tat. No chi nhan lenh tu trang Tach bai tren chinh may nay.'
   Write-Host ''
   Write-Host 'LUU Y: tai video hay am thanh tu YouTube co the trai dieu khoan cua YouTube, bai hat thuong co ban quyen.' -ForegroundColor Yellow
   Write-Host 'Ban tu chiu trach nhiem voi viec tai va dung file. Chi nen dung de tap hat ca nhan.' -ForegroundColor Yellow
@@ -32,18 +33,24 @@ function Cai([string]$Base) {
     Invoke-WebRequest ($Base + 'tro-giup/helper.js') -OutFile (Join-Path $dir 'helper.js') -UseBasicParsing
     $deno = Join-Path $dir 'deno.exe'; $yt = Join-Path $dir 'yt-dlp.exe'; $js = Join-Path $dir 'helper.js'
     $cmd = '"' + $deno + '" run --allow-net=127.0.0.1:17890 --allow-run="' + $yt + '" --allow-read="' + $out + '" --allow-write="' + $out + '" "' + $js + '" "' + $yt + '" "' + $deno + '" "' + $out + '"'
-    # chay an, khong hien cua so
-    $vbs = 'CreateObject("WScript.Shell").Run "' + $cmd.Replace('"', '""') + '", 0, False'
-    $run = Join-Path $dir 'chay.vbs'
-    Set-Content -Path $run -Value $vbs -Encoding Unicode
-    $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'HocHat-tai-bai.vbs'
-    Copy-Item $run $startup -Force
-    $go = "@echo off`r`ncurl.exe -s -X POST http://127.0.0.1:17890/tat >nul 2>nul`r`ntimeout /t 2 >nul`r`ndel `"$startup`"`r`nrmdir /s /q `"$dir`"`r`necho Da go trinh tro giup tai bai.`r`npause`r`n"
-    Set-Content -Path (Join-Path $out 'go-trinh-tro-giup.bat') -Value $go -Encoding ASCII
-    Start-Process wscript.exe -ArgumentList ('"' + $run + '"')
-    Start-Sleep 3
-    try { Invoke-RestMethod 'http://127.0.0.1:17890/ping' -TimeoutSec 5 | Out-Null; Write-Host ''; Write-Host 'XONG. Quay lai trang Tach bai, trang se tu nhan.' -ForegroundColor Green }
-    catch { Write-Host 'Da cai, nhung trinh tro giup chua tra loi. Thu khoi dong lai may.' -ForegroundColor Yellow }
+    $utf8 = New-Object Text.UTF8Encoding($false)
+    # don ban cai cu (neu co)
+    Remove-Item (Join-Path $dir 'chay.vbs') -ErrorAction SilentlyContinue
+    Remove-Item (Join-Path ([Environment]::GetFolderPath('Startup')) 'HocHat-tai-bai.vbs') -ErrorAction SilentlyContinue
+    # cua so chay trinh tro giup: hien ro, dong la tat
+    $run = Join-Path $dir 'chay-tro-giup.bat'
+    $bat = "@echo off`r`nchcp 65001 >nul`r`ntitle HocHat - Tro giup tai bai`r`necho Trinh tro giup tai bai cua HocHat dang chay. Dong cua so nay de tat.`r`necho Bai tai ve luu o: $out`r`n" + $cmd + "`r`n"
+    [IO.File]::WriteAllText($run, $bat, $utf8)
+    # tu mo khi mo may, thu nho
+    $startup = Join-Path ([Environment]::GetFolderPath('Startup')) 'HocHat-tro-giup.bat'
+    [IO.File]::WriteAllText($startup, "@echo off`r`nchcp 65001 >nul`r`nstart `"HocHat`" /min `"$run`"`r`n", $utf8)
+    $go = "@echo off`r`nchcp 65001 >nul`r`ncurl.exe -s -X POST http://127.0.0.1:17890/tat >nul 2>nul`r`ntimeout /t 2 >nul`r`ndel `"$startup`"`r`nrmdir /s /q `"$dir`"`r`necho Da go trinh tro giup tai bai.`r`npause`r`n"
+    [IO.File]::WriteAllText((Join-Path $out 'go-trinh-tro-giup.bat'), $go, $utf8)
+    Start-Process -FilePath $run -WindowStyle Minimized
+    $ok = $false
+    for ($i = 0; $i -lt 10 -and -not $ok; $i++) { Start-Sleep 2; try { Invoke-RestMethod 'http://127.0.0.1:17890/ping' -TimeoutSec 3 | Out-Null; $ok = $true } catch {} }
+    if ($ok) { Write-Host ''; Write-Host 'XONG. Quay lai trang Tach bai, trang se tu nhan. Cua so "HocHat - Tro giup tai bai" thu nho o thanh tac vu.' -ForegroundColor Green }
+    else { Write-Host 'Da cai, nhung trinh tro giup chua tra loi. Mo cua so "HocHat - Tro giup tai bai" o thanh tac vu xem bao loi gi.' -ForegroundColor Yellow }
     Write-Host ('Bai tai ve duoc luu o ' + $out + '. Muon go: bam dup go-trinh-tro-giup.bat trong thu muc do.')
   } catch {
     Write-Host ('Cai khong duoc: ' + $_.Exception.Message) -ForegroundColor Red
