@@ -111,6 +111,7 @@
     <h3>Cài đặt <button id="close">Xong</button></h3>
     <div class="r"><span>Micro</span><select id="devices" disabled><option>Mặc định</option></select></div>
     <div class="r" id="sessRow" hidden><span>Âm thanh ra</span><select id="sess"><option value="auto">Loa ngoài (mặc định)</option><option value="play-and-record">Kiểu cuộc gọi</option></select></div>
+    <div class="r"><span>Bộ đệm</span><select id="bufSel"><option value="bal">Cân bằng (mặc định, không ngắt)</option><option value="min">Thấp nhất (nhanh hơn, có thể ngắt quãng)</option></select></div>
     <div class="r"><span>Nhạc nền</span><input id="musicFile" type="file" accept="audio/*"></div>
     <div class="r"><span>Mức nhạc</span><input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.6"></div>
     <div class="r"><span>Gửi kết quả</span><button class="b" id="copyBtn">Sao chép nhật ký</button><span id="copyInfo" class="small"></span></div>
@@ -150,6 +151,7 @@ function say(text, kind, action) {
 }
 
 // Kiểu phiên âm thanh iOS. Ép 'play-and-record' làm iPhone phát ra loa trong, nên mặc định để 'auto'.
+function bufMode() { try { return localStorage.getItem('hh.buf') || 'bal'; } catch (_) { return 'bal'; } }
 function sessType() { try { return localStorage.getItem('hh.sess') || 'auto'; } catch (_) { return 'auto'; } }
 function setSession(t) {
   if (!navigator.audioSession) return;
@@ -160,8 +162,9 @@ function unlock() {
   setSession();
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
-    // Xin bộ đệm nhỏ nhất máy cho phép (0 giây), để tiếng nghe giọng về tai nhanh nhất.
-    try { ctx = new AC({ latencyHint: 0 }); } catch (_) { try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); } }
+    // Bộ đệm: 'interactive' là mức cân bằng; 'thấp nhất' (0) nhanh hơn nhưng Safari dễ bị ngắt quãng.
+    const lh = bufMode() === 'min' ? 0 : 'interactive';
+    try { ctx = new AC({ latencyHint: lh }); } catch (_) { try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); } }
     ctx.onstatechange = onCtxState;
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -591,6 +594,8 @@ $('sess').onchange = e => {
   log('Kiểu âm thanh iOS: ' + e.target.value); setSession();
   if (stream) { unlock(); start($('devices').value || undefined); }
 };
+$('bufSel').value = bufMode();
+$('bufSel').onchange = e => { try { localStorage.setItem('hh.buf', e.target.value); } catch (_) {} log('Bộ đệm: ' + e.target.value); location.reload(); };
 $('gear').onclick = () => { $('sheet').hidden = false; };
 $('close').onclick = () => { $('sheet').hidden = true; };
 $('sheet').onclick = e => { if (e.target.id === 'sheet') $('sheet').hidden = true; };
