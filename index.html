@@ -118,6 +118,7 @@
   <div id="panel">
     <h3>Cài đặt <button id="close">Xong</button></h3>
     <div class="r" id="sessRow" hidden><span>Kiểu âm thanh iPhone</span><select id="sess"><option value="auto">Tự động (mặc định)</option><option value="play-and-record">Kiểu cuộc gọi</option></select></div>
+    <div class="r"><span>Lọc tiếng vọng</span><label><input type="checkbox" id="aec">Bật</label><span class="small">Bớt tiếng loa lọt vào mic, nhưng có thể làm giọng trong tai nghe và bản thu bị ngắt quãng.</span></div>
     <div class="r"><span>Bộ đệm</span><select id="bufSel"><option value="bal">Cân bằng (mặc định, không ngắt)</option><option value="min">Thấp nhất (nhanh hơn, có thể ngắt quãng)</option></select></div>
     <div class="r"><span>Nhạc nền</span><input id="musicFile" type="file" accept="audio/*"></div>
     <div class="r"><span>Mức nhạc</span><input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.6"></div>
@@ -158,6 +159,7 @@ function say(text, kind, action) {
 }
 
 // Kiểu phiên âm thanh iOS. Ép 'play-and-record' làm iPhone phát ra loa trong, nên mặc định để 'auto'.
+function aecOn() { try { return localStorage.getItem('hh.aec') === '1'; } catch (_) { return false; } }
 function bufMode() { try { return localStorage.getItem('hh.buf') || 'bal'; } catch (_) { return 'bal'; } }
 function sessType() { try { return localStorage.getItem('hh.sess') || 'auto'; } catch (_) { return 'auto'; } }
 function setSession(t) {
@@ -254,8 +256,8 @@ async function start(deviceId) {
     if (!window.isSecureContext) throw { name: 'Insecure' };
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'NoMedia' };
     if (stream) stream.getTracks().forEach(t => t.stop());
-    // Tắt mọi xử lý của trình duyệt/máy để thu đúng giọng thật.
-    const c = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    // Tắt mọi xử lý của trình duyệt/máy để thu đúng giọng thật; lọc tiếng vọng chỉ bật khi người dùng chọn.
+    const c = { echoCancellation: aecOn(), noiseSuppression: false, autoGainControl: false };
     if (deviceId) c.deviceId = { exact: deviceId };
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
     catch (e) { if (e.name !== 'OverconstrainedError') throw e; delete c.deviceId; log('Mic đã chọn không còn, dùng mic mặc định'); stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
@@ -658,6 +660,8 @@ $('sess').onchange = e => {
   log('Kiểu âm thanh iOS: ' + e.target.value); setSession();
   if (stream) { unlock(); start($('devices').value || undefined); }
 };
+$('aec').checked = aecOn();
+$('aec').onchange = e => { try { localStorage.setItem('hh.aec', e.target.checked ? '1' : '0'); } catch (_) {} log('Lọc tiếng vọng: ' + (e.target.checked ? 'bật' : 'tắt')); unlock(); start($('devices').value || savedMic()); };
 $('bufSel').value = bufMode();
 $('bufSel').onchange = e => { try { localStorage.setItem('hh.buf', e.target.value); } catch (_) {} log('Bộ đệm: ' + e.target.value); location.reload(); };
 $('gear').onclick = () => { $('sheet').hidden = false; };
