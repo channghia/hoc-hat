@@ -73,7 +73,28 @@
 </header>
 <main>
   <section id="inS">
-    <h2>1. Chọn bài <small>mp3, mp4, video hoặc file nhạc bất kỳ</small></h2>
+    <h2>1. Chọn bài <small>dán link YouTube, hoặc chọn file mp3, mp4, video</small></h2>
+    <div class="row">
+      <input type="text" id="yt" placeholder="Dán link YouTube" inputmode="url" style="flex:1;min-width:220px;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:7px 10px">
+      <button id="ytGo">Lấy bài</button>
+    </div>
+    <div class="ask" id="ytWarn" hidden>
+      <b>Lưu ý trước khi tải từ YouTube</b>
+      <p style="margin:0">Tải video hay âm thanh từ YouTube bằng công cụ ngoài (yt-dlp) có thể trái điều khoản sử dụng của YouTube, và bài hát thường có bản quyền. App chỉ đưa ra công cụ chạy trên máy của bạn; bạn tự chịu trách nhiệm với việc tải và dùng file. Chỉ nên dùng cho việc tập hát cá nhân.</p>
+      <label style="color:var(--text)"><input type="checkbox" id="ytAgree"> Tôi đã đọc và tự chịu trách nhiệm</label>
+      <div class="row"><button class="pri" id="ytOk" disabled>Đồng ý</button><button id="ytNo">Thôi</button></div>
+    </div>
+    <div class="ask" id="ytHelp" hidden>
+      <b>Cần bật trình trợ giúp tải bài trên máy này</b>
+      <ol style="margin:0;padding-left:20px">
+        <li>Máy cần có Python 3. Windows: cài từ <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a>. Mac: thường đã có sẵn.</li>
+        <li>Tải file <a href="./tro-giup/tai-bai.py" download="tai-bai.py">tai-bai.py</a> về thư mục Tải về.</li>
+        <li>Windows: bấm đúp vào file. Mac: mở Terminal, gõ <code>python3 ~/Downloads/tai-bai.py</code> rồi Enter.</li>
+        <li>Lần đầu nó hỏi cài yt-dlp và deno (khoảng 60 MB), gõ <b>c</b> rồi Enter. Để cửa sổ đó mở.</li>
+      </ol>
+      <div class="row"><button class="pri" id="ytRetry">Đã bật, thử lại</button><button id="ytHelpNo">Thôi</button></div>
+    </div>
+    <p class="note" id="ytMsg" hidden></p>
     <div class="row">
       <input type="file" id="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov">
     </div>
@@ -143,7 +164,37 @@ $('nn').onchange = () => { noteStyle = $('nn').value; localStorage.setItem('hh.n
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('iosWarn').hidden = false;
 
 let file = null, R = null;
-$('file').onchange = () => { file = $('file').files[0] || null; $('go').disabled = !file; $('ask').hidden = true; };
+$('file').onchange = () => { file = $('file').files[0] || null; $('go').disabled = !file; $('ask').hidden = true; $('ytMsg').hidden = true; };
+
+// ---- Lấy bài từ link YouTube qua trình trợ giúp chạy trên máy (yt-dlp) ----
+const HELPER = 'http://127.0.0.1:17890';
+const ytMsg = (t, bad) => { $('ytMsg').hidden = !t; $('ytMsg').textContent = t || ''; $('ytMsg').className = bad ? 'note err' : 'note'; };
+$('ytAgree').onchange = () => { $('ytOk').disabled = !$('ytAgree').checked; };
+$('ytNo').onclick = () => { $('ytWarn').hidden = true; };
+$('ytOk').onclick = () => { localStorage.setItem('hh.ytOk', '1'); $('ytWarn').hidden = true; layBai(); };
+$('ytHelpNo').onclick = () => { $('ytHelp').hidden = true; };
+$('ytRetry').onclick = () => { $('ytHelp').hidden = true; layBai(); };
+$('ytGo').onclick = () => layBai();
+$('yt').onkeydown = e => { if (e.key === 'Enter') layBai(); };
+async function layBai() {
+  const url = $('yt').value.trim();
+  if (!/^https?:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(url)) return ytMsg('Dán link YouTube dạng https://www.youtube.com/... hoặc https://youtu.be/...', true);
+  if (localStorage.getItem('hh.ytOk') !== '1') { $('ytAgree').checked = false; $('ytOk').disabled = true; $('ytWarn').hidden = false; return; }
+  try {
+    const r = await fetch(HELPER + '/ping', { signal: AbortSignal.timeout(2500) });
+    if (!(await r.json()).ok) throw 0;
+  } catch { ytMsg(''); $('ytHelp').hidden = false; return; }
+  $('ytGo').disabled = true; ytMsg('Đang tải bài từ YouTube, xem tiến độ ở cửa sổ trình trợ giúp...');
+  try {
+    const r = await fetch(HELPER + '/tai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Lỗi ' + r.status);
+    const name = decodeURIComponent(r.headers.get('X-File') || 'bai-hat.m4a');
+    file = new File([await r.blob()], name);
+    $('go').disabled = false; $('ask').hidden = true;
+    ytMsg('Đã lấy bài: ' + name + ' (bản lưu nằm ở thư mục Tải về/HocHat). Bấm Tách bài.');
+  } catch (e) { ytMsg('Không lấy được bài: ' + (e.message || e), true); }
+  $('ytGo').disabled = false;
+}
 
 // ---- Chia chữ để gắn nốt: Trung, Nhật theo từng chữ; Việt theo từng tiếng ----
 const SMALL_KANA = /[ゃゅょぁぃぅぇぉっャュョァィゥェォッー]/;
