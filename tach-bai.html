@@ -108,9 +108,11 @@
     <div class="row">
       <input type="file" id="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov">
     </div>
+    <label for="ref" style="display:block">Lời gốc (không bắt buộc, nên có): dán lời bài hát, mỗi câu một dòng. App sẽ căn thời gian lời gốc theo giọng ca sĩ thay vì dùng lời máy chép. Dán file .lrc có sẵn thời gian thì app dùng luôn, khỏi chép lời.</label>
+    <textarea id="ref" rows="5" placeholder="Dán lời bài hát ở đây" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;resize:vertical"></textarea>
     <div class="row">
       <label>Ngôn ngữ <select id="lang"><option value="">Tự nhận</option><option value="vi">Tiếng Việt</option><option value="zh">Tiếng Trung</option><option value="ja">Tiếng Nhật</option></select></label>
-      <label>Chép lời <select id="model"><option value="small">Kỹ (chậm hơn)</option><option value="base">Nhanh</option></select></label>
+      <label>Chép lời <select id="model"><option value="small">Kỹ</option><option value="base">Nhanh</option><option value="turbo">Rất kỹ (large-v3-turbo, nặng)</option></select></label>
       <button class="pri" id="go" disabled>Tách bài</button>
     </div>
     <div class="ask" id="ask" hidden>
@@ -161,7 +163,8 @@
 <script src="cham-diem.js"></script>
 <script type="module">
 import { tachBai, backend, daCoMoHinh as coDemucs, DUNG_LUONG_MB } from './lib/tach-giong.js';
-import { chepLoi, TEN_NGON_NGU, daCoMoHinh as coWhisper, dungLuongMB } from './lib/chep-loi.js';
+import { chepLoi, TEN_NGON_NGU, chonNgonNgu, daCoMoHinh as coWhisper, dungLuongMB } from './lib/chep-loi.js';
+import { docLrc, dongLoi, amDoc, canLoi } from './lib/can-loi.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const fmt = t => { t = Math.max(0, Math.floor(t)); const s = t % 60; return Math.floor(t / 60) + ':' + (s < 10 ? '0' : '') + s; };
@@ -302,12 +305,13 @@ function setStep(k, pc, note) {
 }
 const PHASE = { download: 'đang tải mô hình', init: 'đang nạp mô hình', decode: 'đang đọc file', separate: 'đang tách', encode: 'đang ghi file', transcribe: 'đang chép', detect: 'đang nhận ngôn ngữ' };
 
+const WNAME = { base: 'base', small: 'small', turbo: 'large-v3-turbo' };
 // Hỏi trước khi tải mô hình lần đầu
 $('go').onclick = async () => {
   if (!file) return;
-  const big = $('model').value === 'small', need = [];
+  const size = $('model').value, need = [], lrc = docLrc($('ref').value);
   if (!(await coDemucs())) need.push(['Tách giọng (Demucs)', DUNG_LUONG_MB]);
-  if (!(await coWhisper(big))) need.push(['Chép lời (Whisper ' + (big ? 'small' : 'base') + ')', dungLuongMB(big)]);
+  if (!lrc && !(await coWhisper(size))) need.push(['Chép lời (Whisper ' + WNAME[size] + ')', dungLuongMB(size)]);
   if (!need.length) return run();
   const sum = need.reduce((a, x) => a + x[1], 0);
   $('askList').innerHTML = need.map(([n, mb]) => `<li>${n}: khoảng ${mb} MB</li>`).join('') + (need.length > 1 ? `<li><b>Tổng: khoảng ${sum} MB</b></li>` : '');
@@ -330,16 +334,30 @@ async function run() {
     setStep('pitch', 0);
     const midi = await pitchTrack(sep.giong16k, p => setStep('pitch', p));
     times.pitch = performance.now() - t; t = performance.now();
-    const big = $('model').value === 'small';
-    const asr = await chepLoi(sep.giong16k, { big, midi, lang: $('lang').value, onStep: (ph, p) => { $('asrNote').textContent = '(' + PHASE[ph] + ', Whisper ' + (big ? 'small' : 'base') + ')'; setStep('asr', p); } });
+    const size = $('model').value, refText = $('ref').value.trim(), lrc = docLrc(refText);
+    let lang = $('lang').value || (refText ? chonNgonNgu(refText) || '' : ''), raw, src, khop = null, asr = { auto: !$('lang').value, conf: null };
+    if (lrc) {
+      // LRC có sẵn thời gian: dùng luôn
+      raw = lrc.map((l, i) => ({ t: l.t, end: lrc[i + 1] ? lrc[i + 1].t : l.t + 5, text: l.text }));
+      src = 'lrc'; setStep('asr', 1);
+    } else {
+      asr = await chepLoi(sep.giong16k, { size, midi, lang, onStep: (ph, p) => { $('asrNote').textContent = '(' + PHASE[ph] + ', Whisper ' + WNAME[size] + ')'; setStep('asr', p); } });
+      lang = asr.lang || lang;
+      raw = asr.lines; src = 'whisper';
+      if (refText) {
+        // Có lời gốc: căn thời gian lời gốc theo lời Whisper chép được
+        $('asrNote').textContent = '(đang căn lời gốc theo giọng)';
+        const r = canLoi(dongLoi(refText), asr.lines, await amDoc(lang, './'));
+        raw = r.lines; khop = r.khop; src = 'ref';
+      }
+    }
     times.asr = performance.now() - t;
-    const lang = asr.lang || '';
-    const lines = asr.lines.map((l, i) => {
-      const end = Math.min(l.end ?? l.t + 4, asr.lines[i + 1] ? asr.lines[i + 1].t : Infinity);
+    const lines = raw.map((l, i) => {
+      const end = Math.min(l.end ?? l.t + 4, raw[i + 1] ? raw[i + 1].t : Infinity);
       const u = units(l.text, lang);
       return { t: l.t, end, text: l.text, units: u, notes: wordNotes(midi, l.t, end, u.length) };
     });
-    show({ title, lang, duration: sep.duration, giong: sep.giong, nhac: sep.nhac, midi, lines, times, total: performance.now() - t0, model: big ? 'whisper-small' : 'whisper-base', forced: !asr.auto, conf: asr.conf });
+    show({ title, lang, duration: sep.duration, giong: sep.giong, nhac: sep.nhac, midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
   } catch (e) {
     console.error(e);
     $('pErr').hidden = false;
@@ -374,7 +392,8 @@ function show(r) {
   const voiced = r.midi.reduce((s, v) => s + !isNaN(v), 0), vs = r.midi.filter(v => !isNaN(v)).sort((a, b) => a - b);
   const range = vs.length > 20 ? noteName(vs[Math.floor(vs.length * 0.05)]) + ' đến ' + noteName(vs[Math.floor(vs.length * 0.95)]) : 'không rõ';
   $('info').innerHTML = [
-    ['Ngôn ngữ', (TEN_NGON_NGU[r.lang] || 'Không nhận ra') + (r.forced ? ' (bạn chọn)' : r.conf != null ? ' (tự nhận, chắc ' + Math.round(r.conf * 100) + '%)' : ' (tự nhận)')],
+    ['Ngôn ngữ', (TEN_NGON_NGU[r.lang] || 'Không nhận ra') + (r.langSrc === 'chon' ? ' (bạn chọn)' : r.langSrc === 'loi' ? ' (nhận theo lời gốc)' : r.conf != null ? ' (tự nhận, chắc ' + Math.round(r.conf * 100) + '%)' : ' (tự nhận)')],
+    ['Lời', r.src === 'lrc' ? 'file LRC bạn dán, giữ nguyên thời gian' : r.src === 'ref' ? 'lời gốc bạn dán, căn thời gian theo giọng ca sĩ (khớp ' + Math.round(r.khop * 100) + '% âm với lời máy nghe được)' : 'máy chép (Whisper), có thể sai chữ; dán lời gốc để chính xác hơn'],
     ['Độ dài', fmt(r.duration) + ', giọng hát có tiếng ' + Math.round(voiced / 100) + ' giây'],
     ['Âm vực ca sĩ', range],
     ['File', 'giọng ' + mb(r.giong) + ', nhạc nền ' + mb(r.nhac)],
