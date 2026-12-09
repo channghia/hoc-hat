@@ -339,7 +339,7 @@ async function run() {
       const u = units(l.text, lang);
       return { t: l.t, end, text: l.text, units: u, notes: wordNotes(midi, l.t, end, u.length) };
     });
-    show({ title, lang, duration: sep.duration, giong: sep.giong, nhac: sep.nhac, midi, lines, times, total: performance.now() - t0, model: big ? 'whisper-small' : 'whisper-base', forced: !asr.auto });
+    show({ title, lang, duration: sep.duration, giong: sep.giong, nhac: sep.nhac, midi, lines, times, total: performance.now() - t0, model: big ? 'whisper-small' : 'whisper-base', forced: !asr.auto, conf: asr.conf });
   } catch (e) {
     console.error(e);
     $('pErr').hidden = false;
@@ -374,7 +374,7 @@ function show(r) {
   const voiced = r.midi.reduce((s, v) => s + !isNaN(v), 0), vs = r.midi.filter(v => !isNaN(v)).sort((a, b) => a - b);
   const range = vs.length > 20 ? noteName(vs[Math.floor(vs.length * 0.05)]) + ' đến ' + noteName(vs[Math.floor(vs.length * 0.95)]) : 'không rõ';
   $('info').innerHTML = [
-    ['Ngôn ngữ', (TEN_NGON_NGU[r.lang] || 'Không nhận ra') + (r.forced ? ' (bạn chọn)' : ' (tự nhận)')],
+    ['Ngôn ngữ', (TEN_NGON_NGU[r.lang] || 'Không nhận ra') + (r.forced ? ' (bạn chọn)' : r.conf != null ? ' (tự nhận, chắc ' + Math.round(r.conf * 100) + '%)' : ' (tự nhận)')],
     ['Độ dài', fmt(r.duration) + ', giọng hát có tiếng ' + Math.round(voiced / 100) + ' giây'],
     ['Âm vực ca sĩ', range],
     ['File', 'giọng ' + mb(r.giong) + ', nhạc nền ' + mb(r.nhac)],
