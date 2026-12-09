@@ -73,6 +73,7 @@
   <header>
     <a class="icon" href="./" aria-label="Về app học hát"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
     <b>Thanh nhạc</b>
+    <a class="pill" href="./thay.html">Thầy</a>
     <a class="pill" href="./phan-tich.html">Phân tích</a>
     <a class="pill" href="./phat-am.html">Phát âm</a>
     <button class="icon" id="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.4" fill="#1e2228"/><circle cx="15" cy="17" r="2.4" fill="#1e2228"/></svg></button>
@@ -730,12 +731,14 @@ function drawBreath(s) {
   g.textAlign = 'left';
 }
 
-// ---------- Mở thẳng một bài luyện: ky-thuat.html#ex=vibtrain (trang Phân tích dùng) ----------
+// ---------- Mở thẳng một bài luyện: ky-thuat.html#ex=vibtrain (trang Phân tích, trang Thầy dùng) ----------
+// Thêm &thay=1 thì nút Đóng thành "Về thầy" và quay lại trang Thầy (thầy đọc nhật ký để đánh dấu bài đã đạt).
 const hx = location.hash.match(/ex=(\w+)/);
 if (hx && EX[hx[1]]) {
   const s2 = Object.keys(SECS).find(k => SECS[k].some(it => it && it.ex === hx[1]));
   if (s2) { sec = s2; render(); }
   openEx(hx[1]);
+  if (/thay=1/.test(location.hash)) { const c = $('pClose'), dong = c.onclick; c.textContent = 'Về thầy'; c.onclick = () => { dong(); location.href = './thay.html'; }; }
 }
 }
 </script>
