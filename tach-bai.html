@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Tách bài</title>
+<style>
+  :root { --bg:#F7F9FB; --card:#fff; --line:#D5DEE7; --panel:#EDF1F5; --text:#163C56; --dim:#556D7E; --mute:#9AAAB6; --acc:#075784; --acc-soft:#E6F0F6; --warn:#9A5B0B; --warn-soft:#FCF4DF; --bad:#B42318; --navy:#163C56; --r:6px; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 'Segoe UI', -apple-system, system-ui, 'Noto Sans', sans-serif; }
+  header { display: flex; align-items: center; gap: 10px; padding: 10px 16px; background: var(--card); border-bottom: 1px solid var(--line); min-height: 60px; }
+  header b { font-size: 17px; font-weight: 600; flex: 1; }
+  .brand i { width: 30px; height: 30px; border-radius: 4px; background: var(--navy); display: grid; place-items: center; }
+  .brand i svg { width: 18px; height: 18px; }
+  header a { color: var(--acc); text-decoration: none; font-weight: 600; font-size: 14px; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 14px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: grid; gap: 10px; }
+  section[hidden] { display: none; }
+  h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+  h2 small { font-weight: 400; color: var(--dim); font-size: 13px; }
+  h2 .sp { flex: 1; }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  label { color: var(--dim); font-size: 14px; display: inline-flex; gap: 6px; align-items: center; }
+  select, input[type=file] { font: inherit; color: var(--text); }
+  select { border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; background: var(--card); }
+  button, .btn { font: inherit; font-weight: 600; font-size: 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: var(--text); padding: 7px 12px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+  button.pri { background: var(--acc); color: #fff; border-color: var(--acc); }
+  button:disabled { opacity: .45; cursor: default; }
+  .note { color: var(--dim); font-size: 13px; margin: 0; }
+  .warn { background: var(--warn-soft); color: var(--warn); border-radius: var(--r); padding: 8px 10px; font-size: 14px; margin: 0; }
+  .err { color: var(--bad); }
+  ol#steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  #steps li { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; font-size: 14px; color: var(--mute); }
+  #steps li.on, #steps li.ok { color: var(--text); }
+  #steps li .ic::before { content: '○'; }
+  #steps li.on .ic::before { content: '◐'; color: var(--acc); }
+  #steps li.ok .ic::before { content: '✓'; color: var(--acc); }
+  #steps li .pc { font-variant-numeric: tabular-nums; color: var(--dim); }
+  .bar { height: 6px; background: var(--panel); border-radius: 3px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .2s; }
+  .stems { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px; }
+  .stem { border: 1px solid var(--line); border-radius: var(--r); padding: 10px; display: grid; gap: 8px; }
+  .stem.off { opacity: .55; }
+  .stem .row { justify-content: space-between; }
+  .player { display: grid; grid-template-columns: auto auto 1fr auto; gap: 10px; align-items: center; }
+  #play { width: 44px; height: 44px; border-radius: 50%; justify-content: center; padding: 0; background: var(--acc); color: #fff; border-color: var(--acc); }
+  #seek { width: 100%; accent-color: var(--acc); }
+  #time { font-variant-numeric: tabular-nums; color: var(--dim); font-size: 13px; }
+  #cv { width: 100%; height: 280px; display: block; background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); cursor: pointer; }
+  #lyr { max-height: 420px; overflow: auto; display: grid; gap: 2px; }
+  .ln { display: grid; grid-template-columns: 64px 1fr; gap: 10px; padding: 6px 8px; border-radius: var(--r); cursor: pointer; }
+  .ln:hover { background: var(--panel); }
+  .ln.cur { background: var(--acc-soft); }
+  .ln .tm { color: var(--dim); font-size: 13px; font-variant-numeric: tabular-nums; padding-top: 14px; }
+  .ws { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+  .w { display: inline-grid; justify-items: center; }
+  .w .n { font-size: 11px; color: var(--acc); font-weight: 600; min-height: 15px; white-space: nowrap; }
+  .w .s { font-size: 17px; }
+  .info { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; margin: 0; }
+  .info dt { color: var(--dim); }
+  .info dd { margin: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></i></div>
+  <b>Tách bài</b>
+  <a href="./">Phòng thu</a>
+</header>
+<main>
+  <section id="inS">
+    <h2>1. Chọn bài <small>mp3, mp4, video hoặc file nhạc bất kỳ</small></h2>
+    <div class="row">
+      <input type="file" id="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov">
+    </div>
+    <div class="row">
+      <label>Ngôn ngữ <select id="lang"><option value="">Tự nhận</option><option value="vi">Tiếng Việt</option><option value="zh">Tiếng Trung</option><option value="ja">Tiếng Nhật</option></select></label>
+      <label>Chép lời <select id="model"><option value="small">Kỹ (chậm hơn)</option><option value="base">Nhanh</option></select></label>
+      <button class="pri" id="go" disabled>Tách bài</button>
+    </div>
+    <p class="note">Mọi thứ chạy ngay trên máy này, không gửi bài lên đâu. Lần đầu cần tải khoảng 170 MB mô hình tách giọng và 100 đến 250 MB mô hình chép lời, các lần sau dùng lại. Nên dùng Chrome hoặc Edge trên máy tính; bài 4 phút mất vài phút.</p>
+    <p class="warn" id="iosWarn" hidden>Trên iPhone, iPad công cụ này có thể hết bộ nhớ giữa chừng. Hiện chỉ hỗ trợ máy tính.</p>
+  </section>
+
+  <section id="procS" hidden>
+    <h2>2. Đang xử lý <small id="pTitle"></small></h2>
+    <ol id="steps">
+      <li data-k="sep"><span class="ic"></span><span>Tách giọng ca sĩ và nhạc nền <small class="note" id="sepNote"></small></span><span class="pc"></span></li>
+      <li data-k="asr"><span class="ic"></span><span>Nhận ngôn ngữ và chép lời <small class="note" id="asrNote"></small></span><span class="pc"></span></li>
+      <li data-k="pitch"><span class="ic"></span><span>Dò cao độ ca sĩ</span><span class="pc"></span></li>
+    </ol>
+    <div class="bar"><i id="barI"></i></div>
+    <p class="err" id="pErr" hidden></p>
+  </section>
+
+  <section id="outS" hidden>
+    <h2>3. Kiểm tra đầu ra <span class="sp"></span><button id="again">Tách bài khác</button></h2>
+    <dl class="info" id="info"></dl>
+    <p class="warn" id="langWarn" hidden></p>
+    <div class="stems">
+      <div class="stem" id="stG">
+        <div class="row"><label><input type="checkbox" id="onG" checked> <b style="color:var(--text)">Giọng ca sĩ</b></label><a class="btn" id="dlG" download>Tải WAV</a></div>
+      </div>
+      <div class="stem" id="stN">
+        <div class="row"><label><input type="checkbox" id="onN" checked> <b style="color:var(--text)">Nhạc nền</b></label><a class="btn" id="dlN" download>Tải WAV</a></div>
+      </div>
+    </div>
+    <div class="player">
+      <button id="play" aria-label="Phát"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" id="playIc"><path d="M7 4v16l13-8z"/></svg></button>
+      <span id="time">0:00</span>
+      <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Vị trí">
+      <label><select id="nn"><option value="doremi">Đô Rê Mi</option><option value="abc">C D E</option></select></label>
+    </div>
+    <canvas id="cv" aria-label="Đồ thị cao độ giọng ca sĩ"></canvas>
+    <p class="note">Đường xanh là cao độ giọng ca sĩ theo thời gian, vạch ngang ghi tên nốt. Bấm vào đồ thị hoặc một câu để nhảy tới đó.</p>
+    <h2>Lời bài hát <small id="lyrCount"></small><span class="sp"></span><a class="btn" id="dlL" download>Tải lời .lrc</a><a class="btn" id="dlJ" download>Tải lời + cao độ .json</a></h2>
+    <div id="lyr"></div>
+  </section>
+</main>
+<script src="cham-diem.js"></script>
+<script type="module">
+import { tachBai, backend } from './lib/tach-giong.js';
+import { chepLoi, TEN_NGON_NGU } from './lib/chep-loi.js';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const fmt = t => { t = Math.max(0, Math.floor(t)); const s = t % 60; return Math.floor(t / 60) + ':' + (s < 10 ? '0' : '') + s; };
+const fmtLrc = t => { const m = Math.floor(t / 60), s = t - m * 60; return String(m).padStart(2, '0') + ':' + s.toFixed(2).padStart(5, '0'); };
+const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], doremi: ['Đô', 'Đô#', 'Rê', 'Rê#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'] };
+let noteStyle = localStorage.getItem('hh.notenames') || 'doremi';
+const noteName = m => { const r = Math.round(m); return NN[noteStyle][((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); };
+$('nn').value = noteStyle;
+$('nn').onchange = () => { noteStyle = $('nn').value; localStorage.setItem('hh.notenames', noteStyle); renderLyrics(); draw(); };
+if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('iosWarn').hidden = false;
+
+let file = null, R = null;
+$('file').onchange = () => { file = $('file').files[0] || null; $('go').disabled = !file; };
+
+// ---- Chia chữ để gắn nốt: Trung, Nhật theo từng chữ; Việt theo từng tiếng ----
+const SMALL_KANA = /[ゃゅょぁぃぅぇぉっャュョァィゥェォッー]/;
+function units(text, lang) {
+  if (lang === 'zh' || lang === 'ja') {
+    // chữ Hán, kana: mỗi chữ một nốt; từ Latin (tiếng Anh xen vào) giữ nguyên cả từ
+    const out = [];
+    for (const m of text.matchAll(/[\p{Script=Latin}\p{N}'’]+|\p{L}/gu)) {
+      const ch = m[0];
+      if (lang === 'ja' && SMALL_KANA.test(ch) && out.length) out[out.length - 1] += ch; else out.push(ch);
+    }
+    return out;
+  }
+  return text.split(/\s+/).map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean);
+}
+
+// ---- Cao độ cả bài: chạy YIN theo từng đoạn 20 giây để trang không bị treo ----
+async function pitchTrack(pcm, onP) {
+  const { features } = window.ChamDiem, HOP = 160, PWIN = 1024, C = 20 * 16000;
+  const n = Math.max(0, Math.floor((pcm.length - PWIN) / HOP)), midi = new Float32Array(n).fill(NaN);
+  for (let s = 0; s < pcm.length - PWIN; s += C) {
+    const f = features(pcm.subarray(s, Math.min(pcm.length, s + C + PWIN)));
+    const o = s / HOP;
+    for (let i = 0; i < f.n && o + i < n; i++) midi[o + i] = f.st[i];
+    onP(Math.min(1, (s + C) / pcm.length));
+    await new Promise(r => setTimeout(r, 0));
+  }
+  return midi;
+}
+// Nốt từng chữ: chia phần có tiếng của câu đều theo số chữ, lấy trung vị
+function wordNotes(midi, t0, t1, k) {
+  if (!k) return [];
+  const a = Math.max(0, Math.floor(t0 * 100)), b = Math.min(midi.length, Math.ceil(t1 * 100));
+  let f = -1, l = -1; for (let i = a; i < b; i++) if (!isNaN(midi[i])) { if (f < 0) f = i; l = i; }
+  if (f < 0 || l - f < 5) return Array(k).fill(null);
+  const span = l - f + 1, out = [];
+  for (let j = 0; j < k; j++) {
+    const v = []; for (let i = f + Math.floor(j * span / k); i < f + Math.floor((j + 1) * span / k); i++) if (!isNaN(midi[i])) v.push(midi[i]);
+    v.sort((x, y) => x - y); out.push(v.length >= 3 ? Math.round(v[v.length >> 1]) : null);
+  }
+  return out;
+}
+
+// ---- Xử lý ----
+const steps = [...document.querySelectorAll('#steps li')];
+function setStep(k, pc, note) {
+  let seen = false;
+  for (const li of steps) {
+    const me = li.dataset.k === k;
+    li.className = me ? 'on' : (seen ? '' : 'ok'); if (me) seen = true;
+    if (me) li.querySelector('.pc').textContent = pc == null ? '' : Math.round(pc * 100) + '%';
+  }
+  const idx = steps.findIndex(li => li.dataset.k === k);
+  $('barI').style.width = ((idx + (pc || 0)) / steps.length * 100) + '%';
+}
+const PHASE = { download: 'đang tải mô hình', init: 'đang nạp mô hình', decode: 'đang đọc file', separate: 'đang tách', encode: 'đang ghi file', transcribe: 'đang chép' };
+
+$('go').onclick = async () => {
+  if (!file) return;
+  const title = file.name.replace(/\.[^.]+$/, '');
+  $('inS').hidden = true; $('outS').hidden = true; $('procS').hidden = false; $('pErr').hidden = true;
+  $('pTitle').textContent = title;
+  steps.forEach(li => { li.className = ''; li.querySelector('.pc').textContent = ''; });
+  const t0 = performance.now(), times = {};
+  try {
+    let t = performance.now();
+    const sep = await tachBai(file, (ph, p) => { $('sepNote').textContent = '(' + PHASE[ph] + ', ' + backend() + ')'; setStep('sep', p); });
+    times.sep = performance.now() - t; t = performance.now();
+    const big = $('model').value === 'small';
+    const asr = await chepLoi(sep.giong16k, { big, lang: $('lang').value, onStep: (ph, p) => { $('asrNote').textContent = '(' + PHASE[ph] + ', Whisper ' + (big ? 'small' : 'base') + ')'; setStep('asr', p); } });
+    times.asr = performance.now() - t; t = performance.now();
+    setStep('pitch', 0);
+    const midi = await pitchTrack(sep.giong16k, p => setStep('pitch', p));
+    times.pitch = performance.now() - t;
+    const lang = asr.lang || '';
+    const lines = asr.lines.map((l, i) => {
+      const end = Math.min(l.end ?? l.t + 4, asr.lines[i + 1] ? asr.lines[i + 1].t : Infinity);
+      const u = units(l.text, lang);
+      return { t: l.t, end, text: l.text, units: u, notes: wordNotes(midi, l.t, end, u.length) };
+    });
+    show({ title, lang, duration: sep.duration, giong: sep.giong, nhac: sep.nhac, midi, lines, times, total: performance.now() - t0, model: big ? 'whisper-small' : 'whisper-base', forced: !!$('lang').value });
+  } catch (e) {
+    console.error(e);
+    $('pErr').hidden = false;
+    $('pErr').innerHTML = 'Lỗi: ' + esc(e && e.message || e) + ' <button id="back">Chọn lại</button>';
+    $('back').onclick = () => { $('procS').hidden = true; $('inS').hidden = false; };
+  }
+};
+$('again').onclick = () => { stop(); $('outS').hidden = true; $('procS').hidden = true; $('inS').hidden = false; };
+
+// ---- Kiểm tra đầu ra ----
+const aG = new Audio(), aN = new Audio();
+aG.preload = aN.preload = 'auto';
+let urls = [];
+function show(r) {
+  stop(); urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
+  R = r;
+  const uG = URL.createObjectURL(r.giong), uN = URL.createObjectURL(r.nhac);
+  aG.src = uG; aN.src = uN;
+  $('dlG').href = uG; $('dlG').download = r.title + ' - giong.wav';
+  $('dlN').href = uN; $('dlN').download = r.title + ' - nhac nen.wav';
+  const lrc = (r.lang ? `[la:${r.lang}]\n` : '') + `[ti:${r.title}]\n` + r.lines.map(l => `[${fmtLrc(l.t)}]${l.text}`).join('\n') + '\n';
+  const json = JSON.stringify({
+    version: 1, title: r.title, lang: r.lang, duration: +r.duration.toFixed(3),
+    lines: r.lines.map(l => ({ t: +l.t.toFixed(2), end: +l.end.toFixed(2), text: l.text, units: l.units, notes: l.notes })),
+    pitch: { hop: 0.01, midi: Array.from(r.midi, v => isNaN(v) ? null : +v.toFixed(2)) },
+  });
+  const uL = URL.createObjectURL(new Blob([lrc], { type: 'text/plain' })), uJ = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  urls = [uG, uN, uL, uJ];
+  $('dlL').href = uL; $('dlL').download = r.title + '.lrc';
+  $('dlJ').href = uJ; $('dlJ').download = r.title + '.json';
+  const mb = b => (b.size / 1e6).toFixed(1).replace('.', ',') + ' MB', sec = ms => Math.round(ms / 1000) + ' giây';
+  const voiced = r.midi.reduce((s, v) => s + !isNaN(v), 0), vs = r.midi.filter(v => !isNaN(v)).sort((a, b) => a - b);
+  const range = vs.length > 20 ? noteName(vs[Math.floor(vs.length * 0.02)]) + ' đến ' + noteName(vs[Math.floor(vs.length * 0.98)]) : 'không rõ';
+  $('info').innerHTML = [
+    ['Ngôn ngữ', (TEN_NGON_NGU[r.lang] || 'Không nhận ra') + (r.forced ? ' (bạn chọn)' : ' (tự nhận)')],
+    ['Độ dài', fmt(r.duration) + ', giọng hát có tiếng ' + Math.round(voiced / 100) + ' giây'],
+    ['Âm vực ca sĩ', range],
+    ['File', 'giọng ' + mb(r.giong) + ', nhạc nền ' + mb(r.nhac)],
+    ['Thời gian', 'tách ' + sec(r.times.sep) + ', chép lời ' + sec(r.times.asr) + ', dò cao độ ' + sec(r.times.pitch) + ' (' + backend() + ', ' + r.model + ')'],
+  ].map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('');
+  $('langWarn').hidden = !r.lang || ['vi', 'zh', 'ja'].includes(r.lang);
+  $('langWarn').textContent = 'Bài này có vẻ là ' + (TEN_NGON_NGU[r.lang] || r.lang) + ', hiện mới hỗ trợ tiếng Việt, Trung, Nhật. Nếu nhận sai, chọn lại ngôn ngữ rồi tách lại.';
+  $('lyrCount').textContent = r.lines.length + ' câu';
+  renderLyrics();
+  $('procS').hidden = true; $('outS').hidden = false;
+  requestAnimationFrame(() => { resize(); draw(); });
+}
+function renderLyrics() {
+  if (!R) return;
+  $('lyr').innerHTML = R.lines.length ? R.lines.map((l, i) => `<div class="ln" data-i="${i}"><span class="tm">${fmt(l.t)}</span><div class="ws">${
+    l.units.length ? l.units.map((u, j) => `<span class="w"><span class="n">${l.notes[j] != null ? noteName(l.notes[j]) : ''}</span><span class="s">${esc(u)}</span></span>`).join('') : `<span class="w"><span class="n"></span><span class="s">${esc(l.text)}</span></span>`
+  }</div></div>`).join('') : '<p class="note">Không chép được lời nào. Có thể bài không lời, hoặc giọng tách ra quá nhỏ.</p>';
+}
+$('lyr').onclick = e => { const el = e.target.closest('.ln'); if (el) seekTo(R.lines[+el.dataset.i].t); };
+
+// Phát đồng bộ 2 phần
+const now = () => aG.currentTime;
+function seekTo(t) { aG.currentTime = aN.currentTime = Math.max(0, t); draw(); }
+function stop() { aG.pause(); aN.pause(); $('playIc').innerHTML = '<path d="M7 4v16l13-8z"/>'; }
+$('play').onclick = async () => {
+  if (!aG.paused) return stop();
+  aN.currentTime = aG.currentTime;
+  try { await Promise.all([aG.play(), aN.play()]); } catch (e) { console.error(e); }
+  $('playIc').innerHTML = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+  loop();
+};
+aG.onended = stop;
+const mute = () => { aG.muted = !$('onG').checked; aN.muted = !$('onN').checked; $('stG').classList.toggle('off', aG.muted); $('stN').classList.toggle('off', aN.muted); };
+$('onG').onchange = $('onN').onchange = mute;
+let seeking = false;
+$('seek').oninput = () => { seeking = true; seekTo($('seek').value / 1000 * (R ? R.duration : 0)); };
+$('seek').onchange = () => { seeking = false; };
+function loop() {
+  if (aG.paused) return;
+  if (Math.abs(aN.currentTime - aG.currentTime) > 0.06) aN.currentTime = aG.currentTime;
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// Đồ thị cao độ: cửa sổ 10 giây, vạch phát ở 30%
+const cv = $('cv'), g = cv.getContext('2d'), WINS = 10;
+function resize() { const d = devicePixelRatio || 1; cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; }
+addEventListener('resize', () => { if (R) { resize(); draw(); } });
+cv.onclick = e => { if (!R) return; const x = e.offsetX / cv.clientWidth; seekTo(now() - WINS * 0.3 + x * WINS); };
+let lastCur = -1;
+function draw() {
+  if (!R || $('outS').hidden) return;
+  const t = now(), d = devicePixelRatio || 1, W = cv.width, H = cv.height, css = getComputedStyle(document.body);
+  if (!seeking) $('seek').value = R.duration ? t / R.duration * 1000 : 0;
+  $('time').textContent = fmt(t) + ' / ' + fmt(R.duration);
+  const t0 = t - WINS * 0.3, t1 = t0 + WINS, i0 = Math.max(0, Math.floor(t0 * 100)), i1 = Math.min(R.midi.length, Math.ceil(t1 * 100));
+  // khoảng nốt hiển thị: theo phần đang thấy, tối thiểu 1 quãng 8 rưỡi
+  let lo = Infinity, hi = -Infinity;
+  for (let i = i0; i < i1; i++) { const v = R.midi[i]; if (!isNaN(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+  if (lo === Infinity) { lo = 55; hi = 72; }
+  const mid = (lo + hi) / 2, span = Math.max(18, hi - lo + 4); lo = mid - span / 2; hi = mid + span / 2;
+  const X = s => (s - t0) / WINS * W, Y = m => H - 22 * d - (m - lo) / (hi - lo) * (H - 30 * d);
+  g.clearRect(0, 0, W, H);
+  g.font = `${11 * d}px system-ui, sans-serif`; g.textBaseline = 'middle';
+  for (let m = Math.ceil(lo); m <= hi; m++) {
+    const pc = ((m % 12) + 12) % 12, white = ![1, 3, 6, 8, 10].includes(pc);
+    if (!white || ((pc === 5 || pc === 11) && Y(m - 1) - Y(m) < 16 * d)) continue;
+    g.strokeStyle = pc === 0 ? '#B9C7D3' : '#E3E9EF'; g.lineWidth = d;
+    g.beginPath(); g.moveTo(0, Y(m)); g.lineTo(W, Y(m)); g.stroke();
+    g.fillStyle = '#9AAAB6'; g.fillText(noteName(m), 4 * d, Y(m) - 6 * d);
+  }
+  // câu hát: dải nền và chữ
+  g.textBaseline = 'alphabetic';
+  let cur = -1;
+  R.lines.forEach((l, i) => {
+    if (t >= l.t && t < l.end) cur = i;
+    if (l.end < t0 || l.t > t1) return;
+    g.fillStyle = i % 2 ? 'rgba(7,87,132,.05)' : 'rgba(7,87,132,.09)';
+    g.fillRect(X(l.t), H - 20 * d, X(l.end) - X(l.t), 20 * d);
+    g.fillStyle = '#163C56'; g.font = `${12 * d}px system-ui, sans-serif`;
+    g.save(); g.beginPath(); g.rect(X(l.t), H - 20 * d, X(l.end) - X(l.t), 20 * d); g.clip();
+    g.fillText(l.text, X(l.t) + 4 * d, H - 6 * d); g.restore();
+    // nốt từng chữ: vạch ngắn
+    const k = l.notes.length;
+    l.notes.forEach((n, j) => { if (n == null) return; const a = l.t + (l.end - l.t) * j / k, b = l.t + (l.end - l.t) * (j + 1) / k; g.fillStyle = 'rgba(154,91,11,.35)'; g.fillRect(X(a), Y(n) - 2 * d, X(b) - X(a) - d, 4 * d); });
+  });
+  // đường cao độ
+  g.strokeStyle = '#075784'; g.lineWidth = 2 * d; g.lineJoin = 'round'; g.beginPath();
+  let pen = false;
+  for (let i = i0; i < i1; i++) { const v = R.midi[i]; if (isNaN(v)) { pen = false; continue; } const x = X(i / 100), y = Y(v); if (pen) g.lineTo(x, y); else g.moveTo(x, y); pen = true; }
+  g.stroke();
+  // vạch phát
+  g.strokeStyle = '#B42318'; g.lineWidth = d; g.beginPath(); g.moveTo(X(t), 0); g.lineTo(X(t), H - 20 * d); g.stroke();
+  const v = R.midi[Math.round(t * 100)];
+  if (!isNaN(v)) { g.fillStyle = '#B42318'; g.font = `600 ${12 * d}px system-ui, sans-serif`; g.fillText(noteName(v), X(t) + 5 * d, 14 * d); }
+  if (cur !== lastCur) {
+    lastCur = cur;
+    document.querySelectorAll('.ln.cur').forEach(e => e.classList.remove('cur'));
+    const el = cur >= 0 && $('lyr').children[cur];
+    if (el) { el.classList.add('cur'); if (!aG.paused) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  }
+}
+window.__show = show; // để thử
+</script>
+</body>
+</html>
