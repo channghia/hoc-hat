@@ -123,6 +123,7 @@
     <textarea id="ref" rows="5" placeholder="Dán lời bài hát ở đây" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;resize:vertical"></textarea>
     <div class="row">
       <label>Ngôn ngữ <select id="lang"><option value="">Tự nhận</option><option value="vi">Tiếng Việt</option><option value="zh">Tiếng Trung</option><option value="ja">Tiếng Nhật</option></select></label>
+      <label>Tách <select id="sepMode"><option value="nhanh">Nhanh (Demucs)</option><option value="ky">Kỹ (Roformer, tách cả bè)</option></select></label>
       <label>Chép lời <select id="model"><option value="small">Kỹ</option><option value="base">Nhanh</option><option value="turbo">Rất kỹ (large-v3-turbo, nặng)</option></select></label>
       <button class="pri" id="go" disabled>Tách bài</button>
     </div>
@@ -151,14 +152,7 @@
     <h2>3. Kiểm tra đầu ra <span class="sp"></span><button id="again">Tách bài khác</button></h2>
     <dl class="info" id="info"></dl>
     <p class="warn" id="langWarn" hidden></p>
-    <div class="stems">
-      <div class="stem" id="stG">
-        <div class="row"><label><input type="checkbox" id="onG" checked> <b style="color:var(--text)">Giọng ca sĩ</b></label><a class="btn" id="dlG" download>Tải WAV</a></div>
-      </div>
-      <div class="stem" id="stN">
-        <div class="row"><label><input type="checkbox" id="onN" checked> <b style="color:var(--text)">Nhạc nền</b></label><a class="btn" id="dlN" download>Tải WAV</a></div>
-      </div>
-    </div>
+    <div class="stems" id="stems"></div>
     <div class="player">
       <button id="play" aria-label="Phát"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" id="playIc"><path d="M7 4v16l13-8z"/></svg></button>
       <span id="time">0:00</span>
@@ -174,6 +168,7 @@
 <script src="cham-diem.js"></script>
 <script type="module">
 import { tachBai, backend, daCoMoHinh as coDemucs, DUNG_LUONG_MB } from './lib/tach-giong.js';
+import { tachKy, hoTroKy, daCoMoHinhKy, DUNG_LUONG_KY_MB } from './lib/tach-ky.js';
 import { chepLoi, TEN_NGON_NGU, chonNgonNgu, daCoMoHinh as coWhisper, dungLuongMB } from './lib/chep-loi.js';
 import { docLrc, dongLoi, amDoc, canLoi } from './lib/can-loi.js';
 const $ = id => document.getElementById(id);
@@ -184,6 +179,7 @@ const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', '
 let noteStyle = localStorage.getItem('hh.tennot') || 'abc';
 const noteName = m => { const r = Math.round(m); return NN[noteStyle][((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); };
 $('nn').value = noteStyle;
+if (!hoTroKy()) { const o = $('sepMode').querySelector('[value=ky]'); o.disabled = true; o.textContent += ' (cần WebGPU)'; }
 $('nn').onchange = () => { noteStyle = $('nn').value; localStorage.setItem('hh.tennot', noteStyle); renderLyrics(); draw(); };
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('iosWarn').hidden = false;
 
@@ -358,7 +354,8 @@ const WNAME = { base: 'base', small: 'small', turbo: 'large-v3-turbo' };
 $('go').onclick = async () => {
   if (!file) return;
   const size = $('model').value, need = [], lrc = docLrc($('ref').value);
-  if (!(await coDemucs())) need.push(['Tách giọng (Demucs)', DUNG_LUONG_MB]);
+  if ($('sepMode').value === 'ky') { if (!(await daCoMoHinhKy())) need.push(['Tách kỹ (Mel-Band Roformer)', DUNG_LUONG_KY_MB]); }
+  else if (!(await coDemucs())) need.push(['Tách giọng (Demucs)', DUNG_LUONG_MB]);
   if (!lrc && !(await coWhisper(size))) need.push(['Chép lời (Whisper ' + WNAME[size] + ')', dungLuongMB(size)]);
   if (!need.length) return run();
   const sum = need.reduce((a, x) => a + x[1], 0);
@@ -367,7 +364,7 @@ $('go').onclick = async () => {
 };
 $('askNo').onclick = () => { $('ask').hidden = true; $('go').disabled = !file; };
 $('askOk').onclick = () => { $('ask').hidden = true; $('go').disabled = !file; run(); };
-$('model').onchange = $('lang').onchange = () => { $('ask').hidden = true; $('go').disabled = !file; };
+$('sepMode').onchange = $('model').onchange = $('lang').onchange = () => { $('ask').hidden = true; $('go').disabled = !file; };
 
 async function run() {
   const title = file.name.replace(/\.[^.]+$/, '');
@@ -377,7 +374,8 @@ async function run() {
   const t0 = performance.now(), times = {};
   try {
     let t = performance.now();
-    const sep = await tachBai(file, (ph, p) => { $('sepNote').textContent = '(' + PHASE[ph] + ', ' + backend() + ')'; setStep('sep', p); });
+    const ky = $('sepMode').value === 'ky';
+    const sep = await (ky ? tachKy : tachBai)(file, (ph, p) => { $('sepNote').textContent = '(' + PHASE[ph] + ', ' + (ky ? 'Roformer, WebGPU' : 'Demucs, ' + backend()) + ')'; setStep('sep', p); });
     times.sep = performance.now() - t; t = performance.now();
     setStep('pitch', 0);
     const midi = await pitchTrack(sep.giong16k, p => setStep('pitch', p));
@@ -402,7 +400,7 @@ async function run() {
     times.asr = performance.now() - t;
     const lines = themNhac(raw.filter(l => !laNhac(l.text)).sort((a, b) => a.t - b.t).map((l, i, a) => ({ t: l.t, end: Math.min(l.end ?? l.t + 4, a[i + 1] ? a[i + 1].t : Infinity), text: l.text, nghi: !!l.nghi })), midi, sep.nhacRms, sep.duration)
       .map(l => dungDong(l, lang, midi));
-    show({ title, lang, duration: sep.duration, giong: sep.giong, nhac: sep.nhac, nhacRms: sep.nhacRms, midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
+    show({ title, lang, duration: sep.duration, giong: sep.giong, giongChinh: sep.giongChinh, be: sep.be, nhac: sep.nhac, nhacRms: sep.nhacRms, sepName: ky ? 'Roformer' : 'Demucs', midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
   } catch (e) {
     console.error(e);
     $('pErr').hidden = false;
@@ -413,16 +411,22 @@ async function run() {
 $('again').onclick = () => { stop(); $('outS').hidden = true; $('procS').hidden = true; $('inS').hidden = false; };
 
 // ---- Kiểm tra đầu ra ----
-const aG = new Audio(), aN = new Audio();
-aG.preload = aN.preload = 'auto';
+// Các phần đã tách, mỗi phần một trình phát; tất cả chạy cùng lúc, tắt phần nào thì chỉ tắt tiếng
+const STEMS = [['giong', 'Giọng ca sĩ', 'giong', true], ['giongChinh', 'Giọng chính', 'giong chinh', false], ['be', 'Bè', 'be', false], ['nhac', 'Nhạc nền', 'nhac nen', true]];
+let players = [];
+const aG = { get currentTime() { return players[0] ? players[0].a.currentTime : 0; }, get paused() { return !players[0] || players[0].a.paused; } };
 let urls = [];
 function show(r) {
   stop(); urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
   R = r; editing = false; $('editBtn').textContent = 'Sửa lời'; $('editBtn').classList.remove('pri');
-  const uG = URL.createObjectURL(r.giong), uN = URL.createObjectURL(r.nhac);
-  aG.src = uG; aN.src = uN; urls = [uG, uN];
-  $('dlG').href = uG; $('dlG').download = r.title + ' - giong.wav';
-  $('dlN').href = uN; $('dlN').download = r.title + ' - nhac nen.wav';
+  players.forEach(p => { p.a.pause(); p.a.removeAttribute('src'); });
+  players = STEMS.filter(([k]) => r[k]).map(([k, name, file, on]) => {
+    const a = new Audio(), u = URL.createObjectURL(r[k]); a.preload = 'auto'; a.src = u; urls.push(u);
+    return { k, name, file, on, a, u };
+  });
+  $('stems').innerHTML = players.map((p, i) => `<div class="stem${p.on ? '' : ' off'}" data-i="${i}"><div class="row"><label><input type="checkbox" ${p.on ? 'checked' : ''}> <b style="color:var(--text)">${p.name}</b></label><a class="btn" href="${p.u}" download="${esc(r.title + ' - ' + p.file)}.wav">Tải WAV</a></div></div>`).join('');
+  players[0].a.onended = stop;
+  mute();
   makeDl(r);
   const mb = b => (b.size / 1e6).toFixed(1).replace('.', ',') + ' MB', sec = ms => Math.round(ms / 1000) + ' giây';
   const voiced = r.midi.reduce((s, v) => s + !isNaN(v), 0), vs = r.midi.filter(v => !isNaN(v)).sort((a, b) => a - b);
@@ -432,8 +436,9 @@ function show(r) {
     ['Lời', r.src === 'lrc' ? 'file LRC bạn dán, giữ nguyên thời gian' : r.src === 'ref' ? 'lời gốc bạn dán, căn thời gian theo giọng ca sĩ (khớp ' + Math.round(r.khop * 100) + '% âm với lời máy nghe được)' : 'máy chép (Whisper), có thể sai chữ; dán lời gốc để chính xác hơn'],
     ['Độ dài', fmt(r.duration) + ', giọng hát có tiếng ' + Math.round(voiced / 100) + ' giây'],
     ['Âm vực ca sĩ', range],
-    ['File', 'giọng ' + mb(r.giong) + ', nhạc nền ' + mb(r.nhac)],
-    ['Thời gian', 'tách ' + sec(r.times.sep) + ', chép lời ' + sec(r.times.asr) + ', dò cao độ ' + sec(r.times.pitch) + ' (' + backend() + ', ' + r.model + ')'],
+    ['Cao độ, lời lấy từ', r.giongChinh ? 'giọng chính (đã bỏ bè)' : 'giọng ca sĩ đã tách'],
+    ['File', players.map(p => p.name.toLowerCase() + ' ' + mb(r[p.k])).join(', ') + ' (tách bằng ' + r.sepName + ')'],
+    ['Thời gian', 'tách ' + sec(r.times.sep) + ', chép lời ' + sec(r.times.asr) + ', dò cao độ ' + sec(r.times.pitch) + ' (' + (r.sepName === 'Roformer' ? 'WebGPU' : backend()) + ', ' + r.model + ')'],
   ].map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('');
   $('langWarn').hidden = !!r.lang;
   $('langWarn').textContent = 'Không nhận ra bài hát tiếng Việt, Trung hay Nhật. Nếu là một trong ba tiếng đó, chọn tay ngôn ngữ rồi tách lại.';
@@ -511,24 +516,24 @@ $('lyr').onclick = e => { if (editing) return; const el = e.target.closest('.ln'
 
 // Phát đồng bộ 2 phần
 const now = () => aG.currentTime;
-function seekTo(t) { aG.currentTime = aN.currentTime = Math.max(0, t); draw(); }
-function stop() { aG.pause(); aN.pause(); $('playIc').innerHTML = '<path d="M7 4v16l13-8z"/>'; }
+function seekTo(t) { players.forEach(p => { p.a.currentTime = Math.max(0, t); }); draw(); }
+function stop() { players.forEach(p => p.a.pause()); $('playIc').innerHTML = '<path d="M7 4v16l13-8z"/>'; }
 $('play').onclick = async () => {
+  if (!players.length) return;
   if (!aG.paused) return stop();
-  aN.currentTime = aG.currentTime;
-  try { await Promise.all([aG.play(), aN.play()]); } catch (e) { console.error(e); }
+  const t = aG.currentTime; players.forEach(p => { p.a.currentTime = t; });
+  try { await Promise.all(players.map(p => p.a.play())); } catch (e) { console.error(e); }
   $('playIc').innerHTML = '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
   loop();
 };
-aG.onended = stop;
-const mute = () => { aG.muted = !$('onG').checked; aN.muted = !$('onN').checked; $('stG').classList.toggle('off', aG.muted); $('stN').classList.toggle('off', aN.muted); };
-$('onG').onchange = $('onN').onchange = mute;
+function mute() { players.forEach((p, i) => { const el = $('stems').children[i]; p.on = el.querySelector('input').checked; p.a.muted = !p.on; el.classList.toggle('off', !p.on); }); }
+$('stems').addEventListener('change', mute);
 let seeking = false;
 $('seek').oninput = () => { seeking = true; seekTo($('seek').value / 1000 * (R ? R.duration : 0)); };
 $('seek').onchange = () => { seeking = false; };
 function loop() {
   if (aG.paused) return;
-  if (Math.abs(aN.currentTime - aG.currentTime) > 0.06) aN.currentTime = aG.currentTime;
+  const t = aG.currentTime; for (const p of players.slice(1)) if (Math.abs(p.a.currentTime - t) > 0.06) p.a.currentTime = t;
   draw();
   requestAnimationFrame(loop);
 }
