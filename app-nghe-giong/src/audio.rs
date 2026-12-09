@@ -107,6 +107,8 @@ pub struct Running {
     pub buffer: Option<u32>, // None = thiết bị không cho đặt bộ đệm cố định
     pub in_channels: u16,
     pub out_channels: u16,
+    /// Bản sao tiếng mic (mono) cho phần dò cao độ ở luồng giao diện.
+    pub analysis: rtrb::Consumer<f32>,
 }
 
 /// Mở luồng vào/ra. `buffer` là số khung mỗi lần xử lý (32, 64, 128...).
@@ -157,8 +159,6 @@ pub fn start(
 
     // Hàng đợi giữa luồng vào và luồng ra (mono). Đủ lớn để không tràn, nhưng
     // luồng ra luôn cắt bớt để giữ trễ thấp.
-    let (prod, cons) = rtrb::RingBuffer::<f32>::new(sr as usize / 2);
-
     let mk = |b: Option<u32>, ch: u16| StreamConfig {
         channels: ch,
         sample_rate: sr,
@@ -175,24 +175,18 @@ pub fn start(
     tries.push(None);
 
     let mut last_err = String::new();
-    let mut prod = Some(prod);
-    let mut cons = Some(cons);
     for t in tries {
-        let p = prod.take().unwrap();
-        let c = cons.take().unwrap();
-        // Ring buffer không clone được; nếu thất bại thì tạo lại.
-        let input = build_input_any(&in_dev, in_def.sample_format(), mk(t, in_ch), p, params.clone());
-        let input = match input {
+        // Hàng đợi giữa luồng vào và luồng ra (mono); luồng ra luôn cắt bớt để giữ trễ thấp.
+        let (p, c) = rtrb::RingBuffer::<f32>::new(sr as usize / 2);
+        let (ap, ac) = rtrb::RingBuffer::<f32>::new(sr as usize);
+        let input = match build_input_any(&in_dev, in_def.sample_format(), mk(t, in_ch), p, ap, params.clone()) {
             Ok(s) => s,
             Err(e) => {
                 last_err = format!("Micro: {e}");
-                let (p2, c2) = rtrb::RingBuffer::<f32>::new(sr as usize / 2);
-                prod = Some(p2);
-                cons = Some(c2);
                 continue;
             }
         };
-        let output = build_output_any(
+        let output = match build_output_any(
             &out_dev,
             out_def.sample_format(),
             mk(t, out_ch),
@@ -200,15 +194,10 @@ pub fn start(
             sr,
             t.unwrap_or(256),
             params.clone(),
-        );
-        let output = match output {
+        ) {
             Ok(s) => s,
             Err(e) => {
                 last_err = format!("Thiết bị nghe: {e}");
-                drop(input);
-                let (p2, c2) = rtrb::RingBuffer::<f32>::new(sr as usize / 2);
-                prod = Some(p2);
-                cons = Some(c2);
                 continue;
             }
         };
@@ -223,6 +212,7 @@ pub fn start(
             buffer: t,
             in_channels: in_ch,
             out_channels: out_ch,
+            analysis: ac,
         });
     }
     Err(last_err)
@@ -257,9 +247,10 @@ fn build_input_any(
     fmt: cpal::SampleFormat,
     cfg: StreamConfig,
     prod: rtrb::Producer<f32>,
+    aprod: rtrb::Producer<f32>,
     params: Arc<Params>,
 ) -> Result<cpal::Stream, String> {
-    dispatch!(fmt, build_input, dev, cfg, prod, params)
+    dispatch!(fmt, build_input, dev, cfg, prod, aprod, params)
 }
 
 fn build_output_any(
@@ -278,6 +269,7 @@ fn build_input<T>(
     dev: &cpal::Device,
     cfg: StreamConfig,
     mut prod: rtrb::Producer<f32>,
+    mut aprod: rtrb::Producer<f32>,
     params: Arc<Params>,
 ) -> Result<cpal::Stream, String>
 where
@@ -308,6 +300,7 @@ where
                 }
                 pk = pk.max(s.abs());
                 let _ = prod.push(s);
+                let _ = aprod.push(s); // đầy thì bỏ, không bao giờ chặn luồng âm thanh
             }
             peak_hold = (peak_hold * 0.9).max(pk);
             p.in_peak.set(peak_hold);

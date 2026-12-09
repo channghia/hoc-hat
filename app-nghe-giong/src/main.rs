@@ -1,8 +1,10 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 mod audio;
+mod pitch;
 
 use std::sync::atomic::Ordering;
+use std::collections::VecDeque;
 use std::sync::Arc;
 
 use eframe::egui;
@@ -107,6 +109,14 @@ struct App {
     running: Option<audio::Running>,
     status: String,
     error: Option<String>,
+    // Cao độ
+    yin: Option<pitch::Yin>,
+    scratch: Vec<f32>,
+    last_detect: f64,
+    recent: VecDeque<f32>,               // vài giá trị midi gần nhất để lọc trung vị
+    current: Option<(f32, f32)>,         // (Hz, midi đã lọc)
+    history: VecDeque<(f64, Option<f32>)>, // (thời điểm, midi)
+    view_center: f32,
 }
 
 impl App {
@@ -124,6 +134,13 @@ impl App {
             running: None,
             status: String::new(),
             error: None,
+            yin: None,
+            scratch: Vec::new(),
+            last_detect: 0.0,
+            recent: VecDeque::new(),
+            current: None,
+            history: VecDeque::new(),
+            view_center: 60.0,
         };
         app.push_params();
         app
@@ -156,6 +173,7 @@ impl App {
                     r.in_channels,
                     r.out_channels
                 );
+                self.yin = Some(pitch::Yin::new(r.sample_rate));
                 self.running = Some(r);
             }
             Err(e) => self.error = Some(e),
@@ -165,8 +183,150 @@ impl App {
 
     fn stop(&mut self) {
         self.running = None;
+        self.yin = None;
+        self.current = None;
+        self.recent.clear();
         self.params.in_peak.set(0.0);
         self.params.out_peak.set(0.0);
+    }
+
+    /// Lấy tiếng mic mới, dò cao độ khoảng 40 lần mỗi giây.
+    fn analyse(&mut self, now: f64) {
+        let (Some(r), Some(yin)) = (self.running.as_mut(), self.yin.as_mut()) else { return };
+        let n = r.analysis.slots();
+        if n > 0 {
+            if let Ok(chunk) = r.analysis.read_chunk(n) {
+                let (a, b) = chunk.as_slices();
+                self.scratch.clear();
+                self.scratch.extend_from_slice(a);
+                self.scratch.extend_from_slice(b);
+                chunk.commit_all();
+                yin.push(&self.scratch);
+            }
+        }
+        if now - self.last_detect < 0.025 {
+            return;
+        }
+        self.last_detect = now;
+        let det = yin.detect().filter(|(_, conf)| *conf > 0.8);
+        match det {
+            Some((hz, _)) => {
+                let m = pitch::hz_to_midi(hz);
+                self.recent.push_back(m);
+                if self.recent.len() > 3 {
+                    self.recent.pop_front();
+                }
+                let mut v: Vec<f32> = self.recent.iter().copied().collect();
+                v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+                let med = v[v.len() / 2];
+                self.current = Some((440.0 * 2f32.powf((med - 69.0) / 12.0), med));
+                self.history.push_back((now, Some(med)));
+            }
+            None => {
+                self.recent.clear();
+                self.current = None;
+                self.history.push_back((now, None));
+            }
+        }
+        while self.history.front().is_some_and(|(t, _)| now - t > 10.0) {
+            self.history.pop_front();
+        }
+    }
+
+    fn pitch_panel(&mut self, ui: &mut egui::Ui, now: f64) {
+        // Nốt hiện tại + lệch cent
+        ui.horizontal(|ui| {
+            let (big, small, cents) = match self.current {
+                Some((hz, m)) => {
+                    let n = m.round() as i32;
+                    let (vn, en) = pitch::note_name(n);
+                    (vn, format!("{en} · {hz:.1} Hz"), Some(((m - n as f32) * 100.0).round()))
+                }
+                None => ("—".to_string(), if self.running.is_some() { "Hát một nốt…".into() } else { "Bật app để xem cao độ".into() }, None),
+            };
+            ui.vertical(|ui| {
+                ui.set_width(150.0);
+                ui.label(egui::RichText::new(big).size(44.0).strong());
+                ui.label(small);
+            });
+            ui.vertical(|ui| {
+                ui.add_space(14.0);
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(260.0, 22.0), egui::Sense::hover());
+                let p = ui.painter();
+                p.rect_filled(rect, 4.0, egui::Color32::from_gray(40));
+                let mid = rect.center().x;
+                let ok = rect.width() * 0.15; // ±15 cent là vùng chuẩn
+                p.rect_filled(
+                    egui::Rect::from_min_max(egui::pos2(mid - ok, rect.top()), egui::pos2(mid + ok, rect.bottom())),
+                    4.0,
+                    egui::Color32::from_rgb(40, 80, 55),
+                );
+                p.line_segment([egui::pos2(mid, rect.top()), egui::pos2(mid, rect.bottom())], egui::Stroke::new(1.0, egui::Color32::GRAY));
+                if let Some(c) = cents {
+                    let x = mid + rect.width() / 2.0 * (c / 50.0).clamp(-1.0, 1.0);
+                    p.circle_filled(egui::pos2(x, rect.center().y), 8.0, cents_color(c));
+                }
+                let txt = match cents {
+                    Some(c) if c.abs() <= 15.0 => format!("Chuẩn ({c:+.0} cent)"),
+                    Some(c) if c > 0.0 => format!("Cao {c:.0} cent"),
+                    Some(c) => format!("Thấp {:.0} cent", -c),
+                    None => "thấp ← lệch → cao".into(),
+                };
+                ui.label(txt);
+            });
+        });
+
+        // Đồ thị cao độ 10 giây gần nhất
+        let voiced: Vec<f32> = self.history.iter().rev().take(40).filter_map(|(_, m)| *m).collect();
+        if !voiced.is_empty() {
+            let avg = voiced.iter().sum::<f32>() / voiced.len() as f32;
+            self.view_center += (avg - self.view_center) * 0.05;
+        }
+        let span = 14.0f32;
+        let lo = self.view_center - span / 2.0;
+        let width = ui.available_width().max(300.0);
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(width, 220.0), egui::Sense::hover());
+        let p = ui.painter_at(rect);
+        p.rect_filled(rect, 4.0, egui::Color32::from_gray(22));
+        let y_of = |m: f32| rect.bottom() - (m - lo) / span * rect.height();
+        let label_w = 62.0;
+        for n in (lo.floor() as i32)..=((lo + span).ceil() as i32) {
+            let y = y_of(n as f32);
+            if y < rect.top() || y > rect.bottom() {
+                continue;
+            }
+            let (vn, en) = pitch::note_name(n);
+            let natural = !en.contains('#');
+            p.line_segment(
+                [egui::pos2(rect.left() + label_w, y), egui::pos2(rect.right(), y)],
+                egui::Stroke::new(1.0, egui::Color32::from_gray(if natural { 60 } else { 36 })),
+            );
+            if natural {
+                p.text(
+                    egui::pos2(rect.left() + 4.0, y),
+                    egui::Align2::LEFT_CENTER,
+                    format!("{vn} {en}"),
+                    egui::FontId::proportional(12.0),
+                    egui::Color32::from_gray(150),
+                );
+            }
+        }
+        let x_of = |t: f64| rect.right() - ((now - t) / 10.0) as f32 * (rect.width() - label_w);
+        let mut prev: Option<(f64, f32)> = None;
+        for &(t, m) in &self.history {
+            if let Some(m) = m {
+                let c = (m - m.round()) * 100.0;
+                let pt = egui::pos2(x_of(t), y_of(m));
+                if let Some((pt0, m0)) = prev {
+                    if t - pt0 < 0.1 && (m - m0).abs() < 3.0 {
+                        p.line_segment([egui::pos2(x_of(pt0), y_of(m0)), pt], egui::Stroke::new(3.0, cents_color(c)));
+                    }
+                }
+                prev = Some((t, m));
+            } else {
+                prev = None;
+            }
+        }
     }
 
     fn refresh(&mut self) {
@@ -222,6 +382,17 @@ fn setup_fonts(ctx: &egui::Context) {
     ctx.set_global_style(style);
 }
 
+fn cents_color(c: f32) -> egui::Color32 {
+    let a = c.abs();
+    if a <= 15.0 {
+        egui::Color32::from_rgb(80, 210, 120)
+    } else if a <= 30.0 {
+        egui::Color32::from_rgb(230, 190, 60)
+    } else {
+        egui::Color32::from_rgb(235, 90, 70)
+    }
+}
+
 fn meter(ui: &mut egui::Ui, label: &str, peak: f32, ceiling: Option<f32>) {
     let db = lin_to_db(peak);
     let frac = ((db + 60.0) / 60.0).clamp(0.0, 1.0);
@@ -263,10 +434,16 @@ impl eframe::App for App {
             self.error = Some(format!("Thiết bị báo lỗi: {e}. Hãy bấm Làm mới rồi Bật lại."));
         }
 
+        let now = ctx.input(|i| i.time);
+        self.analyse(now);
         egui::CentralPanel::default().show(ui, |ui| {
+          egui::ScrollArea::vertical().show(ui, |ui| {
             ui.heading("🎧 Nghe giọng");
             ui.label("Nghe giọng mình qua tai nghe gần như tức thì. Chỉ dùng với tai nghe, không dùng loa ngoài.");
             ui.add_space(8.0);
+            self.pitch_panel(ui, now);
+            ui.add_space(8.0);
+            ui.separator();
 
             let running = self.running.is_some();
             let mut changed_dev = false;
@@ -429,9 +606,10 @@ impl eframe::App for App {
             }
             ui.add_space(8.0);
             ui.small("Khi dùng app này, hãy tắt \"Nghe giọng\" trên trang web học hát để không nghe hai lần.");
+          });
         });
         if self.running.is_some() {
-            ctx.request_repaint_after(std::time::Duration::from_millis(50));
+            ctx.request_repaint_after(std::time::Duration::from_millis(25));
         }
     }
 
@@ -444,7 +622,7 @@ impl eframe::App for App {
 fn main() -> eframe::Result {
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
-            .with_inner_size([520.0, 620.0])
+            .with_inner_size([600.0, 900.0])
             .with_min_inner_size([460.0, 520.0])
             .with_title("Nghe giọng"),
         ..Default::default()

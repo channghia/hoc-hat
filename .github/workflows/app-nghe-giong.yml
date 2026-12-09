@@ -27,20 +27,8 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: NgheGiong-mac, path: app-nghe-giong/NgheGiong-mac.zip }
 
-  windows:
-    runs-on: windows-latest
-    defaults: { run: { working-directory: app-nghe-giong } }
-    steps:
-      - uses: actions/checkout@v4
-      - run: cargo build --release
-      - run: Compress-Archive -Path target/release/nghe-giong.exe -DestinationPath NgheGiong-windows.zip
-        shell: pwsh
-      - uses: actions/upload-artifact@v4
-        with: { name: NgheGiong-windows, path: app-nghe-giong/NgheGiong-windows.zip }
-
   release:
-    needs: [macos, windows]
-    if: ${{ always() && needs.windows.result == 'success' }}
+    needs: [macos]
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
@@ -53,5 +41,5 @@ jobs:
           gh release delete "$TAG" -R "$REPO" --yes --cleanup-tag || true
           gh release create "$TAG" -R "$REPO" --target "${{ github.sha }}" \
             --title "App Nghe giọng (bản mới nhất)" \
-            --notes "Tải NgheGiong-mac.zip cho Mac hoặc NgheGiong-windows.zip cho Windows. Hướng dẫn: app-nghe-giong/HUONG-DAN.md" \
+            --notes "Tải NgheGiong-mac.zip (chạy trên Mac chip M và Intel). Hướng dẫn: app-nghe-giong/HUONG-DAN.md" \
             dist/*.zip
