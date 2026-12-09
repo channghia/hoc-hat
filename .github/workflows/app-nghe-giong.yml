@@ -6,7 +6,8 @@ on:
 
 jobs:
   macos:
-    runs-on: macos-latest
+    runs-on: macos-15-intel
+    timeout-minutes: 40
     defaults: { run: { working-directory: app-nghe-giong } }
     steps:
       - uses: actions/checkout@v4
@@ -39,6 +40,7 @@ jobs:
 
   release:
     needs: [macos, windows]
+    if: ${{ always() && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
@@ -52,4 +54,4 @@ jobs:
           gh release create "$TAG" -R "$REPO" --target "${{ github.sha }}" \
             --title "App Nghe giọng (bản mới nhất)" \
             --notes "Tải NgheGiong-mac.zip cho Mac hoặc NgheGiong-windows.zip cho Windows. Hướng dẫn: app-nghe-giong/HUONG-DAN.md" \
-            dist/NgheGiong-mac.zip dist/NgheGiong-windows.zip
+            dist/*.zip
