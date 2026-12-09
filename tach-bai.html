@@ -57,6 +57,9 @@
   .w { display: inline-grid; justify-items: center; }
   .w .n { font-size: 11px; color: var(--acc); font-weight: 600; min-height: 15px; white-space: nowrap; }
   .w .s { font-size: 17px; }
+  .ask { border: 1px solid var(--acc); background: var(--acc-soft); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 8px; }
+  .ask[hidden] { display: none; }
+  .ask ul { margin: 0; padding-left: 20px; }
   .info { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; margin: 0; }
   .info dt { color: var(--dim); }
   .info dd { margin: 0; }
@@ -79,7 +82,13 @@
       <label>Chép lời <select id="model"><option value="small">Kỹ (chậm hơn)</option><option value="base">Nhanh</option></select></label>
       <button class="pri" id="go" disabled>Tách bài</button>
     </div>
-    <p class="note">Mọi thứ chạy ngay trên máy này, không gửi bài lên đâu. Lần đầu cần tải khoảng 170 MB mô hình tách giọng và 100 đến 250 MB mô hình chép lời, các lần sau dùng lại. Nên dùng Chrome hoặc Edge trên máy tính; bài 4 phút mất vài phút.</p>
+    <div class="ask" id="ask" hidden>
+      <b>Cần tải mô hình về máy trước</b>
+      <ul id="askList"></ul>
+      <p class="note">Tải một lần, trình duyệt giữ lại cho các lần sau. Nên dùng Wi-Fi.</p>
+      <div class="row"><button class="pri" id="askOk">Tải và tách bài</button><button id="askNo">Thôi</button></div>
+    </div>
+    <p class="note">Mọi thứ chạy ngay trên máy này, không gửi bài lên đâu. Trước khi tải mô hình lần đầu, trang sẽ hỏi bạn. Nên dùng Chrome hoặc Edge trên máy tính; bài 4 phút mất vài phút.</p>
     <p class="warn" id="iosWarn" hidden>Trên iPhone, iPad công cụ này có thể hết bộ nhớ giữa chừng. Hiện chỉ hỗ trợ máy tính.</p>
   </section>
 
@@ -120,8 +129,8 @@
 </main>
 <script src="cham-diem.js"></script>
 <script type="module">
-import { tachBai, backend } from './lib/tach-giong.js';
-import { chepLoi, TEN_NGON_NGU } from './lib/chep-loi.js';
+import { tachBai, backend, daCoMoHinh as coDemucs, DUNG_LUONG_MB } from './lib/tach-giong.js';
+import { chepLoi, TEN_NGON_NGU, daCoMoHinh as coWhisper, dungLuongMB } from './lib/chep-loi.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const fmt = t => { t = Math.max(0, Math.floor(t)); const s = t % 60; return Math.floor(t / 60) + ':' + (s < 10 ? '0' : '') + s; };
@@ -134,7 +143,7 @@ $('nn').onchange = () => { noteStyle = $('nn').value; localStorage.setItem('hh.n
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('iosWarn').hidden = false;
 
 let file = null, R = null;
-$('file').onchange = () => { file = $('file').files[0] || null; $('go').disabled = !file; };
+$('file').onchange = () => { file = $('file').files[0] || null; $('go').disabled = !file; $('ask').hidden = true; };
 
 // ---- Chia chữ để gắn nốt: Trung, Nhật theo từng chữ; Việt theo từng tiếng ----
 const SMALL_KANA = /[ゃゅょぁぃぅぇぉっャュョァィゥェォッー]/;
@@ -192,8 +201,22 @@ function setStep(k, pc, note) {
 }
 const PHASE = { download: 'đang tải mô hình', init: 'đang nạp mô hình', decode: 'đang đọc file', separate: 'đang tách', encode: 'đang ghi file', transcribe: 'đang chép' };
 
+// Hỏi trước khi tải mô hình lần đầu
 $('go').onclick = async () => {
   if (!file) return;
+  const big = $('model').value === 'small', need = [];
+  if (!(await coDemucs())) need.push(['Tách giọng (Demucs)', DUNG_LUONG_MB]);
+  if (!(await coWhisper(big))) need.push(['Chép lời (Whisper ' + (big ? 'small' : 'base') + ')', dungLuongMB(big)]);
+  if (!need.length) return run();
+  const sum = need.reduce((a, x) => a + x[1], 0);
+  $('askList').innerHTML = need.map(([n, mb]) => `<li>${n}: khoảng ${mb} MB</li>`).join('') + (need.length > 1 ? `<li><b>Tổng: khoảng ${sum} MB</b></li>` : '');
+  $('ask').hidden = false; $('go').disabled = true;
+};
+$('askNo').onclick = () => { $('ask').hidden = true; $('go').disabled = !file; };
+$('askOk').onclick = () => { $('ask').hidden = true; $('go').disabled = !file; run(); };
+$('model').onchange = $('lang').onchange = () => { $('ask').hidden = true; $('go').disabled = !file; };
+
+async function run() {
   const title = file.name.replace(/\.[^.]+$/, '');
   $('inS').hidden = true; $('outS').hidden = true; $('procS').hidden = false; $('pErr').hidden = true;
   $('pTitle').textContent = title;
@@ -222,7 +245,7 @@ $('go').onclick = async () => {
     $('pErr').innerHTML = 'Lỗi: ' + esc(e && e.message || e) + ' <button id="back">Chọn lại</button>';
     $('back').onclick = () => { $('procS').hidden = true; $('inS').hidden = false; };
   }
-};
+}
 $('again').onclick = () => { stop(); $('outS').hidden = true; $('procS').hidden = true; $('inS').hidden = false; };
 
 // ---- Kiểm tra đầu ra ----
