@@ -73,6 +73,10 @@
   #songBar[hidden] { display: none; }
   #songBar b { color: var(--text); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vol.locked { opacity: .45; }
+  #io { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #io label { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dim); }
+  #io select { flex: 1; font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px; min-height: 36px; }
+  @media (max-width: 560px) { #io { grid-template-columns: 1fr; } }
   #songBar button { background: transparent; color: var(--dim); min-height: 32px; padding: 0 8px; }
 </style>
 <link rel="stylesheet" href="giao-dien.css">
@@ -87,6 +91,10 @@
   <!-- Thanh chuyển trang tạm ẩn: đang hoàn thiện từng phần, Bài hát (phần 2) và Phát âm (phần 3) sẽ hiện lại khi làm xong.
   <nav class="tabs" aria-label="Chuyển trang"><a href="./luyen-bai.html">Bài hát</a><a href="./" aria-current="page">Phòng thu</a><a href="./phat-am.html">Phát âm</a></nav> -->
 
+  <div id="io">
+    <label><span>Thu</span><select id="devices" disabled aria-label="Nguồn thu"><option>Mặc định</option></select></label>
+    <label><span>Phát</span><select id="outs" disabled aria-label="Nguồn phát"><option>Mặc định</option></select></label>
+  </div>
   <div id="songBar" hidden>Bài: <b id="songName"></b><button id="songClear" aria-label="Bỏ bài">Bỏ</button></div>
   <div id="readout">
     <div id="note">–</div>
@@ -109,8 +117,6 @@
 <div id="sheet" hidden>
   <div id="panel">
     <h3>Cài đặt <button id="close">Xong</button></h3>
-    <div class="r"><span>Micro</span><select id="devices" disabled><option>Mặc định</option></select></div>
-    <div class="r"><span>Âm thanh ra</span><b id="outName" style="flex:1;font-weight:500;font-size:15px">–</b></div>
     <div class="r" id="sessRow" hidden><span>Kiểu âm thanh iPhone</span><select id="sess"><option value="auto">Tự động (mặc định)</option><option value="play-and-record">Kiểu cuộc gọi</option></select></div>
     <div class="r"><span>Bộ đệm</span><select id="bufSel"><option value="bal">Cân bằng (mặc định, không ngắt)</option><option value="min">Thấp nhất (nhanh hơn, có thể ngắt quãng)</option></select></div>
     <div class="r"><span>Nhạc nền</span><input id="musicFile" type="file" accept="audio/*"></div>
@@ -172,14 +178,14 @@ function unlock() {
   const b = ctx.createBuffer(1, 1, ctx.sampleRate), s = ctx.createBufferSource();
   s.buffer = b; s.connect(ctx.destination); s.start(0);
 }
-let everRan = false, status = null;
+let everRan = false, status = null, interrupted = false;
 function onCtxState() {
   log('AudioContext: ' + ctx.state);
   if (!ready) return;
   if (ctx.state === 'suspended' && !everRan) { if (monitoring) say('Bấm vào trang một lần để bật tiếng nghe giọng.', 'warn'); return; }
   if (ctx.state === 'running' && !everRan) { everRan = true; if (status) say(...status); return; }
-  if (ctx.state === 'interrupted' || ctx.state === 'suspended') say('Âm thanh bị ngắt (cuộc gọi, chuyển ứng dụng).', 'warn', ['Bật lại', resume]);
-  else if ($('msg').className === 'warn') say('');
+  if (ctx.state === 'interrupted' || ctx.state === 'suspended') { interrupted = true; say('Âm thanh bị ngắt (cuộc gọi, chuyển ứng dụng).', 'warn', ['Bật lại', resume]); }
+  else if (interrupted) { interrupted = false; if (hasExt && status) say(...status); else if (!hasExt) askHeadset(); else say(''); }
 }
 function resume() {
   unlock();
@@ -263,19 +269,18 @@ async function start(deviceId) {
     if (src) src.disconnect();
     src = ctx.createMediaStreamSource(stream);
     src.connect(analyser); src.connect(monGain);
-    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications');
     const cur = tr.getSettings ? tr.getSettings().deviceId : '';
+    if (cur) { try { localStorage.setItem('hh.mic', cur); } catch (_) {} }
     const sel = $('devices'); sel.innerHTML = '';
     devs.forEach(d => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'Micro'; o.selected = d.deviceId === cur; sel.appendChild(o); });
     sel.disabled = devs.length < 2;
     ready = true;
     const l = (tr.label || '').toLowerCase();
-    const outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
-    const outDef = outs.find(d => d.deviceId === 'default') || outs[0];
+    const outDef = await fillOutputs();
     curMic = tr.getSettings ? tr.getSettings().deviceId || tr.label : tr.label;
     // Nghe giọng là mặc định, nhưng chỉ chạy khi đã có tai nghe/mic rời để tránh vọng và hú.
     const ex = externalAudio(tr.label, outDef && outDef.label);
-    $('outName').textContent = outDef && outDef.label ? outDef.label.replace(/^(default|mặc định)\s*-\s*/i, '') : 'Theo cài đặt âm thanh của máy';
     log(`Thiết bị ngoài: ${ex.ok ? 'có' : 'chưa'} (${ex.why}) · ra: "${outDef ? outDef.label : '?'}"`);
     hasExt = ex.ok || confirmed().includes(curMic);
     if (hasExt !== lastExt) { lastExt = hasExt; setMonitoring(hasExt); }
@@ -296,14 +301,51 @@ async function start(deviceId) {
 navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.mediaDevices.addEventListener('devicechange', () => {
   if (!ready || (rec && rec.state === 'recording')) return;
   log('Thiết bị thay đổi (cắm/rút tai nghe?), mở lại mic');
-  setTimeout(() => start(), 600);
+  setTimeout(() => start(savedMic()), 600);
 });
 // Không cần nút Bắt đầu: mở mic ngay khi vào trang. Trình duyệt chỉ cho phát tiếng sau cú bấm đầu tiên,
 // nên cú bấm đầu tiên ở bất kỳ đâu sẽ bật tiếng.
 const firstTap = () => { if (!ctx || ctx.state !== 'running') unlock(); };
 document.addEventListener('pointerdown', firstTap, { capture: true });
 document.addEventListener('keydown', firstTap, { capture: true });
-$('devices').onchange = e => { unlock(); start(e.target.value); };
+$('devices').onchange = e => { unlock(); log('Chọn nguồn thu: ' + e.target.selectedOptions[0].textContent); start(e.target.value); };
+function savedMic() { try { return localStorage.getItem('hh.mic') || undefined; } catch (_) { return undefined; } }
+function savedOut() { try { return localStorage.getItem('hh.out') || ''; } catch (_) { return ''; } }
+// Nguồn phát: Chrome cho chọn ngay trên trang (AudioContext.setSinkId). Safari chưa có, phải đổi trong cài đặt âm thanh của máy.
+const CAN_SINK = typeof (window.AudioContext || {}).prototype?.setSinkId === 'function';
+const cleanLbl = l => (l || '').replace(/^(default|mặc định|communications)\s*-\s*/i, '');
+async function fillOutputs() {
+  const outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
+  const sel = $('outs'); sel.innerHTML = '';
+  const def = outs.find(d => d.deviceId === 'default') || outs[0];
+  if (!CAN_SINK || !outs.length) {
+    const o = document.createElement('option');
+    o.textContent = (def && def.label ? cleanLbl(def.label) : 'Theo máy') + (CAN_SINK ? '' : ' · đổi trong cài đặt âm thanh của máy');
+    sel.appendChild(o); sel.disabled = true;
+    sel.title = 'Trình duyệt này chưa cho chọn nguồn phát trên trang. Dùng Chrome, hoặc đổi trong cài đặt âm thanh của máy.';
+    return def;
+  }
+  let want = savedOut(); if (want && !outs.some(d => d.deviceId === want)) want = '';
+  outs.filter(d => d.deviceId !== 'communications').forEach(d => {
+    const o = document.createElement('option'); o.value = d.deviceId === 'default' ? '' : d.deviceId;
+    o.textContent = d.deviceId === 'default' ? 'Mặc định · ' + cleanLbl(d.label) : (d.label || 'Loa');
+    o.selected = o.value === want; sel.appendChild(o);
+  });
+  sel.disabled = false;
+  await applySink(want);
+  return want ? outs.find(d => d.deviceId === want) : def;
+}
+async function applySink(id) {
+  if (!CAN_SINK || !ctx) return;
+  try { if ((ctx.sinkId || '') !== id) { await ctx.setSinkId(id); log('Nguồn phát: ' + ($('outs').selectedOptions[0] || {}).textContent); } }
+  catch (e) { log('Đổi nguồn phát lỗi: ' + e.message); say('Không đổi được nguồn phát: ' + e.message, 'bad'); }
+}
+$('outs').onchange = async e => {
+  unlock();
+  try { localStorage.setItem('hh.out', e.target.value); } catch (_) {}
+  await applySink(e.target.value);
+  start($('devices').value || savedMic());  // xét lại có tai nghe không với nguồn phát mới
+};
 
 // Nghe giọng: tiếng mic đi thẳng ra tai nghe.
 function showVol() { $('volVal').textContent = Math.round(+$('monVol').value * 100) + '%'; }
@@ -581,7 +623,7 @@ $('recsBtn').onclick = () => { unlock(); renderList(); $('recSheet').hidden = fa
 $('recClose').onclick = () => { $('recSheet').hidden = true; pb.pause(); };
 $('recSheet').onclick = e => { if (e.target.id === 'recSheet') { $('recSheet').hidden = true; pb.pause(); } };
 loadRecs();
-unlock(); start();
+unlock(); start(savedMic());
 
 // Nhạc nền
 $('musicFile').onchange = e => { const f = e.target.files[0]; if (!f) return; napBai({ nhacNen: f }); $('songBar').hidden = false; $('songName').textContent = f.name; say('Đã chọn nhạc: ' + f.name); };
