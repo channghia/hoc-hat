@@ -433,6 +433,7 @@ function detectPitch(buf, sr) {
   if (rms < 0.01) return { rms, f: 0 };
   return { rms, f: fyin(buf, sr, FMIN, FMAX, 2048) };
 }
+let lastClip = 0;
 const hist = [], cv = $('graph'), g = cv.getContext('2d');
 let center = 60, W = 0, H = 0;
 function sizeCanvas() {
@@ -446,6 +447,10 @@ function tick() {
   (playing ? pbAnalyser : analyser).getFloatTimeDomainData(tbuf);
   const { rms, f } = detectPitch(tbuf, ctx.sampleRate);
   $('meterFill').style.width = Math.min(100, rms * 400) + '%';
+  // Báo khi mic bị quá to (vỡ tiếng): tiếng rè/rung trong bản thu thường do đây, không sửa được sau khi thu.
+  if (!playing) { let pk = 0; for (let i = 0; i < tbuf.length; i++) { const v = Math.abs(tbuf[i]); if (v > pk) pk = v; }
+    if (pk > 0.98) { $('meterFill').style.background = 'var(--bad)'; const t = performance.now(); if (t - lastClip > 4000) { lastClip = t; log('Mic quá to (vỡ tiếng)'); say('Mic đang quá to nên bị vỡ tiếng. Giảm âm lượng vào của mic trong cài đặt âm thanh của máy, hoặc đưa mic ra xa miệng hơn.', 'warn'); } }
+    else if (performance.now() - lastClip > 1500) $('meterFill').style.background = ''; }
   const now = performance.now() / 1000;
   if (f > FMIN && f < FMAX) {
     const midi = 69 + 12 * Math.log2(f / 440), r = Math.round(midi), c = Math.round((midi - r) * 100);
