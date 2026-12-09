@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Phân tích kỹ thuật thanh nhạc</title>
+<style>
+  :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  #app { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; gap: 10px; }
+  header b { font-size: 17px; flex: 1; }
+  .icon { width: 44px; height: 44px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--text); display: grid; place-items: center; text-decoration: none; flex: 0 0 auto; }
+  .icon svg { width: 22px; height: 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+  .card h4 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 6px 0; }
+  .dim, .small { color: var(--dim); } .small { font-size: 13px; }
+  button, .btn { font: inherit; font-weight: 600; border: 0; border-radius: 12px; cursor: pointer; color: var(--text); background: #2a3038; min-height: 44px; padding: 0 16px; text-decoration: none; display: inline-grid; place-items: center; }
+  button.main { background: var(--acc); color: #0c1512; width: 100%; font-size: 17px; }
+  button:disabled { opacity: .5; }
+  .r { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .r > span:first-child { flex: 0 0 110px; color: var(--dim); font-size: 14px; }
+  select, input[type=file] { flex: 1; font-size: 15px; color: var(--text); background: #14161a; border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 42px; width: 100%; }
+  #bar { height: 8px; background: #101215; border-radius: 4px; overflow: hidden; } #bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .2s; }
+  #player { width: 100%; max-height: 220px; background: #000; border-radius: 10px; }
+  #tl { width: 100%; height: 190px; display: block; background: #101215; border-radius: 10px; touch-action: pan-y; cursor: pointer; }
+  .stat { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .stat div { background: #14161a; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--dim); } .stat b { display: block; color: var(--text); font-size: 16px; }
+  .tech { border-left: 4px solid var(--c, var(--acc)); }
+  .tech h4 { display: flex; gap: 8px; align-items: baseline; } .tech h4 span { flex: 1; }
+  .tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #14161a; color: var(--dim); white-space: nowrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chips button { min-height: 32px; padding: 0 10px; font-size: 13px; border-radius: 16px; background: #14161a; border: 1px solid var(--line); }
+  .exs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .exs a { font-size: 14px; color: #0c1512; background: var(--acc); padding: 6px 12px; border-radius: 16px; text-decoration: none; font-weight: 600; }
+  .warn { border-left: 3px solid var(--warn); background: #101215; color: var(--dim); font-size: 14px; border-radius: 8px; padding: 8px 10px; }
+  ol.plan { margin: 6px 0; padding-left: 22px; } ol.plan li { margin: 6px 0; } ol.plan a { color: var(--acc); font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--dim); } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a class="icon" href="./ky-thuat.html" aria-label="Về bài học thanh nhạc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <b>Phân tích kỹ thuật</b>
+  </header>
+
+  <div class="card" id="form">
+    <p style="margin-top:0">Chọn một đoạn ghi âm hoặc video ca sĩ hát. App nghe cao độ, độ to và màu tiếng để đoán ca sĩ đã dùng kỹ thuật nào, rồi gợi ý bạn cần luyện gì để hát bài đó.</p>
+    <div class="r"><span>File</span><input type="file" id="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.mp4,.mov"></div>
+    <div class="r" id="savedRow" hidden><span>Hoặc bài đã lưu</span><select id="saved"><option value="">(chọn bài trong Luyện bài)</option></select></div>
+    <div class="r"><span>Bản thu</span><select id="kind">
+      <option value="sach">Chỉ có giọng hát (thu mộc, hát chay)</option>
+      <option value="tach">Có nhạc nền: tách giọng trước (máy tính, vài phút)</option>
+      <option value="tron">Có nhạc nền: phân tích luôn (kém chính xác)</option>
+    </select></div>
+    <div class="r"><span>Giọng ca sĩ</span><select id="voice"><option value="">Tự đoán</option><option value="nam">Nam</option><option value="nu">Nữ</option></select></div>
+    <button class="main" id="go" disabled>Phân tích</button>
+    <div id="prog" hidden><div class="small" id="progTxt" style="margin:8px 0 4px"></div><div id="bar"><i></i></div></div>
+  </div>
+
+  <div id="out" hidden>
+    <div class="card"><video id="player" controls playsinline preload="metadata"></video>
+      <canvas id="tl"></canvas>
+      <div class="legend" id="legend"></div>
+      <div class="small">Chạm vào biểu đồ để nghe từ chỗ đó. Đường trắng là cao độ giọng hát, vạch màu là kỹ thuật app nhận ra.</div>
+    </div>
+    <div class="card" id="sum"></div>
+    <div class="card" id="plan"></div>
+    <div id="techs" style="display:flex;flex-direction:column;gap:10px"></div>
+    <div class="warn">Đây là ước đoán bằng máy từ cao độ, độ to và phổ âm. Rung giọng, ngân thẳng, luyến, trượt và nhảy quãng khá đáng tin. Giọng ngực, giọng pha, giọng gió và hát hơi chỉ là đoán gần đúng và cần bản thu sạch. Hãy nghe lại từng chỗ để tự kiểm tra.</div>
+  </div>
+</div>
+
+<script type="module">
+import { phanTich } from './lib/nhan-dien-ky-thuat.js';
+const $ = id => document.getElementById(id);
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (_) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
+const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], doremi: ['Đô', 'Đô#', 'Rê', 'Rê#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'] };
+const names = LS.get('hh.notenames', 'doremi');
+const nm = m => { m = Math.round(m); return NN[names][((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const ts = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// Tên bài luyện trong trang Thanh nhạc (ky-thuat.html#ex=...)
+const EXN = { breath: 'Nhịp thở 4 – 4 – 8', hiss: 'Xì "sss" thật đều', staccato: '"Ha" ngắt tiếng', hum: 'Ngân "mmm"', vowels: 'Mi – me – ma – mo – mu',
+  lip: 'Rung môi 5 nốt', scale5: 'Thang 5 nốt "a"', arp: 'Rải hợp âm "nây"', siren: 'Trượt còi quãng 8', octave: 'Nhảy quãng 8 rồi đi xuống', rossini: 'Thang 9 nốt',
+  hold: 'Giữ nốt thẳng', messa: 'Nhỏ – to – nhỏ trên một nốt', run: 'Luyến nhanh 5 nốt', turn: 'Láy quanh nốt chính', vibtrain: 'Rung có chủ ý: chậm rồi nhanh', vibcheck: 'Đo độ rung' };
+
+// Kỹ thuật: tên, màu, giải thích, độ tin cậy, trọng số khi xếp ưu tiên, bài luyện
+const T = {
+  vib:       { n: 'Rung giọng (vibrato)', c: '#4fc3a1', tin: 'cao', w: 2, ex: ['vibtrain', 'vibcheck'], d: 'Cao độ dao động đều quanh nốt khi ngân. Cần hơi đều và cổ họng thả lỏng.' },
+  vibLate:   { n: 'Ngân thẳng rồi mới rung', c: '#7fdcc0', tin: 'cao', w: 2, ex: ['hold', 'vibtrain'], d: 'Vào nốt thẳng, nửa sau mới thả rung. Kiểu rất hay gặp trong nhạc pop và ballad.' },
+  straight:  { n: 'Ngân thẳng (không rung)', c: '#9aa3ad', tin: 'cao', w: 1, ex: ['hold', 'messa'], d: 'Giữ một cao độ phẳng, không rung. Cần hơi ra đều để nốt không chao.' },
+  longNote:  { n: 'Ngân dài', c: '#c5cbd3', tin: 'cao', w: 1, ex: ['hold', 'hiss'], d: 'Nốt kéo dài từ 2 giây trở lên.' },
+  run:       { n: 'Luyến nhanh nhiều nốt (run, riff)', c: '#f0b354', tin: 'vừa', w: 3, ex: ['run', 'scale5', 'rossini'], d: 'Một chữ được hát qua 5 nốt trở lên rất nhanh. Tập chậm cho đúng từng nốt rồi mới tăng tốc.' },
+  turn:      { n: 'Láy quanh nốt', c: '#ffd58a', tin: 'vừa', w: 2, ex: ['turn', 'run'], d: '3–4 nốt nhanh đi lên xuống quanh nốt chính rồi quay về.' },
+  scoop:     { n: 'Vuốt từ dưới lên vào nốt', c: '#7aa7ff', tin: 'vừa', w: 1, ex: ['siren', 'hold'], d: 'Bắt đầu thấp hơn rồi trượt lên nốt chính. Dùng có chủ ý thì tình cảm, lạm dụng thì nghe như phô.' },
+  slide:     { n: 'Trượt giữa hai nốt (portamento)', c: '#a98bff', tin: 'vừa', w: 1, ex: ['siren'], d: 'Nối hai nốt cách xa bằng một đường trượt liền, không gãy.' },
+  fall:      { n: 'Buông xuống cuối câu', c: '#d48bff', tin: 'vừa', w: 1, ex: ['siren'], d: 'Cuối câu để cao độ rơi xuống nhẹ nhàng thay vì dừng gọn.' },
+  leap:      { n: 'Nhảy quãng rộng', c: '#ff8f6b', tin: 'vừa', w: 2, ex: ['octave', 'arp'], d: 'Hai nốt liền nhau cách từ quãng 5 trở lên. Cần bắt nốt cao nhẹ, không với.' },
+  belt:      { n: 'Nốt cao giọng ngực mạnh (belting)', c: '#ef6b6b', tin: 'thấp', w: 3, ex: ['staccato', 'arp', 'messa'], d: 'Nốt cao, to, nhiều hoạ âm sáng. Cần hơi chắc và không bóp cổ. Đừng tập to ngay, xây từ giọng pha lên.' },
+  mix:       { n: 'Giọng pha (mix) ở nốt cao', c: '#ffa0a0', tin: 'thấp', w: 2, ex: ['arp', 'siren', 'lip'], d: 'Nốt trên vùng chuyển giọng, vừa đủ đầy mà không gào. Đây là kỹ thuật nền cho hầu hết bài pop.' },
+  head:      { n: 'Giọng đầu, giọng gió (falsetto)', c: '#8fd3ff', tin: 'thấp', w: 2, ex: ['siren', 'octave'], d: 'Nốt cao mỏng, nhẹ, ít hoạ âm. Cần chuyển giọng mượt, không lật đột ngột.' },
+  breathy:   { n: 'Hát nhiều hơi (breathy)', c: '#b7c4cf', tin: 'thấp', w: 1, ex: ['hum', 'hiss'], d: 'Tiếng có lẫn hơi, nhỏ và mềm. Dùng có chủ ý cho đoạn tâm tình, nhưng vẫn cần giữ hơi.' },
+  stacc:     { n: 'Ngắt tiếng (staccato)', c: '#ffe27a', tin: 'vừa', w: 1, ex: ['staccato'], d: 'Chuỗi tiếng ngắn, gọn, tách nhau.' },
+  longPhrase:{ n: 'Câu dài một hơi', c: '#6be0e0', tin: 'vừa', w: 2, ex: ['hiss', 'breath'], d: 'Câu hát từ 7 giây trở lên gần như không có chỗ lấy hơi.' },
+  cresc:     { n: 'To dần, nhỏ dần trên một nốt', c: '#c0e070', tin: 'vừa', w: 1, ex: ['messa'], d: 'Thay đổi âm lượng trong lúc giữ nốt mà cao độ không chao.' }
+};
+
+// ---------- Nguồn: file hoặc bài đã lưu trong Luyện bài ----------
+let src = null; // { blob, name, video, sach? }
+$('file').onchange = e => { const f = e.target.files[0]; if (!f) return; src = { blob: f, name: f.name, video: /^video/.test(f.type) }; $('saved').value = ''; $('go').disabled = false; };
+const songs = {};
+try {
+  const r = indexedDB.open('hochat-luyenbai', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' });
+  r.onsuccess = () => { const q = r.result.transaction('songs').objectStore('songs').getAll(); q.onsuccess = () => {
+    const a = q.result || []; if (!a.length) return;
+    $('saved').innerHTML += a.map(s => { songs[s.id] = s; return `<option value="${esc(s.id)}">${esc(s.title)}${s.vocal ? ' (đã tách giọng)' : ''}</option>`; }).join('');
+    $('savedRow').hidden = false;
+  }; };
+} catch (_) {}
+$('saved').onchange = e => { const s = songs[e.target.value]; if (!s) return; $('file').value = '';
+  src = s.vocal ? { blob: s.vocal, name: s.title, sach: true, orig: s.audio } : { blob: s.audio, name: s.title };
+  $('kind').value = s.vocal ? 'sach' : 'tach'; $('go').disabled = false; };
+
+function prog(txt, f) { $('prog').hidden = false; $('progTxt').textContent = txt; $('bar').firstChild.style.width = Math.round((f || 0) * 100) + '%'; }
+
+async function decode(blob) {
+  const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
+  try {
+    const ab = await blob.arrayBuffer();
+    const buf = await new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, () => no(new Error('Trình duyệt không đọc được âm thanh trong file này. Thử đổi sang mp3, m4a hoặc mp4.'))); if (p && p.then) p.then(ok, () => {}); });
+    const n = buf.length, ch = buf.numberOfChannels, x = new Float32Array(n);
+    for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / ch; }
+    return { x, sr: buf.sampleRate };
+  } finally { ctx.close && ctx.close(); }
+}
+
+$('go').onclick = async () => {
+  if (!src) return;
+  $('go').disabled = true; $('out').hidden = true;
+  const kind = $('kind').value;
+  try {
+    let blob = src.blob, sach = kind === 'sach';
+    if (kind === 'tach' && !src.sach) {
+      const ten = { download: 'Tải mô hình tách giọng (một lần, khoảng 170 MB)', init: 'Khởi động mô hình', decode: 'Đọc file', separate: 'Đang tách giọng ca sĩ' };
+      const mod = await import('./lib/tach-giong.js');
+      blob = await mod.tachGiong(src.blob, (ph, f) => prog(ten[ph] || ph, f));
+      sach = true;
+    }
+    prog('Đọc âm thanh', 0);
+    const { x, sr } = await decode(blob);
+    if (x.length < sr * 2) throw new Error('Đoạn ghi âm quá ngắn. Hãy chọn đoạn dài từ 5 giây trở lên.');
+    const r = await phanTich(x, sr, { voice: $('voice').value, sach, onProgress: f => prog('Đang nghe cao độ và màu tiếng', f) });
+    $('prog').hidden = true;
+    show(r, sach, kind, blob);
+  } catch (e) {
+    prog('Không phân tích được: ' + (e.message || e), 0);
+  } finally { $('go').disabled = false; }
+};
+
+// ---------- Hiển thị ----------
+let R = null;
+function show(r, sach, kind, blob) {
+  R = r; $('out').hidden = false;
+  const pl = $('player'); if (pl.src) URL.revokeObjectURL(pl.src);
+  pl.src = URL.createObjectURL(src.video && kind !== 'tach' ? src.blob : blob);
+  pl.style.height = src.video && kind !== 'tach' ? '' : '54px';
+  const g = r.tong, lo = +LS.get('hh.kt.lo', 45), hi = +LS.get('hh.kt.hi', 78);
+
+  // Tổng quan + tông
+  let tone = '';
+  if (Number.isFinite(g.thap)) {
+    const span = g.cao - g.thap, mine = hi - lo;
+    if (span > mine) tone = `Quãng bài (${span} nửa cung) rộng hơn quãng thoải mái của bạn (${mine} nửa cung). Cần mở rộng quãng giọng, hoặc chọn đoạn dễ trước.`;
+    else if (g.cao > hi) tone = `Nốt cao của bài vượt quãng của bạn. Nên <b>hạ ${g.cao - hi} nửa cung</b> khi tập (bài sẽ nằm trong ${nm(g.thap - (g.cao - hi))} – ${nm(hi)}).`;
+    else if (g.thap < lo) tone = `Nốt thấp của bài dưới quãng của bạn. Nên <b>nâng ${lo - g.thap} nửa cung</b> khi tập.`;
+    else tone = 'Bài nằm trong quãng thoải mái của bạn, có thể giữ nguyên tông.';
+    tone += ` <span class="small">(Quãng của bạn ${nm(lo)} – ${nm(hi)}, sửa trong Cài đặt của trang Thanh nhạc.)</span>`;
+  }
+  const vibs = r.ev.filter(e => e.k === 'vib' || e.k === 'vibLate');
+  $('sum').innerHTML = `<h4>Tổng quan: ${esc(src.name)}</h4>
+    <div class="stat">
+      <div>Quãng bài hát<b>${Number.isFinite(g.thap) ? nm(g.thap) + ' – ' + nm(g.cao) : '–'}</b></div>
+      <div>Vùng hát nhiều nhất<b>${Number.isFinite(g.tamCu[0]) ? nm(g.tamCu[0]) + ' – ' + nm(g.tamCu[1]) : '–'}</b></div>
+      <div>Giọng ca sĩ${g.giongTuDoan ? ' (đoán)' : ''}<b>${g.giong === 'nu' ? 'Nữ' : 'Nam'}</b></div>
+      <div>Câu dài nhất<b>${g.cauDaiNhat} giây</b></div>
+      <div>Rung giọng<b>${vibs.length ? `${g.rungToc} lần/giây, ±${g.rungRong} cent` : 'Gần như không'}</b></div>
+      <div>Tương phản to nhỏ<b>${g.doTuongPhan >= 9 ? 'Nhiều' : g.doTuongPhan >= 5 ? 'Vừa' : 'Ít'} (${g.doTuongPhan} dB)</b></div>
+    </div>
+    <p>${tone}</p>
+    ${g.notCaoNhat.length ? `<p class="small">Nốt cao nhất: ${g.notCaoNhat.map(q => `<button class="seek" data-t="${q.t0}" style="min-height:28px;padding:0 8px;font-size:13px">${nm(q.not)} lúc ${ts(q.t0)}</button>`).join(' ')}</p>` : ''}
+    ${!sach ? '<p class="warn">Bản này có nhạc nền nên app không đoán giọng ngực, giọng pha, giọng gió và tiếng hơi. Chọn "tách giọng trước" để có thêm phần này.</p>' : ''}
+    ${g.tiLeCoTieng < 15 ? '<p class="warn">App nghe được rất ít tiếng hát trong file này. Kiểm tra lại file, hoặc tách giọng trước.</p>' : ''}`;
+
+  // Gom theo kỹ thuật
+  const by = {}; for (const e of r.ev) (by[e.k] = by[e.k] || []).push(e);
+  const keys = Object.keys(by).sort((a, b) => T[b].w * Math.sqrt(by[b].length) - T[a].w * Math.sqrt(by[a].length));
+  $('techs').innerHTML = keys.length ? keys.map(k => {
+    const t = T[k], a = by[k];
+    let extra = '';
+    if (k === 'vib' || k === 'vibLate') { const rt = avg(a.map(e => e.toc)), ex = avg(a.map(e => e.rong)); extra = `Tốc độ ${rt.toFixed(1)} lần/giây, rộng ±${Math.round(ex)} cent. ${rt < 4.5 ? 'Rung hơi chậm, rộng.' : rt > 7.5 ? 'Rung khá nhanh.' : 'Tốc độ tự nhiên.'}`; }
+    if (k === 'run') extra = `Dài nhất ${Math.max(...a.map(e => e.so))} nốt, rộng tới ${Math.max(...a.map(e => e.rong))} nửa cung.`;
+    if (k === 'longNote') extra = `Dài nhất ${Math.max(...a.map(e => e.dai))} giây.`;
+    if (k === 'longPhrase') extra = `Dài nhất ${Math.max(...a.map(e => e.dai))} giây.`;
+    if (k === 'leap') { const m = a.reduce((x, e) => Math.abs(e.den - e.tu) > Math.abs(x.den - x.tu) ? e : x); extra = `Rộng nhất ${nm(m.tu)} → ${nm(m.den)}.`; }
+    if (k === 'cresc') extra = [...new Set(a.map(e => e.kieu))].join(', ') + '.';
+    const lab = e => e.not != null ? ' · ' + nm(e.not) : e.tu != null ? ` · ${nm(e.tu)}→${nm(e.den)}` : '';
+    return `<div class="card tech" style="--c:${t.c}"><h4><span>${t.n}</span><span class="tag">${a.length} lần</span><span class="tag">độ chắc: ${t.tin}</span></h4>
+      <div class="small">${t.d}</div>${extra ? `<p>${extra}</p>` : ''}
+      <div class="chips">${a.slice(0, 12).map(e => `<button class="seek" data-t="${e.t0}" data-e="${e.t1}">▶ ${ts(e.t0)}${lab(e)}</button>`).join('')}${a.length > 12 ? `<span class="small">và ${a.length - 12} chỗ khác</span>` : ''}</div>
+      <div class="exs">${t.ex.map(x => `<a href="./ky-thuat.html#ex=${x}">${EXN[x]}</a>`).join('')}</div></div>`;
+  }).join('') : '<div class="card">App chưa nhận ra kỹ thuật nào rõ ràng. Có thể bản thu quá ngắn, nhiều nhạc nền, hoặc ca sĩ hát rất mộc.</div>';
+
+  // Lộ trình luyện cho bài này
+  const order = ['lip', 'scale5'];
+  for (const k of keys) for (const x of T[k].ex) if (!order.includes(x)) order.push(x);
+  if (g.cauDaiNhat >= 5 && !order.includes('hiss')) order.push('hiss');
+  if (Number.isFinite(g.cao) && g.cao > g.caoTu && !order.includes('siren')) order.splice(2, 0, 'siren');
+  const top = keys.slice(0, 4).map(k => T[k].n.toLowerCase());
+  $('plan').innerHTML = `<h4>Để hát bài này, bạn cần luyện</h4>
+    ${top.length ? `<p>Bài này nổi bật ở: <b>${top.join(', ')}</b>.</p>` : ''}
+    <ol class="plan">${order.slice(0, 8).map((x, i) => `<li><a href="./ky-thuat.html#ex=${x}">${EXN[x]}</a>${i < 2 ? ' <span class="small">(khởi động)</span>' : ''}</li>`).join('')}</ol>
+    <p class="small">Mỗi ngày tập theo thứ tự trên khoảng 15–20 phút, rồi mới hát cả bài. Nghe lại các chỗ ▶ bên dưới để bắt chước đúng kiểu của ca sĩ.</p>`;
+
+  $('legend').innerHTML = keys.map(k => `<span><i style="background:${T[k].c}"></i>${T[k].n}</span>`).join('');
+  draw();
+}
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+
+// Biểu đồ thời gian: cao độ + vạch kỹ thuật
+const cv = $('tl'), g2 = cv.getContext('2d');
+function draw() {
+  if (!R) return;
+  const d = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; cv.width = W * d; cv.height = H * d; g2.setTransform(d, 0, 0, d, 0, 0);
+  g2.clearRect(0, 0, W, H);
+  const c = R.curve, dur = R.tong.thoiLuong || 1, v = c.m.filter(x => x);
+  if (!v.length) return;
+  const lo = Math.floor(Math.min(...v)) - 1, hi = Math.ceil(Math.max(...v)) + 1, top = 8, bot = H - 40;
+  const X = t => t / dur * W, Y = m => bot - (m - lo) / (hi - lo) * (bot - top);
+  g2.font = '10px -apple-system, sans-serif'; g2.fillStyle = '#5c6570';
+  for (let m = Math.ceil(lo); m <= hi; m++) if (m % 12 === 0 || m % 12 === 7) { g2.fillStyle = '#262b32'; g2.fillRect(0, Y(m), W, 1); g2.fillStyle = '#5c6570'; g2.fillText(nm(m), 2, Y(m) - 2); }
+  // vạch kỹ thuật ở dưới, mỗi kỹ thuật một hàng mảnh
+  const ks = [...new Set(R.ev.map(e => e.k))], rowH = Math.max(3, Math.min(6, 32 / Math.max(1, ks.length)));
+  R.ev.forEach(e => { const i = ks.indexOf(e.k); g2.fillStyle = T[e.k].c; g2.fillRect(X(e.t0), bot + 6 + i * rowH, Math.max(2, X(e.t1) - X(e.t0)), rowH - 1);
+    g2.globalAlpha = 0.12; g2.fillRect(X(e.t0), top, Math.max(2, X(e.t1) - X(e.t0)), bot - top); g2.globalAlpha = 1; });
+  g2.strokeStyle = '#e8eaed'; g2.lineWidth = 1.3; g2.beginPath(); let pen = false;
+  c.m.forEach((m, i) => { const x = X(c.t0 + i * c.hop); if (!m) { pen = false; return; } const y = Y(m); if (pen) g2.lineTo(x, y); else g2.moveTo(x, y); pen = true; });
+  g2.stroke();
+  const p = $('player'); if (p.duration) { g2.fillStyle = '#4fc3a1'; g2.fillRect(X(p.currentTime), 0, 2, H); }
+}
+cv.onclick = e => { if (!R) return; const r = cv.getBoundingClientRect(); seek((e.clientX - r.left) / r.width * R.tong.thoiLuong); };
+let stopAt = 0;
+function seek(t, end) { const p = $('player'); p.currentTime = Math.max(0, t - 0.4); stopAt = end ? end + 0.6 : 0; p.play().catch(() => {}); }
+document.addEventListener('click', e => { const b = e.target.closest('.seek'); if (b) seek(+b.dataset.t, b.dataset.e ? +b.dataset.e : 0); });
+$('player').ontimeupdate = () => { const p = $('player'); if (stopAt && p.currentTime >= stopAt) { p.pause(); stopAt = 0; } draw(); };
+addEventListener('resize', draw);
+</script>
+</body>
+</html>
