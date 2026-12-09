@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#14161a">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Học hát</title>
 <style>
@@ -68,14 +68,16 @@
   .it button.del { background: transparent; color: var(--bad); }
   .ok { color: var(--acc); } .warn { color: var(--warn); } .bad { color: var(--bad); }
 </style>
+<link rel="stylesheet" href="giao-dien.css">
 </head>
 <body>
 <div id="app">
   <header>
-    <b>Học hát</b>
+    <div class="brand"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></i><b>Học hát</b></div>
     <div id="hdrR"><button class="icon" id="recsBtn" aria-label="Bản thu đã lưu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="recCount"></span></button>
     <button class="icon" id="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.4" fill="#1e2228"/><circle cx="15" cy="17" r="2.4" fill="#1e2228"/></svg></button></div>
   </header>
+  <nav class="tabs" aria-label="Chuyển trang"><a href="./luyen-bai.html">Bài hát</a><a href="./" aria-current="page">Luyện giọng</a><a href="./phat-am.html">Phát âm</a></nav>
 
   <div id="readout">
     <div id="note">–</div>
@@ -567,7 +569,7 @@ function tick() {
   if (useGate && !voice) f = 0;
   const want = !useGate || voice;
   if (want !== gateOpen) { gateOpen = want; gate.gain.setTargetAtTime(want ? 1 : 0.03, ctx.currentTime, want ? 0.004 : 0.08); }
-  $('meterFill').style.background = voice ? 'var(--acc)' : '#4a525d';
+  $('meterFill').style.background = voice ? 'var(--acc)' : '#C3CFDA';
   if (monitoring && $('howlGuard').checked && rms > 0.3) {
     if (!loudSince) loudSince = performance.now(); else if (performance.now() - loudSince > 1200) { loudSince = 0; howlCut(); }
   } else loudSince = 0;
@@ -592,11 +594,11 @@ function draw(now) {
   g.font = '11px -apple-system, sans-serif';
   for (let m = Math.ceil(lo); m <= lo + span; m++) {
     const nat = !NOTE[((m % 12) + 12) % 12].includes('#');
-    g.strokeStyle = m % 12 === 0 ? '#3a424d' : nat ? '#232830' : '#191c21';
+    g.strokeStyle = m % 12 === 0 ? '#B9C7D3' : nat ? '#E3E9EF' : '#F1F4F7';
     g.beginPath(); g.moveTo(0, y(m)); g.lineTo(W, y(m)); g.stroke();
-    if (nat) { g.fillStyle = '#6c7580'; g.fillText(NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1), 4, y(m) - 2); }
+    if (nat) { g.fillStyle = '#7A8C9A'; g.fillText(NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1), 4, y(m) - 2); }
   }
-  g.fillStyle = '#4fc3a1';
+  g.fillStyle = '#075784';
   for (const p of hist) g.fillRect(W - (now - p.t) / 6 * W - 2, y(p.midi) - 2, 4, 4);
 }
 

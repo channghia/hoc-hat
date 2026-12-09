@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#14161a">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Luyện bài hát</title>
 <style>
@@ -92,6 +92,7 @@
   #syncTap small { display: block; font-weight: 500; font-size: 14px; opacity: .8; }
   #sync .row button { flex: 1; min-height: 46px; }
 </style>
+<link rel="stylesheet" href="giao-dien.css">
 </head>
 <body>
 
@@ -101,6 +102,7 @@
     <a class="icon" href="./phat-am.html" aria-label="Về trang phát âm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
     <b>Luyện bài hát</b>
   </header>
+  <nav class="tabs" aria-label="Chuyển trang"><a href="./luyen-bai.html" aria-current="page">Bài hát</a><a href="./">Luyện giọng</a><a href="./phat-am.html">Phát âm</a></nav>
   <div id="songs"></div>
   <div class="row"><button class="primary" id="addBtn" style="flex:2">+ Thêm bài</button><button class="primary" id="impBtn" style="flex:1;background:var(--card);color:var(--text);border:1px solid var(--line)">Nhập bài</button></div>
   <input type="file" id="impFile" hidden>
@@ -506,9 +508,9 @@ function drawPitch(r) {
   vals.sort((a, b) => a - b); const lo = vals[Math.floor(vals.length * .03)] - 3, hi = vals[Math.floor(vals.length * .97)] + 3;
   const x = j => (j - from) / Math.max(1, to - from) * (W - 40) + 34, y = v => H - 6 - (v - lo) / Math.max(1, hi - lo) * (H - 12);
   g.font = '10px -apple-system, system-ui, sans-serif'; g.textBaseline = 'middle';
-  for (let m = Math.ceil(lo); m <= hi; m++) if (m % 12 === 0 || m % 12 === 7) { g.fillStyle = '#2e343d'; g.fillRect(28, y(m), W - 34, 1); g.fillStyle = '#9aa3ad'; g.fillText(noteName(m), 2, y(m)); }
-  g.fillStyle = '#5a636e'; for (let j = from; j <= to; j++) if (!isNaN(ref[j])) g.fillRect(x(j) - 1, y(ref[j]) - 2, 2.5, 4);
-  for (const [j, , u, d] of pairs) { g.fillStyle = Math.abs(d) <= 0.5 ? '#4fc3a1' : Math.abs(d) <= 1.5 ? '#f0b354' : '#ef6b6b'; g.fillRect(x(j) - 1, y(Math.max(lo, Math.min(hi, u))) - 1.5, 2.5, 3); }
+  for (let m = Math.ceil(lo); m <= hi; m++) if (m % 12 === 0 || m % 12 === 7) { g.fillStyle = '#D5DEE7'; g.fillRect(28, y(m), W - 34, 1); g.fillStyle = '#556D7E'; g.fillText(noteName(m), 2, y(m)); }
+  g.fillStyle = '#9AAAB6'; for (let j = from; j <= to; j++) if (!isNaN(ref[j])) g.fillRect(x(j) - 1, y(ref[j]) - 2, 2.5, 4);
+  for (const [j, , u, d] of pairs) { g.fillStyle = Math.abs(d) <= 0.5 ? '#075784' : Math.abs(d) <= 1.5 ? '#C98A1B' : '#B42318'; g.fillRect(x(j) - 1, y(Math.max(lo, Math.min(hi, u))) - 1.5, 2.5, 3); }
 }
 function playAlternate() {
   if (!recURL || sel < 0) return;

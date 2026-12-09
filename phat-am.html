@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#14161a">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Phát âm khi hát</title>
 <style>
@@ -66,6 +66,7 @@
   #warn { font-size: 13px; color: var(--warn); }
   #warn:empty { display: none; }
 </style>
+<link rel="stylesheet" href="giao-dien.css">
 </head>
 <body>
 <div id="app">
@@ -75,6 +76,7 @@
     <a id="songsLink" href="./luyen-bai.html">Luyện bài</a>
     <button id="speed" aria-pressed="false">Đọc chậm</button>
   </header>
+  <nav class="tabs" aria-label="Chuyển trang"><a href="./luyen-bai.html">Bài hát</a><a href="./">Luyện giọng</a><a href="./phat-am.html" aria-current="page">Phát âm</a></nav>
   <div id="langs"></div>
   <div id="secs"></div>
   <div id="warn"></div>
@@ -550,16 +552,16 @@ function drawTones(syl) {
   cv.width = W * dpr; cv.height = H * dpr;
   const g = cv.getContext('2d'); g.scale(dpr, dpr);
   const n = syl.length, cw = W / n, y = s => H / 2 - s * (H / 2 - 8) / 7;
-  g.strokeStyle = '#2e343d'; g.lineWidth = 1;
+  g.strokeStyle = '#D5DEE7'; g.lineWidth = 1;
   for (let k = 1; k < n; k++) { g.beginPath(); g.moveTo(k * cw, 4); g.lineTo(k * cw, H - 4); g.stroke(); }
   syl.forEach((s, k) => {
     const x0 = k * cw + 8, w = cw - 16;
     if (s.exp) {
-      const t = TPL[s.exp][0]; g.setLineDash([4, 4]); g.strokeStyle = '#9aa3ad'; g.lineWidth = 2; g.beginPath();
+      const t = TPL[s.exp][0]; g.setLineDash([4, 4]); g.strokeStyle = '#9AAAB6'; g.lineWidth = 2; g.beginPath();
       t.forEach((v, j) => { const x = x0 + w * j / 4; j ? g.lineTo(x, y(v)) : g.moveTo(x, y(v)); }); g.stroke(); g.setLineDash([]);
     }
     if (s.seg && s.seg.length > 1) {
-      g.strokeStyle = !s.exp ? '#9aa3ad' : s.sc >= 80 ? '#4fc3a1' : s.sc >= 50 ? '#f0b354' : '#ef6b6b'; g.lineWidth = 3; g.beginPath();
+      g.strokeStyle = !s.exp ? '#9AAAB6' : s.sc >= 80 ? '#075784' : s.sc >= 50 ? '#C98A1B' : '#B42318'; g.lineWidth = 3; g.beginPath();
       s.seg.forEach((v, j) => { const x = x0 + w * j / (s.seg.length - 1), yy = y(Math.max(-7, Math.min(7, v))); j ? g.lineTo(x, yy) : g.moveTo(x, yy); }); g.stroke();
     }
   });
