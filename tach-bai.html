@@ -60,6 +60,12 @@
   .ask { border: 1px solid var(--acc); background: var(--acc-soft); border-radius: var(--r); padding: 12px 14px; display: grid; gap: 8px; }
   .ask[hidden] { display: none; }
   .ask ul { margin: 0; padding-left: 20px; }
+  .ed { display: grid; grid-template-columns: 92px 34px 1fr 34px 34px; gap: 6px; align-items: center; padding: 3px 4px; border-radius: var(--r); }
+  .ed.cur { background: var(--acc-soft); }
+  .ed input { font: inherit; border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; color: var(--text); background: var(--card); }
+  .ed .et { font-variant-numeric: tabular-nums; }
+  .ed button { padding: 0; height: 34px; justify-content: center; }
+  .edHint { margin: 0 0 6px; }
   .info { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; margin: 0; }
   .info dt { color: var(--dim); }
   .info dd { margin: 0; }
@@ -156,7 +162,7 @@
     </div>
     <canvas id="cv" aria-label="Đồ thị cao độ giọng ca sĩ"></canvas>
     <p class="note">Đường xanh là cao độ giọng ca sĩ theo thời gian, vạch ngang ghi tên nốt. Bấm vào đồ thị hoặc một câu để nhảy tới đó.</p>
-    <h2>Lời bài hát <small id="lyrCount"></small><span class="sp"></span><a class="btn" id="dlL" download>Tải lời .lrc</a><a class="btn" id="dlJ" download>Tải lời + cao độ .json</a></h2>
+    <h2>Lời bài hát <small id="lyrCount"></small><span class="sp"></span><button id="editBtn">Sửa lời</button><a class="btn" id="dlL" download>Tải lời .lrc</a><a class="btn" id="dlJ" download>Tải lời + cao độ .json</a></h2>
     <div id="lyr"></div>
   </section>
 </main>
@@ -373,21 +379,12 @@ aG.preload = aN.preload = 'auto';
 let urls = [];
 function show(r) {
   stop(); urls.forEach(u => URL.revokeObjectURL(u)); urls = [];
-  R = r;
+  R = r; editing = false; $('editBtn').textContent = 'Sửa lời'; $('editBtn').classList.remove('pri');
   const uG = URL.createObjectURL(r.giong), uN = URL.createObjectURL(r.nhac);
-  aG.src = uG; aN.src = uN;
+  aG.src = uG; aN.src = uN; urls = [uG, uN];
   $('dlG').href = uG; $('dlG').download = r.title + ' - giong.wav';
   $('dlN').href = uN; $('dlN').download = r.title + ' - nhac nen.wav';
-  const lrc = (r.lang ? `[la:${r.lang}]\n` : '') + `[ti:${r.title}]\n` + r.lines.map(l => `[${fmtLrc(l.t)}]${l.text}`).join('\n') + '\n';
-  const json = JSON.stringify({
-    version: 1, title: r.title, lang: r.lang, duration: +r.duration.toFixed(3),
-    lines: r.lines.map(l => ({ t: +l.t.toFixed(2), end: +l.end.toFixed(2), text: l.text, units: l.units, notes: l.notes })),
-    pitch: { hop: 0.01, midi: Array.from(r.midi, v => isNaN(v) ? null : +v.toFixed(2)) },
-  });
-  const uL = URL.createObjectURL(new Blob([lrc], { type: 'text/plain' })), uJ = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-  urls = [uG, uN, uL, uJ];
-  $('dlL').href = uL; $('dlL').download = r.title + '.lrc';
-  $('dlJ').href = uJ; $('dlJ').download = r.title + '.json';
+  makeDl(r);
   const mb = b => (b.size / 1e6).toFixed(1).replace('.', ',') + ' MB', sec = ms => Math.round(ms / 1000) + ' giây';
   const voiced = r.midi.reduce((s, v) => s + !isNaN(v), 0), vs = r.midi.filter(v => !isNaN(v)).sort((a, b) => a - b);
   const range = vs.length > 20 ? noteName(vs[Math.floor(vs.length * 0.05)]) + ' đến ' + noteName(vs[Math.floor(vs.length * 0.95)]) : 'không rõ';
@@ -406,13 +403,73 @@ function show(r) {
   $('procS').hidden = true; $('outS').hidden = false;
   requestAnimationFrame(() => { resize(); draw(); });
 }
+// Tải lời .lrc và lời + cao độ .json (làm lại mỗi khi sửa lời)
+let dlUrls = [];
+function makeDl(r) {
+  dlUrls.forEach(u => URL.revokeObjectURL(u));
+  const lrc = (r.lang ? `[la:${r.lang}]\n` : '') + `[ti:${r.title}]\n` + r.lines.map(l => `[${fmtLrc(l.t)}]${l.text}`).join('\n') + '\n';
+  const json = JSON.stringify({
+    version: 1, title: r.title, lang: r.lang, duration: +r.duration.toFixed(3), edited: !!r.edited,
+    lines: r.lines.map(l => ({ t: +l.t.toFixed(2), end: +l.end.toFixed(2), text: l.text, units: l.units, notes: l.notes })),
+    pitch: { hop: 0.01, midi: Array.from(r.midi, v => isNaN(v) ? null : +v.toFixed(2)) },
+  });
+  const uL = URL.createObjectURL(new Blob([lrc], { type: 'text/plain' })), uJ = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  dlUrls = [uL, uJ];
+  $('dlL').href = uL; $('dlL').download = r.title + '.lrc';
+  $('dlJ').href = uJ; $('dlJ').download = r.title + '.json';
+}
+
+// ---- Sửa lời: từng câu sửa chữ và thời điểm, thêm, xoá câu ----
+let editing = false;
+const parseT = v => { const m = String(v).trim().match(/^(?:(\d+):)?(\d+(?:[.,]\d+)?)$/); return m ? (+(m[1] || 0)) * 60 + parseFloat(m[2].replace(',', '.')) : NaN; };
+const edRow = (t, text, i) => `<div class="ed" data-i="${i}"><input class="et" value="${fmtLrc(t)}" aria-label="Thời điểm"><button class="now" title="Lấy thời điểm đang phát" aria-label="Lấy thời điểm đang phát">⏱</button><input class="ex" value="${esc(text)}" aria-label="Lời"><button class="add" title="Thêm câu bên dưới" aria-label="Thêm câu bên dưới">＋</button><button class="del" title="Xoá câu" aria-label="Xoá câu">✕</button></div>`;
+$('editBtn').onclick = () => {
+  if (!R) return;
+  if (!editing) { editing = true; $('editBtn').textContent = 'Xong'; $('editBtn').classList.add('pri'); renderLyrics(); return; }
+  // Lưu: đọc lại các dòng, sắp theo thời điểm, tính lại nốt từng chữ
+  const rows = [...$('lyr').querySelectorAll('.ed')].map(el => ({ t: parseT(el.querySelector('.et').value), text: el.querySelector('.ex').value.trim(), i: +el.dataset.i }));
+  const bad = rows.find(r => r.text && isNaN(r.t));
+  if (bad) { alertRow(bad); return; }
+  const kept = rows.filter(r => r.text).sort((a, b) => a.t - b.t);
+  R.lines = kept.map((r, k) => {
+    const old = r.i >= 0 ? R.lines[r.i] : null, next = kept[k + 1] ? kept[k + 1].t : R.duration;
+    const end = Math.min(next, old && Math.abs(old.t - r.t) < 0.01 ? old.end : r.t + 6);
+    const u = units(r.text, R.lang);
+    return { t: r.t, end: Math.max(end, r.t + 0.1), text: r.text, units: u, notes: wordNotes(R.midi, r.t, end, u.length) };
+  });
+  R.edited = true; editing = false; lastCur = -1;
+  $('editBtn').textContent = 'Sửa lời'; $('editBtn').classList.remove('pri');
+  $('lyrCount').textContent = R.lines.length + ' câu, đã sửa tay';
+  makeDl(R); renderLyrics(); draw();
+};
+function alertRow(r) {
+  const el = $('lyr').querySelector(`.ed[data-i="${r.i}"] .et`) || [...$('lyr').querySelectorAll('.et')].find(x => isNaN(parseT(x.value)));
+  if (el) { el.focus(); el.style.borderColor = 'var(--bad)'; }
+}
+$('lyr').addEventListener('click', e => {
+  if (!editing) return;
+  const row = e.target.closest('.ed'); if (!row) return;
+  if (e.target.classList.contains('now')) row.querySelector('.et').value = fmtLrc(now());
+  else if (e.target.classList.contains('del')) row.remove();
+  else if (e.target.classList.contains('add')) {
+    const t = parseT(row.querySelector('.et').value);
+    row.insertAdjacentHTML('afterend', edRow(isNaN(t) ? now() : Math.max(now(), t + 0.5), '', -1));
+    row.nextElementSibling.querySelector('.ex').focus();
+  }
+});
+
 function renderLyrics() {
+  if (editing) {
+    $('lyr').innerHTML = '<p class="note edHint">Sửa chữ và thời điểm (phút:giây). Bấm ⏱ để lấy thời điểm đang phát, ＋ thêm câu, ✕ xoá câu. Bấm Xong để tính lại nốt và cập nhật file tải về.</p>'
+      + (R.lines.length ? R.lines : [{ t: 0, text: '' }]).map((l, i) => edRow(l.t, l.text, R.lines.length ? i : -1)).join('');
+    return;
+  }
   if (!R) return;
   $('lyr').innerHTML = R.lines.length ? R.lines.map((l, i) => `<div class="ln" data-i="${i}"><span class="tm">${fmt(l.t)}</span><div class="ws">${
     l.units.length ? l.units.map((u, j) => `<span class="w"><span class="n">${l.notes[j] != null ? noteName(l.notes[j]) : ''}</span><span class="s">${esc(u)}</span></span>`).join('') : `<span class="w"><span class="n"></span><span class="s">${esc(l.text)}</span></span>`
   }</div></div>`).join('') : '<p class="note">Không chép được lời nào. Có thể bài không lời, hoặc giọng tách ra quá nhỏ.</p>';
 }
-$('lyr').onclick = e => { const el = e.target.closest('.ln'); if (el) seekTo(R.lines[+el.dataset.i].t); };
+$('lyr').onclick = e => { if (editing) return; const el = e.target.closest('.ln'); if (el) seekTo(R.lines[+el.dataset.i].t); };
 
 // Phát đồng bộ 2 phần
 const now = () => aG.currentTime;
