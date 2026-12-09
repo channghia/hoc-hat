@@ -142,7 +142,7 @@ const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 
 // Phòng thu chỉ thu và phát: mic đi thẳng vào bản thu và vào tai nghe, không chống hú, không cổng ồn,
 // không lọc ù, không nén. Chỉ còn một trần âm lượng ở đầu ra để bảo vệ tai.
-let ctx, stream, src, analyser, monGain, musicGain, musicSrc;
+let ctx, stream, src, analyser, pbAnalyser, monGain, musicGain, musicSrc;
 let ready = false, monitoring = false;
 
 function say(text, kind, action) {
@@ -205,6 +205,10 @@ function build() {
   // Nhạc nền đã giới hạn sẵn: mức nhạc tối đa 1 × 0,5.
   const ceil = ctx.createGain(); ceil.gain.value = 0.5; ceil.connect(ctx.destination);
   musicGain = ctx.createGain(); musicGain.gain.value = +$('musicVol').value; musicGain.connect(ceil);
+  // Bản thu phát lại cũng đi qua bộ dò cao độ, để khi nghe lại vẫn thấy nốt.
+  pbAnalyser = ctx.createAnalyser(); pbAnalyser.fftSize = 4096;
+  try { const ps = ctx.createMediaElementSource($('playback')); ps.connect(pbAnalyser); ps.connect(ctx.destination); }
+  catch (e) { pbAnalyser = null; log('Nối bản thu vào bộ dò nốt lỗi: ' + e.message); }
   new ResizeObserver(sizeCanvas).observe($('graphBox')); sizeCanvas();
   requestAnimationFrame(tick);
 }
@@ -373,7 +377,8 @@ function sizeCanvas() {
 function tick() {
   requestAnimationFrame(tick);
   if (document.hidden) return;
-  analyser.getFloatTimeDomainData(tbuf);
+  const playing = pbAnalyser && !$('playback').paused;
+  (playing ? pbAnalyser : analyser).getFloatTimeDomainData(tbuf);
   const { rms, f } = detectPitch(tbuf, ctx.sampleRate);
   $('meterFill').style.width = Math.min(100, rms * 400) + '%';
   const now = performance.now() / 1000;
