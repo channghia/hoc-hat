@@ -85,14 +85,24 @@
       <div class="row"><button class="pri" id="ytOk" disabled>Đồng ý</button><button id="ytNo">Thôi</button></div>
     </div>
     <div class="ask" id="ytHelp" hidden>
-      <b>Cần bật trình trợ giúp tải bài trên máy này</b>
-      <ol style="margin:0;padding-left:20px">
-        <li>Máy cần có Python 3. Windows: cài từ <a href="https://www.python.org/downloads/" target="_blank" rel="noopener">python.org</a>. Mac: thường đã có sẵn.</li>
-        <li>Tải file <a href="./tro-giup/tai-bai.py" download="tai-bai.py">tai-bai.py</a> về thư mục Tải về.</li>
-        <li>Windows: bấm đúp vào file. Mac: mở Terminal, gõ <code>python3 ~/Downloads/tai-bai.py</code> rồi Enter.</li>
-        <li>Lần đầu nó hỏi cài yt-dlp và deno (khoảng 60 MB), gõ <b>c</b> rồi Enter. Để cửa sổ đó mở.</li>
-      </ol>
-      <div class="row"><button class="pri" id="ytRetry">Đã bật, thử lại</button><button id="ytHelpNo">Thôi</button></div>
+      <b>Cài trình trợ giúp tải bài (một lần cho máy này)</b>
+      <div id="hWin" hidden>
+        <ol style="margin:0;padding-left:20px">
+          <li><button class="pri" id="dlBat">Tải bộ cài</button> rồi bấm đúp file <code>cai-tro-giup.bat</code> vừa tải. Nếu Windows hoặc trình duyệt hỏi, chọn Giữ lại, Vẫn chạy.</li>
+          <li>Trong cửa sổ hiện ra, gõ <b>c</b> rồi Enter để đồng ý. Đợi chữ XONG.</li>
+        </ol>
+      </div>
+      <div id="hMac" hidden>
+        <ol style="margin:0;padding-left:20px">
+          <li>Mở Terminal: bấm ⌘ + Space, gõ Terminal, Enter.</li>
+          <li><button class="pri" id="cpCmd">Chép lệnh cài</button> rồi dán vào Terminal, Enter.</li>
+          <li>Gõ <b>c</b> rồi Enter để đồng ý. Đợi chữ XONG.</li>
+        </ol>
+        <code id="macCmd" style="display:block;font-size:12px;word-break:break-all;background:var(--card);padding:6px 8px;border-radius:var(--r);margin-top:6px"></code>
+      </div>
+      <p class="note" id="hOther" hidden>Hiện chỉ có bộ cài cho Windows và Mac.</p>
+      <p class="note">Tải về khoảng 70 đến 80 MB (yt-dlp và deno), không cần Python, không cần quyền quản trị. Sau đó trình trợ giúp tự chạy ngầm mỗi khi mở máy, bạn không phải làm gì nữa. Nếu trình duyệt hỏi cho phép trang truy cập thiết bị trong mạng nội bộ, chọn Cho phép. <span id="hWait">Đang chờ trình trợ giúp...</span></p>
+      <div class="row"><button id="ytHelpNo">Thôi</button></div>
     </div>
     <p class="note" id="ytMsg" hidden></p>
     <div class="row">
@@ -172,18 +182,33 @@ const ytMsg = (t, bad) => { $('ytMsg').hidden = !t; $('ytMsg').textContent = t |
 $('ytAgree').onchange = () => { $('ytOk').disabled = !$('ytAgree').checked; };
 $('ytNo').onclick = () => { $('ytWarn').hidden = true; };
 $('ytOk').onclick = () => { localStorage.setItem('hh.ytOk', '1'); $('ytWarn').hidden = true; layBai(); };
-$('ytHelpNo').onclick = () => { $('ytHelp').hidden = true; };
-$('ytRetry').onclick = () => { $('ytHelp').hidden = true; layBai(); };
+$('ytHelpNo').onclick = () => { $('ytHelp').hidden = true; clearInterval(waitT); };
+// Bộ cài: Windows là file .bat tải bộ cài PowerShell từ cùng chỗ với trang; Mac là một lệnh dán vào Terminal
+const BASE = new URL('./', location.href).href;
+const OS = /Windows/.test(navigator.userAgent) ? 'win' : /Mac/.test(navigator.platform || navigator.userAgent) && !(navigator.maxTouchPoints > 1) ? 'mac' : 'other';
+const MAC_CMD = `curl -fsSL '${BASE}tro-giup/cai-mac.sh' | bash -s '${BASE}'`;
+$('hWin').hidden = OS !== 'win'; $('hMac').hidden = OS !== 'mac'; $('hOther').hidden = OS !== 'other';
+$('macCmd').textContent = MAC_CMD;
+$('cpCmd').onclick = async () => { try { await navigator.clipboard.writeText(MAC_CMD); $('cpCmd').textContent = 'Đã chép'; } catch { getSelection().selectAllChildren($('macCmd')); } };
+$('dlBat').onclick = () => {
+  const bat = ['@echo off', 'chcp 65001 >nul', 'echo Dang tai bo cai...',
+    `powershell -NoProfile -ExecutionPolicy Bypass -Command "$w=New-Object Net.WebClient;$w.Encoding=[Text.Encoding]::UTF8;[Net.ServicePointManager]::SecurityProtocol='Tls12';iex $w.DownloadString('${BASE}tro-giup/cai-windows.ps1');Cai '${BASE}'"`,
+    'pause', ''].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bat], { type: 'application/octet-stream' })); a.download = 'cai-tro-giup.bat'; a.click();
+};
+const ping = async () => { try { const r = await fetch(HELPER + '/ping', { signal: AbortSignal.timeout(2000) }); return (await r.json()).ok; } catch { return false; } };
+let waitT = 0;
+function choTroGiup() {
+  $('ytHelp').hidden = false; clearInterval(waitT);
+  waitT = setInterval(async () => { if (await ping()) { clearInterval(waitT); $('ytHelp').hidden = true; layBai(); } }, 2500);
+}
 $('ytGo').onclick = () => layBai();
 $('yt').onkeydown = e => { if (e.key === 'Enter') layBai(); };
 async function layBai() {
   const url = $('yt').value.trim();
   if (!/^https?:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//i.test(url)) return ytMsg('Dán link YouTube dạng https://www.youtube.com/... hoặc https://youtu.be/...', true);
   if (localStorage.getItem('hh.ytOk') !== '1') { $('ytAgree').checked = false; $('ytOk').disabled = true; $('ytWarn').hidden = false; return; }
-  try {
-    const r = await fetch(HELPER + '/ping', { signal: AbortSignal.timeout(2500) });
-    if (!(await r.json()).ok) throw 0;
-  } catch { ytMsg(''); $('ytHelp').hidden = false; return; }
+  if (!(await ping())) { ytMsg(''); return choTroGiup(); }
   $('ytGo').disabled = true; ytMsg('Đang tải bài từ YouTube, xem tiến độ ở cửa sổ trình trợ giúp...');
   try {
     const r = await fetch(HELPER + '/tai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
