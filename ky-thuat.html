@@ -30,6 +30,8 @@
   .card i { font-style: normal; color: var(--warn); }
   .tip { font-size: 14px; color: var(--dim); background: #101215; border-left: 3px solid var(--warn); border-radius: 8px; padding: 8px 10px; }
   .tip b { color: var(--text); }
+  .card a, .tip a { color: var(--acc); }
+  .src { font-size: 12px; color: var(--dim); } .src a { color: var(--dim); text-decoration: underline; }
   .ex { display: flex; gap: 12px; align-items: center; background: #172420; border: 1px solid #2b4a40; border-radius: 12px; padding: 10px 12px; cursor: pointer; }
   .ex .d { flex: 1; font-size: 14px; color: var(--dim); } .ex .d b { display: block; color: var(--text); font-size: 16px; }
   .ex .go { flex: 0 0 auto; min-height: 40px; padding: 0 16px; background: var(--acc); color: #0c1512; border-radius: 20px; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
@@ -94,11 +96,11 @@
   <h3>Cài đặt <button id="setClose">Xong</button></h3>
   <div class="r"><span>Nốt thấp nhất</span><select id="sLo"></select></div>
   <div class="r"><span>Nốt cao nhất</span><select id="sHi"></select></div>
-  <div class="r"><span>Loại giọng</span><select id="sVoice"><option value="nam">Nam</option><option value="nu">Nữ</option></select></div>
+  <div class="r"><span>Loại giọng</span><select id="sVoice"><option value="auto">Tự đoán theo quãng</option><option value="bass">Nam trầm (bass)</option><option value="bari">Nam trung (baritone)</option><option value="tenor">Nam cao (tenor)</option><option value="mezzo">Nữ trung (mezzo)</option><option value="sop">Nữ cao (soprano)</option></select></div>
   <div class="r"><span>Tên nốt</span><select id="sNames"><option value="doremi">Đô Rê Mi</option><option value="abc">C D E</option></select></div>
   <div class="r"><label><input type="checkbox" id="sGuide">Phát nốt mẫu cả lúc mình hát (chỉ bật khi đeo tai nghe)</label></div>
   <div class="r"><label><input type="checkbox" id="sAuto" checked>Tự lên nửa cung sau mỗi lượt</label></div>
-  <p class="small">Quãng giọng là vùng bạn hát được thoải mái, không phải nốt cao nhất từng với tới. Các bài khởi động sẽ dừng trước nốt cao nhất một nửa cung. Loại giọng dùng để đánh dấu gần đúng vùng chuyển giọng.</p>
+  <p class="small">Quãng giọng là vùng bạn hát được thoải mái, không phải nốt cao nhất từng với tới. Các bài khởi động sẽ dừng trước nốt cao nhất một nửa cung. Loại giọng dùng để đánh dấu gần đúng các điểm chuyển giọng. Nếu chưa biết, để "Tự đoán", rồi làm bài Trượt còi: chỗ giọng tự lật hoặc mỏng đi là điểm chuyển thật của bạn.</p>
 </div></div>
 
 <script>
@@ -111,12 +113,19 @@ const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform
 // ---------- Cài đặt ----------
 const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], doremi: ['Đô', 'Đô#', 'Rê', 'Rê#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'] };
 const S = {
-  lo: +LS.get('hh.kt.lo', 45), hi: +LS.get('hh.kt.hi', 78), voice: LS.get('hh.kt.voice', 'nam'),
+  lo: +LS.get('hh.kt.lo', 45), hi: +LS.get('hh.kt.hi', 78), voice: ({ nam: 'auto', nu: 'mezzo' })[LS.get('hh.kt.voice', 'auto')] || LS.get('hh.kt.voice', 'auto'),
   names: LS.get('hh.notenames', 'doremi'), guide: LS.get('hh.kt.guide', '0') === '1', auto: LS.get('hh.kt.auto', '1') === '1'
 };
 const nm = m => NN[S.names][((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
-// Vùng chuyển giọng gần đúng: nam khoảng Rê4–Sol4, nữ khoảng Mi4–Đô5.
-const zone = () => S.voice === 'nu' ? [64, 72] : [62, 67];
+// Điểm chuyển giọng gần đúng (Miller; Wikipedia "Passaggio"). Nam: điểm dưới (primo) và trên (secondo), giữa là vùng chuyển.
+// Nữ: hai điểm chuyển, dưới khoảng Mi4–Fa4, trên khoảng Đô5 (mezzo) tới Fa#5 (soprano).
+const VT = {
+  bass: { n: 'nam trầm', p1: [57, 58], p2: [61, 62] }, bari: { n: 'nam trung', p1: [59, 60], p2: [64, 65] },
+  tenor: { n: 'nam cao', p1: [61, 62], p2: [66, 67] }, mezzo: { n: 'nữ trung', p1: [64, 65], p2: [71, 72], fem: true },
+  sop: { n: 'nữ cao', p1: [64, 65], p2: [77, 78], fem: true }
+};
+const vtype = () => S.voice !== 'auto' && VT[S.voice] ? S.voice : S.lo <= 41 ? 'bass' : S.lo <= 46 ? 'bari' : S.lo <= 50 ? 'tenor' : S.lo <= 54 ? 'mezzo' : 'sop';
+const zone = () => VT[vtype()];
 function fillSettings() {
   const opts = (a, b, v) => { let h = ''; for (let m = a; m <= b; m++) h += `<option value="${m}"${m === v ? ' selected' : ''}>${nm(m)}</option>`; return h; };
   $('sLo').innerHTML = opts(33, 64, S.lo); $('sHi').innerHTML = opts(55, 91, S.hi);
@@ -147,6 +156,9 @@ const EX = {
   siren: { t: 'pat', name: 'Trượt còi quãng 8', sub: 'Trượt liền từ thấp lên cao rồi xuống, không gãy.', steps: [0, 12, 0], dur: 1.8, glide: true, vow: 'u hoặc rung môi', zones: true },
   octave: { t: 'pat', name: 'Nhảy quãng 8 rồi đi xuống', sub: 'Bắt nốt cao nhẹ, rồi mang độ nhẹ đó xuống.', steps: [0, 12, 11, 9, 7, 5, 4, 2, 0], dur: 0.42, vow: 'u hoặc ô', zones: true },
   rossini: { t: 'pat', name: 'Thang 9 nốt', sub: 'Bài dài, cần hơi đều tới cuối.', steps: [0, 2, 4, 5, 7, 9, 11, 12, 14, 12, 11, 9, 7, 5, 4, 2, 0], dur: 0.26, vow: 'a', zones: true },
+  straw: { t: 'pat', name: 'Thổi qua ống hút', sub: 'Ngân qua ống hút nhỏ: dây thanh làm việc nhẹ mà hiệu quả.', steps: [0, 7, 0], dur: 1.6, glide: true, vow: 'ngân "u" qua ống hút, môi ngậm kín ống' },
+  cool: { t: 'pat', name: 'Hạ giọng: 5 nốt đi xuống', sub: 'Nhỏ, chậm, đi dần xuống thấp sau buổi tập.', steps: [7, 5, 4, 2, 0], dur: 0.6, down: true, vow: 'rung môi hoặc "mmm", thật nhẹ' },
+  coolglide: { t: 'pat', name: 'Hạ giọng: trượt xuống', sub: 'Trượt nhẹ từ giữa xuống thấp, như thở dài có tiếng.', steps: [7, 0], dur: 1.8, glide: true, down: true, vow: 'thở dài "hừm" hoặc qua ống hút' },
   hold: { t: 'hold', name: 'Giữ nốt thẳng', sub: 'Nghe nốt mẫu rồi giữ đều, đường vạch nằm trong dải xanh.', len: 6 },
   messa: { t: 'hold', name: 'Nhỏ – to – nhỏ trên một nốt', sub: 'Tăng âm lượng rồi giảm, cao độ không đổi.', len: 8, messa: true },
   run: { t: 'pat', name: 'Luyến nhanh 5 nốt', sub: 'Mỗi nốt rõ, nhẹ, không đánh hơi từng nốt.', steps: [0, 2, 4, 5, 7, 5, 4, 2, 0], dur: 0.2, vow: 'a' },
@@ -161,46 +173,59 @@ const SECS = {
     `<h4>Tư thế</h4><ul><li>Đứng thẳng, hai chân rộng bằng vai, đầu gối không khoá cứng.</li><li>Vai thả xuống, ngực mở tự nhiên, cằm song song mặt đất.</li><li>Nếu ngồi, ngồi nửa trước ghế, lưng thẳng, không tựa.</li></ul>`,
     `<h4>Thở bằng bụng và sườn</h4><p>Khi hít vào, <b>bụng, hai bên sườn và lưng dưới nở ra</b>. Vai và ngực trên gần như đứng yên.</p><p>Thử: đặt hai tay lên eo, ngón cái ra sau lưng. Hít chậm bằng mũi, thấy tay bị đẩy ra là đúng. Nằm ngửa, đặt quyển sách lên bụng, sách nâng lên khi hít là đúng.</p>`,
     `<h4>Giữ hơi khi hát</h4><p>Khi hát, cố giữ cảm giác sườn còn mở càng lâu càng tốt, cho hơi ra <b>chậm và đều</b> như rót nước từ chai. Không thóp bụng đột ngột, không nín hơi trong cổ.</p>`,
+    `<h4>Giọng hơi, giọng nén, giọng cân bằng</h4><ul><li><b>Giọng hơi</b>: dây thanh khép lỏng, tiếng lẫn nhiều gió, nhanh hết hơi.</li><li><b>Giọng nén</b>: khép quá chặt, cổ căng, tiếng gắt, dễ mỏi.</li><li><b>Giọng cân bằng</b> (flow phonation): khép vừa đủ, tiếng rõ mà nhẹ. Thử nói "ha – a – ạ": tiếng đầu nhiều hơi, tiếng cuối bị bóp, tiếng giữa là chỗ cần tìm.</li></ul><p>Vào nốt mềm và rõ cùng lúc, không bật mạnh từ cổ, cũng không để gió ra trước.</p>`,
     '!<b>Lỗi hay gặp:</b> hít quá đầy đến căng cứng; nâng vai khi hít; đẩy hơi mạnh làm giọng chói hoặc lẫn tiếng hơi. Hít vừa đủ cho câu hát, rồi tập cho hơi ra đều.',
-    { ex: 'breath' }, { ex: 'hiss' }, { ex: 'staccato' }
+    { ex: 'breath' }, { ex: 'hiss' }, { ex: 'staccato' },
+    '@<a href="https://academic.oup.com/book/49281" target="_blank" rel="noopener">R. Miller, The Structure of Singing</a> (thở sườn, appoggio, cách vào tiếng)'
   ],
   'Khẩu hình': [
     `<h4>Hàm, lưỡi, vòm miệng</h4><ul><li><b>Hàm dưới thả lỏng</b>, mở theo chiều dọc. Nốt càng cao mở càng rộng, khoảng hai ngón tay ở nốt cao. Không bành miệng ngang.</li><li><b>Lưỡi nằm thả</b>, đầu lưỡi chạm nhẹ chân răng cửa dưới.</li><li><b>Nâng vòm mềm</b>: cảm giác như bắt đầu ngáp hoặc ngửi bông hoa. Miệng trong rộng, tiếng tròn hơn.</li></ul>`,
     `<h4>Hát trên nguyên âm</h4><p>Tiếng vang ra từ nguyên âm. Ngân dài nguyên âm chính, <b>đặt phụ âm cuối thật nhanh ở cuối</b> nốt. Ví dụ "thương": ngân "ươ…" rồi mới khép "ng".</p><p>Với tiếng Việt, giai điệu đã thay cho dấu thanh. Hát rõ chữ, nhưng đừng cố uốn giọng theo dấu hỏi, ngã.</p>`,
     `<h4>Nốt cao: đổi nguyên âm một chút</h4><p>Lên cao, nguyên âm hẹp như "i", "ê" dễ bị chói và bóp cổ. Hãy mở nhẹ: "i" hơi về "ư", "a" hơi về "ơ" hoặc "o". Người nghe vẫn hiểu chữ, còn cổ bạn thoải mái hơn.</p>`,
-    `<h4>Đặt giọng phía trước</h4><p>Ngân "mmm" hoặc "ng" và tìm cảm giác rung ở môi, sống mũi, gò má. Rồi mở ra nguyên âm mà vẫn giữ chỗ rung đó. Giọng sẽ sáng và đi xa mà không cần hát to.</p>`,
-    { ex: 'hum' }, { ex: 'vowels' }
+    `<h4>Đặt giọng phía trước</h4><p>Đây là <b>cảm giác</b>, không phải đẩy tiếng vào mũi. Ngân "mmm" hoặc "ng" và tìm cảm giác rung ở môi, sống mũi, gò má. Rồi mở ra nguyên âm mà vẫn giữ chỗ rung đó. Giọng sẽ sáng và đi xa mà không cần hát to.</p>`,
+    { ex: 'hum' }, { ex: 'vowels' },
+    '@<a href="https://academic.oup.com/book/49281" target="_blank" rel="noopener">R. Miller, The Structure of Singing</a> · <a href="https://singwise.com/articles/singing-in-the-upper-range" target="_blank" rel="noopener">Singwise: hát vùng cao</a> · <a href="https://vocology.utah.edu/_resources/documents/major_benefits_of_sovtes_titze.pdf" target="_blank" rel="noopener">I. Titze, bài bán tắc (SOVT)</a>'
   ],
   'Vùng giọng': [
     `<h4>Giọng ngực</h4><p>Vùng thấp và trung, gần với giọng nói. Đặt tay lên ngực sẽ thấy rung. Tiếng dày, chắc.</p>`,
-    `<h4>Giọng đầu</h4><p>Vùng cao, tiếng mỏng và nhẹ hơn, cảm giác rung ở đầu và mặt. Với nam, giọng gió (falsetto) là kiểu giọng đầu nhiều hơi.</p>`,
+    `<h4>Giọng đầu</h4><p>Vùng cao, tiếng mỏng và nhẹ hơn, cảm giác rung ở đầu và mặt. Với nam, giọng gió (falsetto) cũng thuộc cơ chế giọng đầu (dây thanh mỏng, kéo dài), thường nhẹ, mỏng và kém đầy hơn. Falsetto không nhất thiết phải lẫn hơi.</p>`,
     `<h4>Giọng pha (mix)</h4><p>Giữa hai vùng có một đoạn <b>vùng chuyển giọng</b>, nơi giọng dễ bị gãy, lật hoặc phải gào. Giọng pha là cách trộn hai kiểu để đi qua đoạn này liền mạch.</p><ul><li>Khi tới gần vùng chuyển, <b>giảm âm lượng</b> một chút thay vì đẩy mạnh.</li><li>Khép nguyên âm hẹp lại: "a" về "ơ", "ê" về "ư".</li><li>Không kéo giọng ngực nặng lên cao. Nếu cổ căng, đó là đang đẩy.</li><li>Âm sáng như "nây", "ngây" giúp giữ độ vang khi đi lên.</li></ul>`,
-    () => { const [a, b] = zone(); return `!Theo cài đặt (giọng ${S.voice === 'nu' ? 'nữ' : 'nam'}, quãng ${nm(S.lo)} – ${nm(S.hi)}), vùng chuyển của bạn gần <b>${nm(a)} – ${nm(b)}</b>. Các bài có đánh dấu vùng sẽ tô vàng đoạn này. Đây là ước lượng, mỗi người lệch một chút.`; },
-    { ex: 'siren' }, { ex: 'arp' }, { ex: 'octave' }
+    () => { const z = zone(), r = p => nm(p[0]) + '–' + nm(p[1]); return `!Theo cài đặt (giọng ${z.n}${S.voice === 'auto' ? ', đoán từ quãng' : ''} ${nm(S.lo)} – ${nm(S.hi)}): điểm chuyển dưới gần <b>${r(z.p1)}</b>, điểm chuyển trên gần <b>${r(z.p2)}</b>. ${z.fem ? 'Giọng nữ có hai điểm chuyển, đoạn giữa là giọng giữa (pha).' : 'Đoạn giữa hai điểm là vùng chuyển, nơi cần giọng pha.'} Các bài có đánh dấu vùng sẽ tô vàng. Đây là ước lượng: đổi loại giọng trong Cài đặt nếu chưa khớp.`; },
+    `<h4>Belting và twang</h4><p><b>Belting</b> là giọng ngực mạnh, sáng ở vùng cao, hay gặp trong nhạc pop và nhạc kịch. Hát an toàn khi: nguyên âm mở và sáng ("e", "a" hơi bẹt), hơi đều chứ không đẩy, hàm và cổ không gồng, và chỉ belt tới mức thấy dễ chịu.</p><p><b>Twang</b> là tiếng sáng, hơi "the thé" như tiếng vịt kêu hoặc trẻ con nhại "nây nây". Twang giúp giọng to và xuyên mà tốn ít sức, nên là bước đệm tốt trước khi belt.</p>`,
+    '!<b>Cảnh báo belting:</b> tập sau khi đã khởi động, mỗi lần ngắn, nhỏ tới to dần. Thấy rát, đau hoặc khàn là dừng ngay. Không cố belt lên quá điểm chuyển trên khi chưa có giọng pha vững.',
+    { ex: 'siren' }, { ex: 'arp' }, { ex: 'octave' },
+    '@<a href="https://en.wikipedia.org/wiki/Passaggio" target="_blank" rel="noopener">Passaggio</a> · <a href="https://www.phys.unsw.edu.au/jw/reprints/m1m2.pdf" target="_blank" rel="noopener">Henrich: cơ chế thanh quản M1/M2</a> · <a href="https://singwise.com/articles/singing-in-the-upper-range" target="_blank" rel="noopener">Singwise: hát vùng cao</a> · <a href="https://academic.oup.com/book/49281" target="_blank" rel="noopener">R. Miller, The Structure of Singing</a>'
   ],
   'Khởi động': [
     `<h4>Thứ tự 10–15 phút</h4><ol><li>Hơi thở: nhịp thở 4-4-8, xì "sss".</li><li>Rung môi hoặc ngân "mmm" ở vùng giữa.</li><li>Thang 5 nốt, lên dần từng nửa cung.</li><li>Rải hợp âm và trượt còi để mở vùng cao.</li><li>Luyến nhanh để giọng linh hoạt.</li></ol>`,
     '!Bắt đầu <b>nhỏ tiếng</b> ở vùng giữa. Lên dần nửa cung, không ép nốt cao. Thấy rát, khàn hoặc đau thì dừng, uống nước ấm và nghỉ.',
     `<h4>Cách dùng bài luyện</h4><p>App phát mẫu trước, rồi tới lượt bạn hát lại đúng nhịp đó. Đường chấm là giọng bạn, thanh ngang là nốt cần hát. Hát xong mỗi lượt, nốt đúng tô xanh, lệch ít tô vàng, lệch nhiều tô đỏ, rồi app tự lên nửa cung.</p><p>Nên đeo tai nghe. Nếu dùng loa ngoài, app chỉ phát mẫu trước, không phát khi bạn hát, để micro không nghe nhầm tiếng loa.</p>`,
-    { ex: 'lip' }, { ex: 'scale5' }, { ex: 'arp' }, { ex: 'rossini' }
+    `<h4>Thổi qua ống hút</h4><p>Nhóm bài "bán tắc" (rung môi, ngân "m", ống hút) giúp dây thanh rung nhẹ mà hiệu quả, rất hợp để khởi động và để giọng mệt hồi lại. Ống hút có nhiều bằng chứng nhất. Dùng ống hút uống nước bình thường, ngậm kín môi, ngân "u" qua ống: trượt lên xuống, rồi hát cả câu nhạc qua ống. Không phồng má.</p>`,
+    { ex: 'straw' }, { ex: 'lip' }, { ex: 'scale5' }, { ex: 'arp' }, { ex: 'rossini' },
+    `<h4>Hạ giọng sau buổi tập</h4><p>Như giãn cơ sau khi chạy: 2–3 phút hát <b>nhỏ, chậm, đi dần xuống thấp</b> bằng rung môi, ống hút hoặc "mmm". Có thể kết thúc bằng vài tiếng giọng cá (vocal fry, tiếng lạo xạo rất nhẹ ở đáy giọng) nếu thấy dễ chịu, rồi nói chuyện bình thường nhẹ nhàng.</p>`,
+    { ex: 'cool' }, { ex: 'coolglide' },
+    '@<a href="https://vocology.utah.edu/_resources/documents/major_benefits_of_sovtes_titze.pdf" target="_blank" rel="noopener">I. Titze, bài bán tắc (SOVT)</a> · <a href="https://www.vocology.utah.edu/_resources/documents/intro_a_video_straw_phonation_titze.pdf" target="_blank" rel="noopener">I. Titze, thổi ống hút</a> · <a href="https://academic.csuohio.edu/voice-area/singer-resources/" target="_blank" rel="noopener">CSU: tài liệu cho người hát</a>'
   ],
   'Giữ nốt': [
     `<h4>Giữ một nốt cho đẹp</h4><ul><li>Vào nốt <b>đúng ngay từ đầu</b>, không trượt từ dưới lên.</li><li>Giữ hơi ra đều để cao độ và âm lượng không chao.</li><li>Kết thúc gọn: ngắt hơi, không để giọng rơi xuống hay hụt hơi ở cuối.</li></ul>`,
     `<h4>Nhỏ – to – nhỏ (messa di voce)</h4><p>Bài kinh điển để kiểm soát hơi: trên một nốt, bắt đầu nhỏ, to dần, rồi nhỏ dần về. Khó nhất là giữ <b>cao độ không đổi</b> khi to lên (hay bị phô lên) và khi nhỏ đi (hay bị non xuống).</p>`,
     '!Mẹo: nhìn đường vạch. Thẳng và nằm trong dải xanh là tốt. Lượn lên xuống chậm nghĩa là hơi chưa đều. Rung nhanh đều đặn là độ rung tự nhiên, không sao.',
-    { ex: 'hold' }, { ex: 'messa' }
+    { ex: 'hold' }, { ex: 'messa' },
+    '@<a href="https://academic.oup.com/book/49281" target="_blank" rel="noopener">R. Miller, The Structure of Singing</a> (messa di voce, sostenuto)'
   ],
   'Luyến láy': [
     `<h4>Luyến (legato)</h4><p>Nối các nốt liền nhau, hơi không đứt giữa hai nốt. Tưởng tượng giọng là một sợi chỉ chạy qua các hạt cườm.</p>`,
     `<h4>Luyến nhanh và láy</h4><p>Chuỗi nốt nhanh hay hoa mỹ quanh nốt chính. Tập <b>chậm trước</b> cho đúng từng nốt, rồi tăng tốc độ. Hát nhẹ, đừng đánh hơi vào từng nốt (thành "a-ha-ha-ha"). Đổi tốc độ ngay trong bài luyện.</p>`,
-    `<h4>Độ rung (vibrato)</h4><p>Rung tự nhiên là dao động cao độ khoảng <b>5–7 lần mỗi giây</b>, rộng chừng một phần tư tới nửa cung. Nó đến khi hơi đều và cổ họng thả lỏng, không phải do lắc hàm hay nhún bụng.</p><ol><li>Tập giữ nốt thẳng trước.</li><li>Đưa giọng qua lại nửa cung, chậm rồi nhanh dần.</li><li>Ngân dài, thả lỏng và để rung tự đến. Dùng bài đo độ rung để xem.</li></ol>`,
-    { ex: 'run' }, { ex: 'turn' }, { ex: 'vibtrain' }, { ex: 'vibcheck' }
+    `<h4>Độ rung (vibrato)</h4><p>Rung tự nhiên là dao động cao độ khoảng <b>5–7 lần mỗi giây</b>, rộng chừng <b>±¼ tới ±½ cung</b> ở nhạc nhẹ, còn ca sĩ cổ điển có thể rung tới <b>±1 cung</b>. Nó đến khi hơi đều và cổ họng thả lỏng, không phải do lắc hàm hay nhún bụng.</p><ol><li>Tập giữ nốt thẳng trước.</li><li>Đưa giọng qua lại nửa cung, chậm rồi nhanh dần.</li><li>Ngân dài, thả lỏng và để rung tự đến. Dùng bài đo độ rung để xem.</li></ol>`,
+    { ex: 'run' }, { ex: 'turn' }, { ex: 'vibtrain' }, { ex: 'vibcheck' },
+    '@<a href="https://pubmed.ncbi.nlm.nih.gov/15193655/" target="_blank" rel="noopener">nghiên cứu đo độ rung</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8995401" target="_blank" rel="noopener">độ rung cổ điển và nhạc nhẹ</a> · <a href="https://academic.oup.com/book/49281" target="_blank" rel="noopener">R. Miller, The Structure of Singing</a>'
   ],
   'Lịch tập': [
     () => logSummary(),
-    `<h4>Mỗi ngày 20 phút</h4><ol><li>3 phút hơi thở: nhịp thở 4-4-8, xì "sss".</li><li>5 phút khởi động: rung môi, thang 5 nốt.</li><li>5 phút vùng giọng: trượt còi, rải hợp âm "nây".</li><li>4 phút giữ nốt và luyến nhanh.</li><li>3 phút hát một câu khó trong bài đang tập, ở mục Luyện bài.</li></ol>`,
+    `<h4>Mỗi ngày 22 phút</h4><ol><li>3 phút hơi thở: nhịp thở 4-4-8, xì "sss".</li><li>5 phút khởi động: ống hút hoặc rung môi, thang 5 nốt.</li><li>5 phút vùng giọng: trượt còi, rải hợp âm "nây".</li><li>4 phút giữ nốt và luyến nhanh.</li><li>3 phút hát một câu khó trong bài đang tập, ở mục Luyện bài.</li><li>2 phút hạ giọng: 5 nốt đi xuống, trượt xuống nhẹ.</li></ol>`,
     `<h4>Theo tuần</h4><ul><li><b>Tuần 1–2:</b> hơi thở, khẩu hình, thang 5 nốt ở vùng giữa.</li><li><b>Tuần 3–4:</b> thêm trượt còi, rải hợp âm, giữ nốt 6 giây.</li><li><b>Tuần 5 trở đi:</b> nhỏ – to – nhỏ, luyến nhanh, thang 9 nốt, đo độ rung.</li></ul><p>Tập đều mỗi ngày một ít tốt hơn tập dồn một buổi dài.</p>`,
-    `<h4>Giữ gìn giọng</h4><ul><li>Uống đủ nước, nước ấm trước khi hát. Hạn chế đồ lạnh, cay, rượu trước buổi tập.</li><li>Ngủ đủ giấc. Giọng mệt thì nghỉ, không hát khi đau họng hoặc khản tiếng.</li><li>Tránh gào thét, nói to lâu ở chỗ ồn, hắng giọng liên tục.</li><li>Khàn kéo dài trên hai tuần thì nên đi khám tai mũi họng.</li></ul>`
+    `<h4>Giữ gìn giọng</h4><ul><li>Uống đủ nước, nước ấm trước khi hát. Hạn chế đồ lạnh, cay, rượu trước buổi tập.</li><li>Ngủ đủ giấc. Giọng mệt thì nghỉ, không hát khi đau họng hoặc khản tiếng.</li><li>Tránh gào thét, nói to lâu ở chỗ ồn, hắng giọng liên tục.</li><li>Khàn kéo dài trên hai tuần thì người hát nên đi khám tai mũi họng (hướng dẫn chung là 4 tuần, nhưng người dùng giọng nhiều nên đi sớm).</li><li><b>Đi khám ngay</b> nếu đau nhói khi hát, mất tiếng đột ngột, ho ra máu hoặc khó thở.</li></ul>`,
+    '@<a href="https://www.aafp.org/pubs/afp/issues/2018/1115/p606.html" target="_blank" rel="noopener">AAO-HNS 2018 về khàn tiếng</a> · <a href="https://academic.csuohio.edu/voice-area/singer-resources/" target="_blank" rel="noopener">CSU: tài liệu cho người hát</a>'
   ]
 };
 
@@ -229,6 +254,7 @@ function render() {
     if (typeof it === 'function') it = it();
     if (typeof it === 'object') { const e = EX[it.ex]; return `<div class="ex" data-ex="${it.ex}"><div class="d"><b>${e.name}</b>${e.sub}</div><span class="go">Tập</span></div>`; }
     if (it[0] === '!') return `<div class="tip">${it.slice(1)}</div>`;
+    if (it[0] === '@') return `<div class="src">Nguồn: ${it.slice(1)}</div>`;
     return `<div class="card">${it}</div>`;
   }).join('');
   $('list').scrollTop = 0;
@@ -373,8 +399,8 @@ function openEx(key) {
   const steps = cur.steps || [0], lo = Math.min(...steps), hi = Math.max(...steps);
   const mid = Math.round((S.lo + S.hi) / 2) - 5;
   if (cur.t === 'pat') {
-    root = Math.max(S.lo - lo + 2, Math.min(S.hi - 1 - hi, Math.min(mid, S.lo - lo + 5)));
-    $('pInfo').innerHTML = `Âm: <b>${cur.vow}</b>. Nghe mẫu, rồi hát lại đúng nhịp khi chữ "Hát!" hiện ra.`;
+    if (cur.down) root = Math.round((S.lo + S.hi) / 2) - 2 - hi; else root = Math.max(S.lo - lo + 2, Math.min(S.hi - 1 - hi, Math.min(mid, S.lo - lo + 5)));
+    $('pInfo').innerHTML = `Âm: <b>${cur.vow}</b>. Nghe mẫu, rồi hát lại đúng nhịp khi chữ "Hát!" hiện ra.${cur.down ? ' Bài này đi xuống nửa cung sau mỗi lượt.' : ''}`;
     $('pCtl').innerHTML = `<span class="lbl">Nốt gốc</span><button class="b" data-a="dn">−</button><span id="pRoot"></span><button class="b" data-a="up">+</button>
       <span class="lbl">Tốc độ</span><select id="pSpeed"><option value="0.6">Chậm</option><option value="0.8">Vừa</option><option value="1" selected>Chuẩn</option><option value="1.25">Nhanh</option><option value="1.5">Rất nhanh</option></select>`;
     $('pSpeed').value = String(speed); $('pSpeed').onchange = e => { speed = +e.target.value; };
@@ -433,12 +459,13 @@ function grid(lo, hi, y) {
   }
 }
 function zones(lo, hi, y) {
-  const [a, b] = zone();
-  g.fillStyle = 'rgba(240,179,84,.10)'; g.fillRect(0, y(b + 0.5), W, y(a - 0.5) - y(b + 0.5));
+  const z = zone(), a = z.p1[0], b = z.p2[1], band = (p, al) => { g.fillStyle = `rgba(240,179,84,${al})`; g.fillRect(0, y(p[1] + 0.5), W, y(p[0] - 0.5) - y(p[1] + 0.5)); };
+  if (!z.fem) { g.fillStyle = 'rgba(240,179,84,.07)'; g.fillRect(0, y(b + 0.5), W, y(a - 0.5) - y(b + 0.5)); }
+  band(z.p1, 0.16); band(z.p2, 0.16);
   g.fillStyle = 'rgba(122,167,255,.07)'; g.fillRect(0, 0, W, y(b + 0.5));
   g.font = '11px -apple-system, sans-serif'; g.textAlign = 'right';
   g.fillStyle = '#7aa7ff'; if (hi > b + 1) g.fillText('giọng đầu', W - 6, Math.max(12, y(hi) + 12));
-  g.fillStyle = '#f0b354'; if (lo < b && hi > a) g.fillText('vùng chuyển · giọng pha', W - 6, Math.min(H - 4, Math.max(12, y(b + 0.5) + 12)));
+  g.fillStyle = '#f0b354'; if (lo < b && hi > a) g.fillText(z.fem ? 'giọng giữa · pha' : 'vùng chuyển · giọng pha', W - 6, Math.min(H - 4, Math.max(12, y(b + 0.5) + 12)));
   g.fillStyle = '#9aa3ad'; if (lo < a - 1) g.fillText('giọng ngực', W - 6, H - 6);
   g.textAlign = 'left';
 }
@@ -494,8 +521,9 @@ function startPat() {
       readout(fr.m, tg);
     } else if (!rep.res) {
       rep.res = scoreRep(rep); showRepRes(rep, reps); logResult(cur.key, rep.res.score);
-      const top = rep.root + Math.max(...cur.steps);
+      const top = rep.root + Math.max(...cur.steps), bot = rep.root + Math.min(...cur.steps);
       if (!S.auto) waitUntil = now + 1.2;
+      else if (cur.down) { if (bot - 1 < S.lo) { phase('Đã xuống tới nốt thấp nhất. Xong phần hạ giọng.', 'ok'); drawPat(rep, now); patSummary(reps); stopRun(); return; } root--; waitUntil = now + 1.2; }
       else if (top + 1 > S.hi - 1) { phase('Đã tới nốt cao nhất của bạn. Nghỉ chút nhé.', 'ok'); drawPat(rep, now); patSummary(reps); stopRun(); return; }
       else { root++; waitUntil = now + 1.2; }
     } else if (now > waitUntil) rep = next();
@@ -592,7 +620,7 @@ function vibrato(fr, win) {
   const core = dv.slice(k, dv.length - k); if (core.length < 10) return null;
   let zc = 0; for (let i = 1; i < core.length; i++) if ((core[i - 1] < 0) !== (core[i] < 0)) zc++;
   const span = (core.length - 1) * dt, rate = zc / 2 / span, rms = Math.sqrt(core.reduce((a, v) => a + v * v, 0) / core.length), ext = Math.round(rms * Math.SQRT2);
-  return rate >= 3.5 && rate <= 9 && ext >= 12 && ext <= 150 ? { rate, ext } : null;
+  return rate >= 3.5 && rate <= 9 && ext >= 12 && ext <= 220 ? { rate, ext } : null;
 }
 function holdResult(st, early) {
   // Làm mượt ±0,1 giây để độ rung đều quanh nốt không bị tính là lệch.
@@ -606,7 +634,7 @@ function holdResult(st, early) {
   let h = `Trong dải xanh: <b class="${inb >= 70 ? 'ok' : inb >= 40 ? 'warn' : 'bad'}">${Math.round(inb)}%</b> · lệch trung bình <b>${med > 0 ? '+' : ''}${med} cent</b> · độ chao ${sd} cent`;
   if (voiced < 80 && !early) h += ` · chỉ nghe thấy giọng ${Math.round(voiced)}% thời gian (hụt hơi hoặc ngắt quãng)`;
   h += '<br>';
-  if (vib) h += `Độ rung: <b>${vib.rate.toFixed(1)} lần/giây, ±${vib.ext} cent</b>. ${vib.rate < 4.5 ? 'Hơi chậm, có thể do hơi chưa đều.' : vib.rate > 7.5 ? 'Hơi nhanh và gấp, thả lỏng cổ họng hơn.' : vib.ext > 80 ? 'Rung rộng quá, giọng nghe chao. Bớt lực một chút.' : 'Nằm trong vùng tự nhiên, tốt.'}<br>`;
+  if (vib) h += `Độ rung: <b>${vib.rate.toFixed(1)} lần/giây, ±${vib.ext} cent</b>. ${vib.rate < 4.5 ? 'Hơi chậm, có thể do hơi chưa đều.' : vib.rate > 7.5 ? 'Hơi nhanh và gấp, thả lỏng cổ họng hơn.' : vib.ext > 120 ? 'Rung rộng quá, giọng nghe chao. Bớt lực một chút.' : vib.ext > 55 ? 'Rộng kiểu cổ điển, tốt. Với nhạc nhẹ có thể thu hẹp lại.' : 'Nằm trong vùng tự nhiên của nhạc nhẹ, tốt.'}<br>`;
   else if (cur.vib) h += 'Chưa thấy rung đều. Ngân dài hơn, thả lỏng hàm và cổ, đừng cố giữ thẳng cứng.<br>';
   if (cur.messa) {
     const rs = st.fr.map(f => f.r), n = rs.length, pk = rs.indexOf(Math.max(...rs)), pos = n ? pk / n : 0;
