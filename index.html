@@ -293,6 +293,7 @@ async function start(deviceId) {
     const bt = /airpods|bluetooth|buds|hands-free/.test(l);
     if (bt) say('Đang dùng tai nghe Bluetooth: trễ cao, nên dùng tai nghe có dây hoặc USB.', 'bad');
     else if (!hasExt) askHeadset();
+    else if (aecOn()) { status = ['Lọc tiếng vọng đang bật: tiếng hát nhỏ hoặc để mic xa có thể bị cắt lúc có lúc không. Tắt trong Cài đặt nếu bị.', 'warn']; say(...status); }
     else { status = ['Mic: ' + (tr.label || 'mặc định') + ' · đang nghe giọng qua tai nghe.']; say(...status); }
     if (ctx.state !== 'running') onCtxState();
     const st = tr.getSettings ? tr.getSettings() : {};
