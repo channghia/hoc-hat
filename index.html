@@ -452,6 +452,7 @@ function tick() {
     hist.push({ t: now, midi });
     center += (midi - center) * 0.05;
     if (rec && rec.state === 'recording') trace.push([+(now - recT0 / 1000).toFixed(3), +midi.toFixed(2)]);
+    if (playing && pbRef) pbTrace.push([$('playback').currentTime, midi]);
   }
   while (hist.length && hist[0].t < now - 6) hist.shift();
   showLyric();
@@ -521,7 +522,32 @@ window.phongThu = { napBai, bai: () => BAI };
 { const id = new URLSearchParams(location.search).get('bai'); if (id) napTuKho(id); }
 
 // Thu âm: ghi thẳng luồng mic, không qua bộ xử lý nào.
-let rec, chunks = [], recT0, trace = [], recMusicAt = null;
+let rec, chunks = [], recT0, trace = [], recMusicAt = null, lastTrace = null;
+// Kiểm tra cao độ phát lại: so nốt dò được khi phát với nốt đã dò lúc hát (lưu kèm bản thu).
+// Nếu đường phát lại làm sai cao độ (ví dụ lệch tần số mẫu) thì sẽ thấy độ lệch ổn định ở đây.
+let pbRef = null, pbTrace = [];
+function pbCheckStart(ref) { pbRef = ref && ref.length > 10 ? ref : null; pbTrace = []; }
+function pbCheckEnd() {
+  if (!pbRef || pbTrace.length < 10) return;
+  const d = [];
+  // Bản thu có thể lệch thời gian vài chục ms so với lúc dò trực tiếp: thử các độ lệch -0,3..+0,3 s, lấy độ lệch khớp nhất.
+  let best = null;
+  for (let off = -0.3; off <= 0.3001; off += 0.02) {
+    const ds = []; let j = 0;
+    for (const [t, m] of pbTrace) {
+      const tt = t + off; while (j < pbRef.length - 1 && pbRef[j + 1][0] <= tt) j++;
+      if (Math.abs(pbRef[j][0] - tt) < 0.04) { const x = (m - pbRef[j][1]) * 100; if (Math.abs(x) < 150) ds.push(x); }
+    }
+    if (ds.length < 10) continue;
+    ds.sort((a, b) => a - b); const med = ds[ds.length >> 1], spread = ds[Math.floor(ds.length * 0.75)] - ds[Math.floor(ds.length * 0.25)];
+    if (!best || spread < best.spread) best = { med, spread, n: ds.length, off };
+  }
+  pbRef = null; if (!best) return;
+  const c = Math.round(best.med);
+  log(`So cao độ phát lại với lúc hát: ${c > 0 ? '+' : ''}${c} cent · ${best.n} điểm · trễ ${best.off.toFixed(2)} s`);
+  say(Math.abs(c) <= 15 ? `Cao độ bản thu khớp lúc hát (lệch ${c > 0 ? '+' : ''}${c} cent, tai người không phân biệt được).`
+    : `Bản phát lại lệch ${c > 0 ? '+' : ''}${c} cent so với lúc hát. Hãy gửi nhật ký để kiểm tra.`, Math.abs(c) <= 15 ? '' : 'warn');
+}
 $('recBtn').onclick = () => {
   if (rec && rec.state === 'recording') { rec.stop(); return; }
   if (!window.MediaRecorder) { say('Máy chưa hỗ trợ thu âm, cần iOS 14.5 trở lên.', 'bad'); return; }
@@ -540,6 +566,7 @@ $('recBtn').onclick = () => {
     const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/mp4' });
     $('playback').src = URL.createObjectURL(blob);
     $('playBtn').disabled = false; say(`Đã thu ${sec} giây và lưu lại. Bấm Nghe lại.`);
+    lastTrace = trace;
     saveRec(blob, +sec, { bai: BAI.id, nhacTu: recMusicAt, caoDo: trace });
   };
   rec.start(1000); recT0 = performance.now();
@@ -565,9 +592,9 @@ function reacquireMic() {
 }
 pb.addEventListener('pause', () => setTimeout(reacquireMic, 150));
 pb.addEventListener('ended', () => setTimeout(reacquireMic, 150));
-$('playBtn').onclick = () => { if (pb.paused) { releaseMicForPlayback(); pb.currentTime = 0; pb.play().catch(e => say('Không phát được: ' + e.message, 'bad')); } else pb.pause(); };
+$('playBtn').onclick = () => { if (pb.paused) { pbCheckStart(lastTrace); releaseMicForPlayback(); pb.currentTime = 0; pb.play().catch(e => say('Không phát được: ' + e.message, 'bad')); } else pb.pause(); };
 pb.onplay = () => { $('playBtn').classList.add('on'); $('playBtn').querySelector('span').textContent = 'Dừng'; };
-pb.onpause = pb.onended = () => { $('playBtn').classList.remove('on'); $('playBtn').querySelector('span').textContent = 'Nghe lại'; };
+pb.onpause = pb.onended = () => { pbCheckEnd(); $('playBtn').classList.remove('on'); $('playBtn').querySelector('span').textContent = 'Nghe lại'; };
 
 // Lưu bản thu trong IndexedDB (ArrayBuffer cho chắc với Safari cũ).
 // Mỗi bản thu kèm: bai (id bài nếu có), nhacTu (giây của nhạc nền lúc bắt đầu thu), caoDo ([giây, midi] của người hát)
@@ -611,7 +638,7 @@ function renderList() {
     const play = document.createElement('button'); play.textContent = playingId === r.id ? 'Dừng' : 'Nghe'; if (playingId === r.id) play.className = 'on';
     play.onclick = () => {
       if (playingId === r.id) { pb.pause(); return; }
-      releaseMicForPlayback(); pb.src = URL.createObjectURL(new Blob([r.data], { type: r.type })); pb.play().catch(e => say('Không phát được: ' + e.message, 'bad'));
+      pbCheckStart(r.caoDo); releaseMicForPlayback(); pb.src = URL.createObjectURL(new Blob([r.data], { type: r.type })); pb.play().catch(e => say('Không phát được: ' + e.message, 'bad'));
       playingId = r.id; renderList();
     };
     const save = document.createElement('button'); save.textContent = 'Lưu'; save.onclick = () => shareRec(r);
