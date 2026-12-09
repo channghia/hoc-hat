@@ -73,6 +73,7 @@
   #songBar { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--dim); }
   #songBar[hidden] { display: none; }
   #songBar b { color: var(--text); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ctl.locked { opacity: .5; }
   #songBar button { background: transparent; color: var(--dim); min-height: 32px; padding: 0 8px; }
 </style>
 <link rel="stylesheet" href="giao-dien.css">
@@ -115,7 +116,7 @@
     <div class="r"><span>Nhạc nền</span><input id="musicFile" type="file" accept="audio/*"></div>
     <div class="r"><span>Mức nhạc</span><input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.6"></div>
     <div class="r"><span>Gửi kết quả</span><button class="b" id="copyBtn">Sao chép nhật ký</button><span id="copyInfo" class="small"></span></div>
-    <p class="small" style="margin:2px 0 0">Phòng thu ghi đúng tiếng mic, không lọc gì. Nên dùng tai nghe có mic (USB hoặc có dây); tai nghe Bluetooth trễ nhiều. Nghe giọng qua loa ngoài sẽ bị hú, nên chỉ bật Nghe giọng khi đeo tai nghe. Trên iPhone: mở bằng Safari, gạt tắt nút im lặng.</p>
+    <p class="small" style="margin:2px 0 0">Phòng thu ghi đúng tiếng mic, không lọc gì. Nên dùng tai nghe có mic (USB hoặc có dây); tai nghe Bluetooth trễ nhiều. Nghe giọng tự bật khi máy nhận ra tai nghe hoặc mic rời, và tự tắt khi chỉ có loa và mic của máy để tránh hú. Nếu máy không nhận ra tai nghe của bạn, bấm "Tôi đang đeo tai nghe". Trên iPhone: mở bằng Safari, gạt tắt nút im lặng.</p>
   </div>
 </div>
 <div id="recSheet" class="sheet" hidden>
@@ -143,7 +144,7 @@ const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 // Phòng thu chỉ thu và phát: mic đi thẳng vào bản thu và vào tai nghe, không chống hú, không cổng ồn,
 // không lọc ù, không nén. Chỉ còn một trần âm lượng ở đầu ra để bảo vệ tai.
 let ctx, stream, src, analyser, monGain, musicGain, musicSrc;
-let ready = false, monitoring = false, monAutoDone = false;
+let ready = false, monitoring = false;
 
 function say(text, kind, action) {
   const m = $('msg'); m.className = kind || ''; m.textContent = text;
@@ -208,7 +209,26 @@ const TIPS = {
   Insecure: 'Micro chỉ chạy khi trang mở qua https.',
   NoMedia: 'Hãy mở link bằng Safari hoặc Chrome, không mở trong Zalo hay Messenger.'
 };
-let onSpk = false;
+let curMic = '', hasExt = false, lastExt = null;
+// Nhận ra tai nghe/mic rời qua tên thiết bị. Mic hoặc loa có sẵn của máy thì không bật nghe giọng.
+const BUILTIN = /built-?in|macbook|imac|mac mini|mac studio|internal|integrated|tích hợp|realtek|microphone array|mảng micro|conexant|intel.*smart sound|iphone|ipad|^default$|^mặc định$/i;
+const EXTERNAL = /usb|headset|headphone|earphone|tai nghe|airpods|earpods|buds|bluetooth|hands-free|external|jabra|hyperx|logitech|razer|steelseries|corsair|sennheiser|plantronics|poly|audio-technica|yeti|rode|shure|focusrite|scarlett|behringer|presonus|motu|fifine|maono|boya|line in|line-in/i;
+function externalAudio(micLabel, outLabel) {
+  const m = (micLabel || '').replace(/^(default|mặc định|communications)\s*-\s*/i, ''), o = (outLabel || '').replace(/^(default|mặc định|communications)\s*-\s*/i, '');
+  if (EXTERNAL.test(m)) return { ok: true, why: 'mic rời' };
+  if (o && EXTERNAL.test(o)) return { ok: true, why: 'tai nghe/loa rời' };
+  if (/headphone|tai nghe/i.test(o)) return { ok: true, why: 'cắm tai nghe' };
+  return { ok: false, why: m ? (BUILTIN.test(m) ? 'mic của máy' : 'chưa rõ mic') : 'không đọc được tên mic' };
+}
+function confirmed() { try { return JSON.parse(localStorage.getItem('hh.tainghe') || '[]'); } catch (_) { return []; } }
+function askHeadset() {
+  say('Chưa thấy tai nghe hay mic rời nên Nghe giọng đang tắt để tránh hú. Vẫn thu và nghe lại được.', 'warn',
+    ['Tôi đang đeo tai nghe', () => {
+      try { localStorage.setItem('hh.tainghe', JSON.stringify([...new Set([...confirmed(), curMic])])); } catch (_) {}
+      hasExt = lastExt = true; $('monBtn').classList.remove('locked'); setMonitoring(true);
+      log('Người dùng xác nhận có tai nghe với mic này'); say('Nghe giọng đang bật · hát thử đi.');
+    }]);
+}
 async function start(deviceId) {
   say('Đang bật micro…');
   try {
@@ -237,15 +257,19 @@ async function start(deviceId) {
     ready = true;
     $('go').hidden = true; $('ctrls').hidden = false; $('volRow').hidden = false;
     const l = (tr.label || '').toLowerCase();
-    // Mic của chính iPhone nghĩa là không có tai nghe: tiếng ra loa ngoài, nghe giọng sẽ hú.
-    onSpk = IS_IOS && /iphone|ipad|built-in|tích hợp/.test(l) && !/headset|tai nghe|earpods|usb/.test(l);
-    // Nghe giọng bật sẵn ở lần mở mic đầu tiên, trừ khi đang ra loa ngoài iPhone.
-    if (!monAutoDone) { monAutoDone = true; if (!onSpk) setMonitoring(true); }
-    else if (onSpk && monitoring) setMonitoring(false);
-    const bt = /airpods|bluetooth|buds/.test(l);
-    say(bt ? 'Đang dùng tai nghe Bluetooth: trễ cao, nên dùng tai nghe có dây hoặc USB.'
-      : onSpk ? 'Đang dùng mic của máy, tiếng ra loa ngoài: có thể thu và nghe lại, nhưng Nghe giọng cần tai nghe.'
-      : 'Mic: ' + (tr.label || 'mặc định') + ' · hát thử đi.', bt ? 'bad' : '');
+    const outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
+    const outDef = outs.find(d => d.deviceId === 'default') || outs[0];
+    curMic = tr.getSettings ? tr.getSettings().deviceId || tr.label : tr.label;
+    // Nghe giọng là mặc định, nhưng chỉ chạy khi đã có tai nghe/mic rời để tránh vọng và hú.
+    const ex = externalAudio(tr.label, outDef && outDef.label);
+    log(`Thiết bị ngoài: ${ex.ok ? 'có' : 'chưa'} (${ex.why}) · ra: "${outDef ? outDef.label : '?'}"`);
+    hasExt = ex.ok || confirmed().includes(curMic);
+    if (hasExt !== lastExt) { lastExt = hasExt; setMonitoring(hasExt); }
+    $('monBtn').classList.toggle('locked', !hasExt);
+    const bt = /airpods|bluetooth|buds|hands-free/.test(l);
+    if (bt) say('Đang dùng tai nghe Bluetooth: trễ cao, nên dùng tai nghe có dây hoặc USB.', 'bad');
+    else if (!hasExt) askHeadset();
+    else say('Mic: ' + (tr.label || 'mặc định') + ' · Nghe giọng đang bật · hát thử đi.');
     const st = tr.getSettings ? tr.getSettings() : {};
     log(`Mic "${tr.label}" · ${JSON.stringify({ sampleRate: st.sampleRate, echoCancellation: st.echoCancellation, noiseSuppression: st.noiseSuppression, autoGainControl: st.autoGainControl })} · ctx ${ctx.sampleRate} Hz · base ${((ctx.baseLatency || 0) * 1000).toFixed(1)} ms · out ${((ctx.outputLatency || 0) * 1000).toFixed(1)} ms`);
     log('Các mic: ' + devs.map(d => d.label || '?').join(' | '));
@@ -274,7 +298,7 @@ function setMonitoring(on) {
 }
 $('monBtn').onclick = () => {
   unlock();
-  if (!monitoring && onSpk) say('Đang ra loa ngoài nên sẽ bị hú. Cắm tai nghe rồi bật lại.', 'warn');
+  if (!monitoring && !hasExt) { askHeadset(); return; }
   setMonitoring(!monitoring);
 };
 $('monVol').oninput = () => { showVol(); setMon(); };
