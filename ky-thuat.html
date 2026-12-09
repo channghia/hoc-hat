@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#14161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Kỹ thuật thanh nhạc</title>
+<style>
+  :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; --head:#7aa7ff; color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+  body { background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; gap: 10px; }
+  header b { font-size: 17px; flex: 1; }
+  .icon { width: 44px; height: 44px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--text); display: grid; place-items: center; padding: 0; text-decoration: none; flex: 0 0 auto; }
+  .icon svg { width: 22px; height: 22px; }
+  .pill { min-height: 44px; padding: 0 14px; background: var(--card); border: 1px solid var(--line); color: var(--text); font-size: 14px; font-weight: 600; border-radius: 22px; display: grid; place-items: center; text-decoration: none; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 12px; cursor: pointer; touch-action: manipulation; color: var(--text); }
+  #secs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 0 0 auto; }
+  #secs::-webkit-scrollbar { display: none; }
+  #secs button { flex: 0 0 auto; min-height: 38px; padding: 0 14px; background: transparent; border: 1px solid var(--line); color: var(--dim); font-size: 14px; border-radius: 19px; }
+  #secs button.on { border-color: var(--acc); color: var(--acc); }
+  #list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; gap: 10px; padding-bottom: 8px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+  .card h4 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 6px 0; } .card ul, .card ol { margin: 6px 0; padding-left: 20px; } .card li { margin: 3px 0; }
+  .card i { font-style: normal; color: var(--warn); }
+  .tip { font-size: 14px; color: var(--dim); background: #101215; border-left: 3px solid var(--warn); border-radius: 8px; padding: 8px 10px; }
+  .tip b { color: var(--text); }
+  .ex { display: flex; gap: 12px; align-items: center; background: #172420; border: 1px solid #2b4a40; border-radius: 12px; padding: 10px 12px; cursor: pointer; }
+  .ex .d { flex: 1; font-size: 14px; color: var(--dim); } .ex .d b { display: block; color: var(--text); font-size: 16px; }
+  .ex .go { flex: 0 0 auto; min-height: 40px; padding: 0 16px; background: var(--acc); color: #0c1512; border-radius: 20px; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
+  .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; z-index: 9; }
+  .sheet[hidden] { display: none; }
+  .panel { width: 100%; max-height: 100%; overflow: auto; background: var(--card); border-radius: 18px 18px 0 0; padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 8px; }
+  .panel h3 { margin: 0; font-size: 17px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .panel h3 button { background: var(--acc); color: #0c1512; min-height: 36px; padding: 0 16px; flex: 0 0 auto; }
+  #prac .panel { height: 100%; border-radius: 0; padding-top: max(12px, env(safe-area-inset-top)); }
+  #pInfo { font-size: 14px; color: var(--dim); }
+  #pInfo b { color: var(--text); }
+  #pRead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 52px; }
+  #pNote { font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+  #pSide { text-align: right; font-size: 14px; color: var(--dim); }
+  #pSide b { font-size: 22px; font-variant-numeric: tabular-nums; }
+  #pPhase { font-size: 15px; font-weight: 700; min-height: 22px; }
+  #pBox { flex: 1; min-height: 180px; position: relative; background: #101215; border-radius: 12px; overflow: hidden; }
+  #pc { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row .b { background: #333a44; min-height: 40px; padding: 0 12px; font-size: 14px; }
+  .row select { font: inherit; font-size: 15px; color: var(--text); background: #14161a; border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-height: 40px; }
+  .row .lbl { color: var(--dim); font-size: 14px; }
+  #pRoot { min-width: 64px; text-align: center; font-weight: 700; }
+  #pGo { width: 100%; min-height: 54px; background: var(--acc); color: #0c1512; font-size: 18px; }
+  #pGo.stop { background: var(--bad); color: #fff; }
+  #pRes { font-size: 14px; color: var(--dim); max-height: 22vh; overflow: auto; }
+  #pRes b { color: var(--text); }
+  .ok { color: var(--acc) !important; } .warn { color: var(--warn) !important; } .bad { color: var(--bad) !important; }
+  .r { display: flex; align-items: center; gap: 10px; min-height: 42px; font-size: 15px; }
+  .r > span:first-child { flex: 0 0 110px; color: var(--dim); font-size: 14px; }
+  .r select { flex: 1; font-size: 16px; color: var(--text); background: #14161a; border: 1px solid var(--line); border-radius: 8px; padding: 6px; min-height: 40px; }
+  .r label { display: flex; align-items: center; gap: 8px; }
+  input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--acc); margin: 0; flex: 0 0 auto; }
+  .small { color: var(--dim); font-size: 12px; line-height: 1.35; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a class="icon" href="./" aria-label="Về app học hát"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <b>Thanh nhạc</b>
+    <a class="pill" href="./phat-am.html">Phát âm</a>
+    <button class="icon" id="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.4" fill="#1e2228"/><circle cx="15" cy="17" r="2.4" fill="#1e2228"/></svg></button>
+  </header>
+  <div id="secs"></div>
+  <div id="list"></div>
+</div>
+
+<div class="sheet" id="prac" hidden><div class="panel">
+  <h3><span id="pTitle"></span><button id="pClose">Đóng</button></h3>
+  <div id="pInfo"></div>
+  <div id="pRead"><div id="pNote">–</div><div id="pSide"><b id="pCents">–</b><div id="pExtra"></div></div></div>
+  <div id="pPhase"></div>
+  <div id="pBox"><canvas id="pc"></canvas></div>
+  <div class="row" id="pCtl"></div>
+  <button id="pGo">Bắt đầu</button>
+  <div id="pRes"></div>
+</div></div>
+
+<div class="sheet" id="set" hidden><div class="panel">
+  <h3>Cài đặt <button id="setClose">Xong</button></h3>
+  <div class="r"><span>Nốt thấp nhất</span><select id="sLo"></select></div>
+  <div class="r"><span>Nốt cao nhất</span><select id="sHi"></select></div>
+  <div class="r"><span>Loại giọng</span><select id="sVoice"><option value="nam">Nam</option><option value="nu">Nữ</option></select></div>
+  <div class="r"><span>Tên nốt</span><select id="sNames"><option value="doremi">Đô Rê Mi</option><option value="abc">C D E</option></select></div>
+  <div class="r"><label><input type="checkbox" id="sGuide">Phát nốt mẫu cả lúc mình hát (chỉ bật khi đeo tai nghe)</label></div>
+  <div class="r"><label><input type="checkbox" id="sAuto" checked>Tự lên nửa cung sau mỗi lượt</label></div>
+  <p class="small">Quãng giọng là vùng bạn hát được thoải mái, không phải nốt cao nhất từng với tới. Các bài khởi động sẽ dừng trước nốt cao nhất một nửa cung. Loại giọng dùng để đánh dấu gần đúng vùng chuyển giọng.</p>
+</div></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (_) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} } };
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+// ---------- Cài đặt ----------
+const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], doremi: ['Đô', 'Đô#', 'Rê', 'Rê#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'] };
+const S = {
+  lo: +LS.get('hh.kt.lo', 45), hi: +LS.get('hh.kt.hi', 78), voice: LS.get('hh.kt.voice', 'nam'),
+  names: LS.get('hh.notenames', 'doremi'), guide: LS.get('hh.kt.guide', '0') === '1', auto: LS.get('hh.kt.auto', '1') === '1'
+};
+const nm = m => NN[S.names][((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+// Vùng chuyển giọng gần đúng: nam khoảng Rê4–Sol4, nữ khoảng Mi4–Đô5.
+const zone = () => S.voice === 'nu' ? [64, 72] : [62, 67];
+function fillSettings() {
+  const opts = (a, b, v) => { let h = ''; for (let m = a; m <= b; m++) h += `<option value="${m}"${m === v ? ' selected' : ''}>${nm(m)}</option>`; return h; };
+  $('sLo').innerHTML = opts(33, 64, S.lo); $('sHi').innerHTML = opts(55, 91, S.hi);
+  $('sVoice').value = S.voice; $('sNames').value = S.names; $('sGuide').checked = S.guide; $('sAuto').checked = S.auto;
+}
+$('gear').onclick = () => { fillSettings(); $('set').hidden = false; };
+$('setClose').onclick = () => { $('set').hidden = true; render(); };
+$('set').onclick = e => { if (e.target.id === 'set') $('setClose').onclick(); };
+$('sLo').onchange = e => { S.lo = +e.target.value; if (S.hi - S.lo < 12) S.hi = S.lo + 12; LS.set('hh.kt.lo', S.lo); LS.set('hh.kt.hi', S.hi); fillSettings(); };
+$('sHi').onchange = e => { S.hi = +e.target.value; if (S.hi - S.lo < 12) S.lo = S.hi - 12; LS.set('hh.kt.lo', S.lo); LS.set('hh.kt.hi', S.hi); fillSettings(); };
+$('sVoice').onchange = e => { S.voice = e.target.value; LS.set('hh.kt.voice', S.voice); };
+$('sNames').onchange = e => { S.names = e.target.value; LS.set('hh.notenames', S.names); fillSettings(); };
+$('sGuide').onchange = e => { S.guide = e.target.checked; LS.set('hh.kt.guide', S.guide ? '1' : '0'); };
+$('sAuto').onchange = e => { S.auto = e.target.checked; LS.set('hh.kt.auto', S.auto ? '1' : '0'); };
+
+// ---------- Bài luyện ----------
+// t: pat (theo mẫu nốt), hold (giữ nốt), hiss (xì hơi), breath (nhịp thở, không cần mic)
+// steps: nửa cung so với nốt gốc; durs: độ dài từng nốt (giây, ở tốc độ 1x); glide: trượt liền giữa các điểm.
+const EX = {
+  breath: { t: 'breath', name: 'Nhịp thở 4 – 4 – 8', sub: 'Hít 4 nhịp, giữ 4, thở ra 8. Không cần micro.' },
+  hiss: { t: 'hiss', name: 'Xì "sss" thật đều', sub: 'Đo bạn giữ hơi ra đều được bao lâu.' },
+  staccato: { t: 'pat', name: '"Ha" ngắt tiếng', sub: 'Mỗi tiếng "ha" là một cú nảy nhẹ của bụng.', steps: [0, 4, 7, 4, 0], dur: 0.45, stac: true, vow: 'ha – ha – ha – ha – ha' },
+  hum: { t: 'pat', name: 'Ngân "mmm"', sub: 'Đặt giọng ra phía trước, cảm thấy môi và mũi rung.', steps: [0, 2, 4, 2, 0], dur: 0.6, vow: 'mmm (môi khép nhẹ, răng hở)' },
+  vowels: { t: 'pat', name: 'Mi – me – ma – mo – mu', sub: 'Giữ cùng một chỗ vang khi đổi nguyên âm.', steps: [0, 4, 7, 4, 0], dur: 0.55, vow: 'mi – me – ma – mo – mu' },
+  lip: { t: 'pat', name: 'Rung môi 5 nốt', sub: 'Bài khởi động nhẹ nhất cho dây thanh.', steps: [0, 2, 4, 5, 7, 5, 4, 2, 0], dur: 0.4, vow: 'brrr (rung môi) hoặc trrr (rung lưỡi)' },
+  scale5: { t: 'pat', name: 'Thang 5 nốt "a"', sub: 'Đô Rê Mi Fa Sol Fa Mi Rê Đô, liền tiếng.', steps: [0, 2, 4, 5, 7, 5, 4, 2, 0], dur: 0.4, vow: 'a' },
+  arp: { t: 'pat', name: 'Rải hợp âm "nây"', sub: 'Âm "nây" sáng giúp nối giọng ngực lên giọng đầu.', steps: [0, 4, 7, 12, 7, 4, 0], dur: 0.5, vow: 'nây', zones: true },
+  siren: { t: 'pat', name: 'Trượt còi quãng 8', sub: 'Trượt liền từ thấp lên cao rồi xuống, không gãy.', steps: [0, 12, 0], dur: 1.8, glide: true, vow: 'u hoặc rung môi', zones: true },
+  octave: { t: 'pat', name: 'Nhảy quãng 8 rồi đi xuống', sub: 'Bắt nốt cao nhẹ, rồi mang độ nhẹ đó xuống.', steps: [0, 12, 11, 9, 7, 5, 4, 2, 0], dur: 0.42, vow: 'u hoặc ô', zones: true },
+  rossini: { t: 'pat', name: 'Thang 9 nốt', sub: 'Bài dài, cần hơi đều tới cuối.', steps: [0, 2, 4, 5, 7, 9, 11, 12, 14, 12, 11, 9, 7, 5, 4, 2, 0], dur: 0.26, vow: 'a', zones: true },
+  hold: { t: 'hold', name: 'Giữ nốt thẳng', sub: 'Nghe nốt mẫu rồi giữ đều, đường vạch nằm trong dải xanh.', len: 6 },
+  messa: { t: 'hold', name: 'Nhỏ – to – nhỏ trên một nốt', sub: 'Tăng âm lượng rồi giảm, cao độ không đổi.', len: 8, messa: true },
+  run: { t: 'pat', name: 'Luyến nhanh 5 nốt', sub: 'Mỗi nốt rõ, nhẹ, không đánh hơi từng nốt.', steps: [0, 2, 4, 5, 7, 5, 4, 2, 0], dur: 0.2, vow: 'a' },
+  turn: { t: 'pat', name: 'Láy quanh nốt chính', sub: 'Lên trên, về, xuống dưới, về rồi ngân.', steps: [0, 2, 0, -1, 0], durs: [0.35, 0.18, 0.18, 0.18, 0.9], vow: 'a' },
+  vibtrain: { t: 'pat', name: 'Rung có chủ ý: chậm rồi nhanh', sub: 'Đưa giọng qua lại nửa cung, nhanh dần, hàm thả lỏng.', steps: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], durs: [0.5, 0.5, 0.4, 0.4, 0.3, 0.3, 0.24, 0.24, 0.19, 0.19, 0.16, 0.16, 0.7], vow: 'a' },
+  vibcheck: { t: 'hold', name: 'Đo độ rung', sub: 'Ngân dài một nốt, app đo tốc độ và biên độ rung.', len: 8, vib: true }
+};
+
+// ---------- Bài học ----------
+const SECS = {
+  'Hơi thở': [
+    `<h4>Tư thế</h4><ul><li>Đứng thẳng, hai chân rộng bằng vai, đầu gối không khoá cứng.</li><li>Vai thả xuống, ngực mở tự nhiên, cằm song song mặt đất.</li><li>Nếu ngồi, ngồi nửa trước ghế, lưng thẳng, không tựa.</li></ul>`,
+    `<h4>Thở bằng bụng và sườn</h4><p>Khi hít vào, <b>bụng, hai bên sườn và lưng dưới nở ra</b>. Vai và ngực trên gần như đứng yên.</p><p>Thử: đặt hai tay lên eo, ngón cái ra sau lưng. Hít chậm bằng mũi, thấy tay bị đẩy ra là đúng. Nằm ngửa, đặt quyển sách lên bụng, sách nâng lên khi hít là đúng.</p>`,
+    `<h4>Giữ hơi khi hát</h4><p>Khi hát, cố giữ cảm giác sườn còn mở càng lâu càng tốt, cho hơi ra <b>chậm và đều</b> như rót nước từ chai. Không thóp bụng đột ngột, không nín hơi trong cổ.</p>`,
+    '!<b>Lỗi hay gặp:</b> hít quá đầy đến căng cứng; nâng vai khi hít; đẩy hơi mạnh làm giọng chói hoặc lẫn tiếng hơi. Hít vừa đủ cho câu hát, rồi tập cho hơi ra đều.',
+    { ex: 'breath' }, { ex: 'hiss' }, { ex: 'staccato' }
+  ],
+  'Khẩu hình': [
+    `<h4>Hàm, lưỡi, vòm miệng</h4><ul><li><b>Hàm dưới thả lỏng</b>, mở theo chiều dọc. Nốt càng cao mở càng rộng, khoảng hai ngón tay ở nốt cao. Không bành miệng ngang.</li><li><b>Lưỡi nằm thả</b>, đầu lưỡi chạm nhẹ chân răng cửa dưới.</li><li><b>Nâng vòm mềm</b>: cảm giác như bắt đầu ngáp hoặc ngửi bông hoa. Miệng trong rộng, tiếng tròn hơn.</li></ul>`,
+    `<h4>Hát trên nguyên âm</h4><p>Tiếng vang ra từ nguyên âm. Ngân dài nguyên âm chính, <b>đặt phụ âm cuối thật nhanh ở cuối</b> nốt. Ví dụ "thương": ngân "ươ…" rồi mới khép "ng".</p><p>Với tiếng Việt, giai điệu đã thay cho dấu thanh. Hát rõ chữ, nhưng đừng cố uốn giọng theo dấu hỏi, ngã.</p>`,
+    `<h4>Nốt cao: đổi nguyên âm một chút</h4><p>Lên cao, nguyên âm hẹp như "i", "ê" dễ bị chói và bóp cổ. Hãy mở nhẹ: "i" hơi về "ư", "a" hơi về "ơ" hoặc "o". Người nghe vẫn hiểu chữ, còn cổ bạn thoải mái hơn.</p>`,
+    `<h4>Đặt giọng phía trước</h4><p>Ngân "mmm" hoặc "ng" và tìm cảm giác rung ở môi, sống mũi, gò má. Rồi mở ra nguyên âm mà vẫn giữ chỗ rung đó. Giọng sẽ sáng và đi xa mà không cần hát to.</p>`,
+    { ex: 'hum' }, { ex: 'vowels' }
+  ],
+  'Vùng giọng': [
+    `<h4>Giọng ngực</h4><p>Vùng thấp và trung, gần với giọng nói. Đặt tay lên ngực sẽ thấy rung. Tiếng dày, chắc.</p>`,
+    `<h4>Giọng đầu</h4><p>Vùng cao, tiếng mỏng và nhẹ hơn, cảm giác rung ở đầu và mặt. Với nam, giọng gió (falsetto) là kiểu giọng đầu nhiều hơi.</p>`,
+    `<h4>Giọng pha (mix)</h4><p>Giữa hai vùng có một đoạn <b>vùng chuyển giọng</b>, nơi giọng dễ bị gãy, lật hoặc phải gào. Giọng pha là cách trộn hai kiểu để đi qua đoạn này liền mạch.</p><ul><li>Khi tới gần vùng chuyển, <b>giảm âm lượng</b> một chút thay vì đẩy mạnh.</li><li>Khép nguyên âm hẹp lại: "a" về "ơ", "ê" về "ư".</li><li>Không kéo giọng ngực nặng lên cao. Nếu cổ căng, đó là đang đẩy.</li><li>Âm sáng như "nây", "ngây" giúp giữ độ vang khi đi lên.</li></ul>`,
+    () => { const [a, b] = zone(); return `!Theo cài đặt (giọng ${S.voice === 'nu' ? 'nữ' : 'nam'}, quãng ${nm(S.lo)} – ${nm(S.hi)}), vùng chuyển của bạn gần <b>${nm(a)} – ${nm(b)}</b>. Các bài có đánh dấu vùng sẽ tô vàng đoạn này. Đây là ước lượng, mỗi người lệch một chút.`; },
+    { ex: 'siren' }, { ex: 'arp' }, { ex: 'octave' }
+  ],
+  'Khởi động': [
+    `<h4>Thứ tự 10–15 phút</h4><ol><li>Hơi thở: nhịp thở 4-4-8, xì "sss".</li><li>Rung môi hoặc ngân "mmm" ở vùng giữa.</li><li>Thang 5 nốt, lên dần từng nửa cung.</li><li>Rải hợp âm và trượt còi để mở vùng cao.</li><li>Luyến nhanh để giọng linh hoạt.</li></ol>`,
+    '!Bắt đầu <b>nhỏ tiếng</b> ở vùng giữa. Lên dần nửa cung, không ép nốt cao. Thấy rát, khàn hoặc đau thì dừng, uống nước ấm và nghỉ.',
+    `<h4>Cách dùng bài luyện</h4><p>App phát mẫu trước, rồi tới lượt bạn hát lại đúng nhịp đó. Đường chấm là giọng bạn, thanh ngang là nốt cần hát. Hát xong mỗi lượt, nốt đúng tô xanh, lệch ít tô vàng, lệch nhiều tô đỏ, rồi app tự lên nửa cung.</p><p>Nên đeo tai nghe. Nếu dùng loa ngoài, app chỉ phát mẫu trước, không phát khi bạn hát, để micro không nghe nhầm tiếng loa.</p>`,
+    { ex: 'lip' }, { ex: 'scale5' }, { ex: 'arp' }, { ex: 'rossini' }
+  ],
+  'Giữ nốt': [
+    `<h4>Giữ một nốt cho đẹp</h4><ul><li>Vào nốt <b>đúng ngay từ đầu</b>, không trượt từ dưới lên.</li><li>Giữ hơi ra đều để cao độ và âm lượng không chao.</li><li>Kết thúc gọn: ngắt hơi, không để giọng rơi xuống hay hụt hơi ở cuối.</li></ul>`,
+    `<h4>Nhỏ – to – nhỏ (messa di voce)</h4><p>Bài kinh điển để kiểm soát hơi: trên một nốt, bắt đầu nhỏ, to dần, rồi nhỏ dần về. Khó nhất là giữ <b>cao độ không đổi</b> khi to lên (hay bị phô lên) và khi nhỏ đi (hay bị non xuống).</p>`,
+    '!Mẹo: nhìn đường vạch. Thẳng và nằm trong dải xanh là tốt. Lượn lên xuống chậm nghĩa là hơi chưa đều. Rung nhanh đều đặn là độ rung tự nhiên, không sao.',
+    { ex: 'hold' }, { ex: 'messa' }
+  ],
+  'Luyến láy': [
+    `<h4>Luyến (legato)</h4><p>Nối các nốt liền nhau, hơi không đứt giữa hai nốt. Tưởng tượng giọng là một sợi chỉ chạy qua các hạt cườm.</p>`,
+    `<h4>Luyến nhanh và láy</h4><p>Chuỗi nốt nhanh hay hoa mỹ quanh nốt chính. Tập <b>chậm trước</b> cho đúng từng nốt, rồi tăng tốc độ. Hát nhẹ, đừng đánh hơi vào từng nốt (thành "a-ha-ha-ha"). Đổi tốc độ ngay trong bài luyện.</p>`,
+    `<h4>Độ rung (vibrato)</h4><p>Rung tự nhiên là dao động cao độ khoảng <b>5–7 lần mỗi giây</b>, rộng chừng một phần tư tới nửa cung. Nó đến khi hơi đều và cổ họng thả lỏng, không phải do lắc hàm hay nhún bụng.</p><ol><li>Tập giữ nốt thẳng trước.</li><li>Đưa giọng qua lại nửa cung, chậm rồi nhanh dần.</li><li>Ngân dài, thả lỏng và để rung tự đến. Dùng bài đo độ rung để xem.</li></ol>`,
+    { ex: 'run' }, { ex: 'turn' }, { ex: 'vibtrain' }, { ex: 'vibcheck' }
+  ],
+  'Lịch tập': [
+    () => logSummary(),
+    `<h4>Mỗi ngày 20 phút</h4><ol><li>3 phút hơi thở: nhịp thở 4-4-8, xì "sss".</li><li>5 phút khởi động: rung môi, thang 5 nốt.</li><li>5 phút vùng giọng: trượt còi, rải hợp âm "nây".</li><li>4 phút giữ nốt và luyến nhanh.</li><li>3 phút hát một câu khó trong bài đang tập, ở mục Luyện bài.</li></ol>`,
+    `<h4>Theo tuần</h4><ul><li><b>Tuần 1–2:</b> hơi thở, khẩu hình, thang 5 nốt ở vùng giữa.</li><li><b>Tuần 3–4:</b> thêm trượt còi, rải hợp âm, giữ nốt 6 giây.</li><li><b>Tuần 5 trở đi:</b> nhỏ – to – nhỏ, luyến nhanh, thang 9 nốt, đo độ rung.</li></ul><p>Tập đều mỗi ngày một ít tốt hơn tập dồn một buổi dài.</p>`,
+    `<h4>Giữ gìn giọng</h4><ul><li>Uống đủ nước, nước ấm trước khi hát. Hạn chế đồ lạnh, cay, rượu trước buổi tập.</li><li>Ngủ đủ giấc. Giọng mệt thì nghỉ, không hát khi đau họng hoặc khản tiếng.</li><li>Tránh gào thét, nói to lâu ở chỗ ồn, hắng giọng liên tục.</li><li>Khàn kéo dài trên hai tuần thì nên đi khám tai mũi họng.</li></ul>`
+  ]
+};
+
+// ---------- Nhật ký tập ----------
+function logResult(key, score) {
+  let a = []; try { a = JSON.parse(LS.get('hh.kt.log', '[]')); } catch (_) {}
+  a.push({ d: Date.now(), k: key, s: Math.round(score) }); LS.set('hh.kt.log', JSON.stringify(a.slice(-300)));
+}
+function logSummary() {
+  let a = []; try { a = JSON.parse(LS.get('hh.kt.log', '[]')); } catch (_) {}
+  const day = t => new Date(t).toDateString(), today = day(Date.now());
+  const days = new Set(a.filter(x => Date.now() - x.d < 7 * 864e5).map(x => day(x.d)));
+  const t = a.filter(x => day(x.d) === today);
+  const by = {}; t.forEach(x => { (by[x.k] = by[x.k] || []).push(x.s); });
+  const best = LS.get('hh.kt.hissBest', '');
+  let h = `<h4>Bạn đã tập</h4><p>7 ngày qua: <b>${days.size}</b> ngày có tập.${best ? ` Kỷ lục xì hơi: <b>${best} giây</b>.` : ''}</p>`;
+  h += Object.keys(by).length ? '<ul>' + Object.keys(by).map(k => `<li>${EX[k] ? EX[k].name : k}: ${by[k].length} lượt, tốt nhất ${Math.max(...by[k])}${k === 'hiss' ? ' giây' : '%'}</li>`).join('') + '</ul>' : '<p class="small">Hôm nay chưa tập bài nào.</p>';
+  return h;
+}
+
+// ---------- Hiển thị bài học ----------
+let sec = LS.get('hh.kt.sec', 'Hơi thở'); if (!SECS[sec]) sec = 'Hơi thở';
+function render() {
+  $('secs').innerHTML = Object.keys(SECS).map(s => `<button class="${s === sec ? 'on' : ''}">${s}</button>`).join('');
+  $('list').innerHTML = SECS[sec].map(it => {
+    if (typeof it === 'function') it = it();
+    if (typeof it === 'object') { const e = EX[it.ex]; return `<div class="ex" data-ex="${it.ex}"><div class="d"><b>${e.name}</b>${e.sub}</div><span class="go">Tập</span></div>`; }
+    if (it[0] === '!') return `<div class="tip">${it.slice(1)}</div>`;
+    return `<div class="card">${it}</div>`;
+  }).join('');
+  $('list').scrollTop = 0;
+  const on = $('secs').querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+}
+$('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return; sec = b.textContent; LS.set('hh.kt.sec', sec); render(); };
+$('list').onclick = e => { const x = e.target.closest('.ex'); if (x) openEx(x.dataset.ex); };
+render();
+
+// ---------- Âm thanh ----------
+let ctx, stream, analyser, tbuf, master, micOn = false;
+function setSession() { if (navigator.audioSession) try { navigator.audioSession.type = LS.get('hh.sess', 'auto'); } catch (_) {} }
+// iOS chỉ cho phát tiếng khi AudioContext được tạo/resume ngay trong lần chạm, trước mọi await.
+function unlock() {
+  setSession();
+  if (!ctx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); }
+    master = ctx.createDynamicsCompressor(); master.threshold.value = -10; master.ratio.value = 8;
+    const g = ctx.createGain(); g.gain.value = 0.8; master.connect(g); g.connect(ctx.destination);
+  }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  const b = ctx.createBuffer(1, 1, ctx.sampleRate), s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(0);
+}
+const MIC_TIPS = {
+  NotAllowedError: IS_IOS ? 'Micro bị chặn. Bấm "aA" trên thanh địa chỉ → Cài đặt trang web → Micro → Cho phép, rồi tải lại trang.' : 'Micro bị chặn. Bấm biểu tượng ổ khoá cạnh địa chỉ trang → cho phép Micro, rồi tải lại trang.',
+  NotFoundError: 'Không thấy micro. Rút ra cắm lại tai nghe rồi thử lại.',
+  NotReadableError: 'Micro đang bị ứng dụng khác dùng. Đóng ứng dụng đó rồi thử lại.',
+  NoMedia: 'Trình duyệt này không mở được micro. Hãy mở bằng Safari hoặc Chrome, không mở trong Zalo hay Messenger.'
+};
+async function startMic() {
+  if (micOn && stream && stream.getAudioTracks()[0].readyState === 'live') return true;
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'NoMedia' };
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const src = ctx.createMediaStreamSource(stream);
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 60;
+    analyser = ctx.createAnalyser(); analyser.fftSize = 4096; tbuf = new Float32Array(analyser.fftSize);
+    src.connect(hp); hp.connect(analyser);
+    micOn = true; return true;
+  } catch (e) { phase(MIC_TIPS[e.name] || ('Không mở được micro: ' + (e.message || e.name)), 'bad'); return false; }
+}
+const mf = m => 440 * Math.pow(2, (m - 69) / 12);
+// Tiếng mẫu: tam giác + sin, qua lọc thấp cho dịu tai.
+function voice(t0, t1, pts, vol = 0.32) {
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), g2 = ctx.createGain();
+  o1.type = 'triangle'; o2.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = 2200; g2.gain.value = 0.5;
+  for (const [t, m, ramp] of pts) {
+    const f = mf(m);
+    if (ramp) { o1.frequency.linearRampToValueAtTime(f, t); o2.frequency.linearRampToValueAtTime(f, t); }
+    else { o1.frequency.setValueAtTime(f, t); o2.frequency.setValueAtTime(f, t); }
+  }
+  g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.02); g.gain.setTargetAtTime(vol * 0.6, t0 + 0.05, 0.3);
+  g.gain.setTargetAtTime(0, t1 - 0.03, 0.02);
+  o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(master);
+  o1.start(t0); o2.start(t0); o1.stop(t1 + 0.2); o2.stop(t1 + 0.2);
+}
+function click(t, hi) {
+  const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hi ? 1760 : 1320;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
+  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.08);
+}
+
+// ---------- Dò cao độ (YIN qua FFT, như app chính) ----------
+const fyin = (() => {
+  let N = 0, re, im, re2, im2, cos, sin, rev;
+  function setup(n) {
+    N = n; re = new Float64Array(n); im = new Float64Array(n); re2 = new Float64Array(n); im2 = new Float64Array(n);
+    cos = new Float64Array(n / 2); sin = new Float64Array(n / 2);
+    for (let i = 0; i < n / 2; i++) { cos[i] = Math.cos(2 * Math.PI * i / n); sin[i] = -Math.sin(2 * Math.PI * i / n); }
+    rev = new Uint32Array(n); const bits = Math.log2(n);
+    for (let i = 0; i < n; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); rev[i] = r; }
+  }
+  function fft(r, m, inv) {
+    for (let i = 0; i < N; i++) { const j = rev[i]; if (j > i) { let t = r[i]; r[i] = r[j]; r[j] = t; t = m[i]; m[i] = m[j]; m[j] = t; } }
+    for (let size = 2; size <= N; size <<= 1) {
+      const half = size >> 1, step = N / size;
+      for (let i = 0; i < N; i += size) for (let j = 0, k = 0; j < half; j++, k += step) {
+        const wr = cos[k], wi = inv ? -sin[k] : sin[k], a = i + j, b = a + half;
+        const tr = r[b] * wr - m[b] * wi, ti = r[b] * wi + m[b] * wr;
+        r[b] = r[a] - tr; m[b] = m[a] - ti; r[a] += tr; m[a] += ti;
+      }
+    }
+  }
+  return function (buf, sr, fmin, fmax, W) {
+    const maxTau = Math.min(buf.length - W, Math.ceil(sr / fmin)), minTau = Math.max(2, Math.floor(sr / fmax));
+    let n = 1; while (n < W + maxTau + W) n <<= 1; if (n !== N) setup(n);
+    re.fill(0); im.fill(0); re2.fill(0); im2.fill(0);
+    for (let i = 0; i < W + maxTau; i++) re[i] = buf[i];
+    for (let i = 0; i < W; i++) re2[i] = buf[i];
+    fft(re, im, false); fft(re2, im2, false);
+    for (let i = 0; i < N; i++) { const a = re[i], b = im[i], c = re2[i], d = -im2[i]; re[i] = a * c - b * d; im[i] = a * d + b * c; }
+    fft(re, im, true);
+    const e = new Float64Array(W + maxTau + 1); for (let i = 0; i < W + maxTau; i++) e[i + 1] = e[i] + buf[i] * buf[i];
+    const d = new Float32Array(maxTau + 1); let sum = 0; d[0] = 1;
+    const e0 = e[W];
+    for (let tau = 1; tau <= maxTau; tau++) {
+      const v = e0 + (e[tau + W] - e[tau]) - 2 * re[tau] / N;
+      sum += v; d[tau] = sum > 0 ? v * tau / sum : 1;
+    }
+    let tau = -1;
+    for (let t = minTau; t < maxTau; t++) if (d[t] < 0.15) { while (t + 1 < maxTau && d[t + 1] < d[t]) t++; tau = t; break; }
+    if (tau < 1) return 0;
+    const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
+    return sr / (den ? tau + (a - c) / (2 * den) : tau);
+  };
+})();
+const FMIN = 60, FMAX = 1400;
+let mHist = [];
+// Đọc một khung: trả về thời điểm (theo đồng hồ âm thanh), nốt (số MIDI, thực) hoặc 0, và độ to.
+function readFrame() {
+  analyser.getFloatTimeDomainData(tbuf);
+  const sr = ctx.sampleRate, W = 2048, need = W + Math.ceil(sr / FMIN) + 1;
+  const buf = tbuf.subarray(Math.max(0, tbuf.length - need));
+  let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i]; rms = Math.sqrt(rms / buf.length);
+  const t = ctx.currentTime - (ctx.baseLatency || 0) - buf.length / 2 / sr;
+  let m = 0;
+  if (rms > 0.006) { const f = fyin(buf, sr, FMIN, FMAX, Math.min(W, buf.length >> 1)); if (f > FMIN && f < FMAX) m = 69 + 12 * Math.log2(f / 440); }
+  // Lọc trung vị 3 khung để bỏ các cú nhảy quãng 8 lẻ tẻ.
+  mHist.push(m); if (mHist.length > 3) mHist.shift();
+  if (m && mHist.length === 3 && mHist.every(x => x)) { const s = [...mHist].sort((a, b) => a - b); m = s[1]; }
+  return { t, m, rms };
+}
+
+// ---------- Màn hình luyện ----------
+const cv = $('pc'), g = cv.getContext('2d'); let W = 0, H = 0;
+function sizeCv() { const d = window.devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }
+new ResizeObserver(sizeCv).observe($('pBox'));
+function phase(t, cls) { $('pPhase').textContent = t; $('pPhase').className = cls || ''; }
+function readout(m, tgt) {
+  if (!m) { $('pNote').textContent = '–'; $('pCents').textContent = '–'; $('pCents').className = ''; return; }
+  const r = Math.round(m); $('pNote').textContent = nm(r);
+  const c = Math.round((tgt != null ? m - tgt : m - r) * 100);
+  $('pCents').textContent = (c > 0 ? '+' : '') + c + ' cent';
+  $('pCents').className = Math.abs(c) <= 25 ? 'ok' : Math.abs(c) <= 50 ? 'warn' : 'bad';
+}
+let cur = null, run = null, raf = 0, root = 0, speed = 1, holdNote = 0, holdLen = 6;
+function openEx(key) {
+  cur = Object.assign({ key }, EX[key]); stopRun();
+  $('pTitle').textContent = cur.name; $('pRes').innerHTML = ''; readout(0); $('pExtra').textContent = ''; phase('');
+  $('pRead').style.display = cur.t === 'breath' ? 'none' : '';
+  const steps = cur.steps || [0], lo = Math.min(...steps), hi = Math.max(...steps);
+  const mid = Math.round((S.lo + S.hi) / 2) - 5;
+  if (cur.t === 'pat') {
+    root = Math.max(S.lo - lo + 2, Math.min(S.hi - 1 - hi, Math.min(mid, S.lo - lo + 5)));
+    $('pInfo').innerHTML = `Âm: <b>${cur.vow}</b>. Nghe mẫu, rồi hát lại đúng nhịp khi chữ "Hát!" hiện ra.`;
+    $('pCtl').innerHTML = `<span class="lbl">Nốt gốc</span><button class="b" data-a="dn">−</button><span id="pRoot"></span><button class="b" data-a="up">+</button>
+      <span class="lbl">Tốc độ</span><select id="pSpeed"><option value="0.6">Chậm</option><option value="0.8">Vừa</option><option value="1" selected>Chuẩn</option><option value="1.25">Nhanh</option><option value="1.5">Rất nhanh</option></select>`;
+    $('pSpeed').value = String(speed); $('pSpeed').onchange = e => { speed = +e.target.value; };
+  } else if (cur.t === 'hold') {
+    holdNote = holdNote && holdNote >= S.lo && holdNote <= S.hi ? holdNote : Math.round(S.lo + (S.hi - S.lo) * 0.35);
+    holdLen = cur.len;
+    $('pInfo').innerHTML = cur.messa ? 'Nghe nốt mẫu, rồi ngân trên <b>"a"</b>: nhỏ → to → nhỏ theo đường chấm trắng. Đường xanh là cao độ, phải giữ thẳng.'
+      : cur.vib ? 'Ngân dài trên <b>"a"</b> hoặc <b>"ô"</b>, thả lỏng. App đo số lần rung mỗi giây và độ rộng của rung.'
+      : 'Nghe nốt mẫu, rồi ngân trên <b>"a"</b>. Giữ đường vạch nằm trong dải xanh (±25 cent).';
+    $('pCtl').innerHTML = `<span class="lbl">Nốt</span><button class="b" data-a="dn">−</button><span id="pRoot"></span><button class="b" data-a="up">+</button>
+      <span class="lbl">Dài</span><select id="pLen">${[4, 6, 8, 10, 15, 20].map(s => `<option value="${s}">${s} giây</option>`).join('')}</select>`;
+    $('pLen').value = String(holdLen); $('pLen').onchange = e => { holdLen = +e.target.value; };
+  } else if (cur.t === 'hiss') {
+    $('pInfo').innerHTML = 'Bấm Bắt đầu và <b>im lặng 1 giây</b> để app nghe tiếng ồn phòng. Khi thấy "Xì!", hít sâu rồi xì <b>"sss"</b> nhỏ và đều tới khi hết hơi. Đưa máy cách miệng khoảng một gang tay.';
+    $('pCtl').innerHTML = ''; const b = LS.get('hh.kt.hissBest', ''); if (b) $('pRes').innerHTML = `Kỷ lục của bạn: <b>${b} giây</b>. Mục tiêu tốt: 20 giây, rồi 30 giây trở lên.`;
+  } else {
+    $('pInfo').innerHTML = 'Theo vòng tròn: <b>hít</b> bằng mũi khi vòng nở, <b>giữ</b> nhẹ (không khoá cổ), <b>thở ra</b> chậm qua môi hé khi vòng thu. Tay đặt ở eo để cảm nhận sườn nở.';
+    $('pCtl').innerHTML = `<span class="lbl">Nhịp</span><select id="pBr"><option value="4,4,8">4 – 4 – 8</option><option value="4,7,8">4 – 7 – 8 (thư giãn)</option><option value="3,0,6">3 – 0 – 6 (nhẹ)</option><option value="5,5,10">5 – 5 – 10 (khó)</option></select>`;
+  }
+  showRoot();
+  $('pCtl').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset.a === 'up' ? 1 : -1;
+    if (cur.t === 'pat') { root += d; clampRoot(); } else { holdNote = Math.max(S.lo, Math.min(S.hi, holdNote + d)); if (ctx && !run) { unlock(); const t = ctx.currentTime + 0.03; voice(t, t + 0.8, [[t, holdNote]]); } }
+    showRoot(); };
+  $('pGo').textContent = 'Bắt đầu'; $('pGo').className = '';
+  $('prac').hidden = false; sizeCv(); drawIdle();
+}
+function clampRoot() { const st = cur.steps; root = Math.max(S.lo - Math.min(...st), Math.min(S.hi - 1 - Math.max(...st), root)); }
+function showRoot() { const r = $('pRoot'); if (r) r.textContent = nm(cur.t === 'pat' ? root : holdNote); }
+$('pClose').onclick = () => { stopRun(); $('prac').hidden = true; if (sec === 'Lịch tập') render(); };
+$('pGo').onclick = async () => {
+  if (run) { stopRun(true); return; }
+  unlock();
+  if (cur.t !== 'breath' && !(await startMic())) return;
+  $('pGo').textContent = 'Dừng'; $('pGo').className = 'stop'; $('pRes').innerHTML = '';
+  if (cur.t === 'pat') startPat(); else if (cur.t === 'hold') startHold(); else if (cur.t === 'hiss') startHiss(); else startBreath();
+};
+function stopRun(user) {
+  if (raf) cancelAnimationFrame(raf); raf = 0;
+  if (run && run.stopped) run.stopped();
+  if (run && run.summary && user) run.summary();
+  run = null;
+  if (ctx && master) { /* tiếng mẫu đã lên lịch sẽ tự tắt; tắt gấp bằng cách giảm master */ }
+  $('pGo').textContent = 'Bắt đầu'; $('pGo').className = '';
+  if (user) phase('');
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && run) stopRun(true); });
+
+// Lưới nốt cho đồ thị cao độ.
+function grid(lo, hi, y) {
+  g.font = '11px -apple-system, sans-serif'; g.lineWidth = 1;
+  for (let m = Math.ceil(lo); m <= hi; m++) {
+    const nat = !NN.abc[((m % 12) + 12) % 12].includes('#');
+    g.strokeStyle = m % 12 === 0 ? '#3a424d' : nat ? '#232830' : '#191c21';
+    g.beginPath(); g.moveTo(0, y(m)); g.lineTo(W, y(m)); g.stroke();
+    if (nat && hi - lo < 30) { g.fillStyle = '#6c7580'; g.fillText(nm(m), 4, y(m) - 2); }
+  }
+}
+function zones(lo, hi, y) {
+  const [a, b] = zone();
+  g.fillStyle = 'rgba(240,179,84,.10)'; g.fillRect(0, y(b + 0.5), W, y(a - 0.5) - y(b + 0.5));
+  g.fillStyle = 'rgba(122,167,255,.07)'; g.fillRect(0, 0, W, y(b + 0.5));
+  g.font = '11px -apple-system, sans-serif'; g.textAlign = 'right';
+  g.fillStyle = '#7aa7ff'; if (hi > b + 1) g.fillText('giọng đầu', W - 6, Math.max(12, y(hi) + 12));
+  g.fillStyle = '#f0b354'; if (lo < b && hi > a) g.fillText('vùng chuyển · giọng pha', W - 6, Math.min(H - 4, Math.max(12, y(b + 0.5) + 12)));
+  g.fillStyle = '#9aa3ad'; if (lo < a - 1) g.fillText('giọng ngực', W - 6, H - 6);
+  g.textAlign = 'left';
+}
+function drawIdle() {
+  g.clearRect(0, 0, W, H);
+  if (cur.t === 'pat') drawPat(null);
+  else if (cur.t === 'breath') drawBreath(null);
+  else { g.fillStyle = '#6c7580'; g.font = '14px -apple-system, sans-serif'; g.textAlign = 'center'; g.fillText('Bấm Bắt đầu', W / 2, H / 2); g.textAlign = 'left'; }
+}
+
+// ===== Bài theo mẫu nốt =====
+function buildRep(t0) {
+  const sp = speed, st = cur.steps, n = st.length;
+  const durs = (cur.durs || st.map(() => cur.dur)).map(d => d / sp);
+  const T = durs.reduce((a, b) => a + b, 0);
+  const notes = []; let x = 0;
+  if (cur.glide) { for (let i = 0; i < n; i++) { notes.push({ s: x, m: root + st[i] }); x += i < n - 1 ? durs[i] : 0; } }
+  else for (let i = 0; i < n; i++) { notes.push({ s: x, e: x + durs[i] * (cur.stac ? 0.55 : 1), m: root + st[i] }); x += durs[i]; }
+  const Tt = cur.glide ? notes[n - 1].s : T;
+  const gap = Math.max(0.6, Math.min(1.2, durs[0] * 2));
+  return { t0, T: Tt, notes, sing: t0 + Tt + gap, frames: [], res: null, root };
+}
+function targetAt(rep, x) { // chỉ cho bài trượt: nốt cần hát tại thời điểm x
+  const p = rep.notes; if (x <= p[0].s) return p[0].m;
+  for (let i = 1; i < p.length; i++) if (x <= p[i].s) return p[i - 1].m + (p[i].m - p[i - 1].m) * (x - p[i - 1].s) / (p[i].s - p[i - 1].s);
+  return p[p.length - 1].m;
+}
+function schedRep(rep) {
+  const guideVol = 0.14, c = ctx.currentTime;
+  const play = (base, vol) => {
+    if (cur.glide) voice(base, base + rep.T, rep.notes.map((n, i) => [base + n.s, n.m, i > 0]), vol);
+    else rep.notes.forEach(n => voice(base + n.s, base + n.e, [[base + n.s, n.m]], vol));
+  };
+  play(rep.t0, 0.32);
+  click(rep.sing - 0.5 * Math.min(1, rep.sing - rep.t0 - rep.T), true);
+  if (S.guide) play(rep.sing, guideVol);
+}
+function startPat() {
+  const reps = [];
+  const next = () => { clampRoot(); showRoot(); const rep = buildRep(ctx.currentTime + 0.25); schedRep(rep); reps.push(rep); return rep; };
+  let rep = next(), waitUntil = 0;
+  run = { summary: () => patSummary(reps) };
+  const loop = () => {
+    raf = requestAnimationFrame(loop);
+    const fr = readFrame(), now = ctx.currentTime;
+    if (now < rep.sing - 0.15) { phase('Nghe mẫu · nốt gốc ' + nm(rep.root)); readout(fr.m); }
+    else if (now < rep.sing + rep.T + 0.35) {
+      phase('Hát!', 'ok');
+      const x = fr.t - rep.sing;
+      if (x > -0.2 && x < rep.T + 0.3) rep.frames.push({ x, m: fr.m, r: fr.rms });
+      let tg = null;
+      if (cur.glide) tg = targetAt(rep, Math.max(0, x)); else { const n = rep.notes.find(n => x >= n.s && x < n.e); if (n) tg = n.m; }
+      readout(fr.m, tg);
+    } else if (!rep.res) {
+      rep.res = scoreRep(rep); showRepRes(rep, reps); logResult(cur.key, rep.res.score);
+      const top = rep.root + Math.max(...cur.steps);
+      if (!S.auto) waitUntil = now + 1.2;
+      else if (top + 1 > S.hi - 1) { phase('Đã tới nốt cao nhất của bạn. Nghỉ chút nhé.', 'ok'); drawPat(rep, now); patSummary(reps); stopRun(); return; }
+      else { root++; waitUntil = now + 1.2; }
+    } else if (now > waitUntil) rep = next();
+    drawPat(rep, now);
+  };
+  loop();
+}
+function scoreRep(rep) {
+  const fr = rep.frames;
+  if (cur.glide) {
+    let ok = 0, tot = 0;
+    for (const f of fr) { if (f.x < 0 || f.x > rep.T) continue; tot++; if (f.m && Math.abs(f.m - targetAt(rep, f.x)) < 1) ok++; }
+    const score = tot ? 100 * ok / tot : 0;
+    return { score, notes: [] };
+  }
+  const notes = rep.notes.map(n => {
+    const d = n.e - n.s, a = n.s + Math.min(0.12, d * 0.3), b = n.e + 0.06;
+    const in_ = fr.filter(f => f.x >= a && f.x <= b), v = in_.filter(f => f.m).map(f => f.m - n.m);
+    if (!in_.length || v.length < Math.max(2, in_.length * 0.3)) return { miss: true, pts: 0 };
+    v.sort((p, q) => p - q); const med = v[v.length >> 1], c = Math.round(med * 100), ac = Math.abs(c);
+    return { c, pts: ac <= 30 ? 1 : ac <= 60 ? 0.6 : ac <= 100 ? 0.25 : 0 };
+  });
+  return { score: 100 * notes.reduce((a, n) => a + n.pts, 0) / notes.length, notes };
+}
+function showRepRes(rep, reps) {
+  const r = rep.res, s = Math.round(r.score), cls = s >= 80 ? 'ok' : s >= 55 ? 'warn' : 'bad';
+  let tip = '';
+  if (!cur.glide) {
+    const hit = r.notes.filter(n => !n.miss);
+    if (hit.length < r.notes.length / 2) tip = 'Micro gần như không nghe thấy bạn. Hát to hơn hoặc đưa máy gần miệng.';
+    else { const avg = hit.reduce((a, n) => a + n.c, 0) / hit.length;
+      if (avg > 25) tip = 'Bạn hay bị phô (cao hơn nốt). Thả lỏng, bớt đẩy hơi.';
+      else if (avg < -25) tip = 'Bạn hay bị non (thấp hơn nốt). Giữ hơi đều, nghĩ nốt cao hơn một chút, mở vòm miệng.'; }
+  } else if (s < 60) tip = 'Đoạn chưa khớp thường ở vùng chuyển. Hát nhỏ lại và khép nguyên âm khi đi qua đó.';
+  $('pRes').innerHTML = `Lượt ${nm(rep.root)}: <b class="${cls}">${s}%</b>${tip ? ' · ' + tip : ''}<br>` + reps.filter(x => x.res).slice(-8).reverse().slice(1).map(x => `${nm(x.root)} ${Math.round(x.res.score)}%`).join(' · ');
+}
+function patSummary(reps) {
+  const done = reps.filter(r => r.res); if (!done.length) return;
+  const avg = done.reduce((a, r) => a + r.res.score, 0) / done.length;
+  const worst = done.reduce((a, r) => r.res.score < a.res.score ? r : a, done[0]);
+  $('pRes').innerHTML = `Xong ${done.length} lượt, trung bình <b>${Math.round(avg)}%</b>. Lượt yếu nhất: nốt gốc ${nm(worst.root)} (${Math.round(worst.res.score)}%).<br>` + done.map(x => `${nm(x.root)} ${Math.round(x.res.score)}%`).join(' · ');
+}
+function drawPat(rep, now) {
+  g.clearRect(0, 0, W, H);
+  if (!rep) rep = buildRep(0);
+  const ms = rep.notes.map(n => n.m), lo = Math.min(...ms) - 3, hi = Math.max(...ms) + 3;
+  const span = Math.max(hi - lo, 10), l = (lo + hi) / 2 - span / 2, y = m => H - (m - l) / span * H;
+  const pad = 30, X = x => pad + x / Math.max(rep.T, 0.1) * (W - pad - 10);
+  if (cur.zones) zones(l, l + span, y);
+  grid(l, l + span, y);
+  const phaseX = now == null ? -1 : now < rep.sing - 0.15 ? now - rep.t0 : now - (ctx.baseLatency || 0) - rep.sing;
+  if (cur.glide) {
+    g.strokeStyle = rep.res ? (rep.res.score >= 80 ? '#4fc3a1' : rep.res.score >= 55 ? '#f0b354' : '#ef6b6b') : '#5b6573'; g.lineWidth = 10; g.lineCap = 'round'; g.globalAlpha = 0.5;
+    g.beginPath(); rep.notes.forEach((n, i) => i ? g.lineTo(X(n.s), y(n.m)) : g.moveTo(X(n.s), y(n.m))); g.stroke(); g.globalAlpha = 1; g.lineCap = 'butt';
+  } else rep.notes.forEach((n, i) => {
+    const r = rep.res && rep.res.notes[i], active = phaseX >= n.s && phaseX < n.e;
+    g.fillStyle = r ? (r.miss ? '#4a525d' : r.pts >= 1 ? '#4fc3a1' : r.pts >= 0.6 ? '#f0b354' : '#ef6b6b') : active ? '#c8d0da' : '#5b6573';
+    const bh = Math.max(6, H / span * 0.55); g.fillRect(X(n.s) + 1, y(n.m) - bh / 2, Math.max(3, X(n.e) - X(n.s) - 2), bh);
+    if (r && !r.miss && Math.abs(r.c) > 30) { g.fillStyle = '#e8eaed'; g.font = '11px -apple-system, sans-serif'; g.fillText((r.c > 0 ? '+' : '') + r.c, X(n.s) + 2, y(n.m) - bh / 2 - 3); }
+  });
+  g.fillStyle = '#4fc3a1';
+  for (const f of rep.frames) if (f.m) g.fillRect(X(f.x) - 2, y(f.m) - 2, 4, 4);
+  if (phaseX >= 0 && phaseX <= rep.T + 0.2) { g.strokeStyle = now < rep.sing - 0.15 ? '#9aa3ad' : '#4fc3a1'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(phaseX), 0); g.lineTo(X(phaseX), H); g.stroke(); }
+}
+
+// ===== Giữ nốt =====
+function startHold() {
+  const c = ctx.currentTime + 0.15, refEnd = c + 1.4, s0 = refEnd + 0.6, D = holdLen, tg = holdNote;
+  voice(c, refEnd, [[c, tg]]); click(s0 - 0.3, true);
+  if (S.guide) voice(s0, s0 + D, [[s0, tg]], 0.12);
+  const fr = [], st = { tg, s0, D, fr };
+  run = { summary: () => holdResult(st, true) };
+  const loop = () => {
+    raf = requestAnimationFrame(loop);
+    const f = readFrame(), now = ctx.currentTime;
+    if (now < s0 - 0.1) { phase('Nghe nốt ' + nm(tg)); readout(f.m, tg); }
+    else if (now < s0 + D + 0.2) {
+      phase('Ngân! còn ' + Math.max(0, Math.ceil(s0 + D - now)) + ' giây', 'ok');
+      const x = f.t - s0; if (x >= 0 && x <= D) fr.push({ x, m: f.m, r: f.rms });
+      readout(f.m, tg);
+      const v = vibrato(fr, 1.2); $('pExtra').textContent = v ? `Rung ${v.rate.toFixed(1)} lần/giây · ±${v.ext} cent` : '';
+    } else { drawHold(st, now); holdResult(st); stopRun(); return; }
+    drawHold(st, now);
+  };
+  loop();
+}
+// Ước lượng độ rung từ đoạn cao độ gần nhất: bỏ xu hướng bằng trung bình trượt, đếm số lần cắt qua 0.
+function vibrato(fr, win) {
+  if (!fr.length) return null;
+  const end = fr[fr.length - 1].x, seg = fr.filter(f => f.m && f.x > end - win);
+  if (seg.length < 20 || seg[seg.length - 1].x - seg[0].x < win * 0.8) return null;
+  const c = seg.map(f => f.m * 100), dt = (seg[seg.length - 1].x - seg[0].x) / (seg.length - 1), k = Math.max(2, Math.round(0.11 / dt));
+  const dv = c.map((v, i) => { let s = 0, n = 0; for (let j = Math.max(0, i - k); j <= Math.min(c.length - 1, i + k); j++) { s += c[j]; n++; } return v - s / n; });
+  const core = dv.slice(k, dv.length - k); if (core.length < 10) return null;
+  let zc = 0; for (let i = 1; i < core.length; i++) if ((core[i - 1] < 0) !== (core[i] < 0)) zc++;
+  const span = (core.length - 1) * dt, rate = zc / 2 / span, rms = Math.sqrt(core.reduce((a, v) => a + v * v, 0) / core.length), ext = Math.round(rms * Math.SQRT2);
+  return rate >= 3.5 && rate <= 9 && ext >= 12 && ext <= 150 ? { rate, ext } : null;
+}
+function holdResult(st, early) {
+  // Làm mượt ±0,1 giây để độ rung đều quanh nốt không bị tính là lệch.
+  const vf = st.fr.filter(f => f.m), v = vf.map(f => { let s = 0, n = 0; for (const q of vf) if (Math.abs(q.x - f.x) <= 0.1) { s += q.m; n++; } return (s / n - st.tg) * 100; });
+  if (v.length < 15) { $('pRes').innerHTML = 'Micro chưa nghe rõ giọng. Hát to hơn hoặc đưa máy gần miệng.'; return; }
+  const inb = 100 * v.filter(c => Math.abs(c) <= 25).length / v.length;
+  const s = [...v].sort((a, b) => a - b), med = Math.round(s[s.length >> 1]);
+  const mean = v.reduce((a, b) => a + b, 0) / v.length, sd = Math.round(Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / v.length));
+  const voiced = st.fr.length ? 100 * v.length / st.fr.length : 0;
+  const vib = vibrato(st.fr, Math.min(4, st.D * 0.6));
+  let h = `Trong dải xanh: <b class="${inb >= 70 ? 'ok' : inb >= 40 ? 'warn' : 'bad'}">${Math.round(inb)}%</b> · lệch trung bình <b>${med > 0 ? '+' : ''}${med} cent</b> · độ chao ${sd} cent`;
+  if (voiced < 80 && !early) h += ` · chỉ nghe thấy giọng ${Math.round(voiced)}% thời gian (hụt hơi hoặc ngắt quãng)`;
+  h += '<br>';
+  if (vib) h += `Độ rung: <b>${vib.rate.toFixed(1)} lần/giây, ±${vib.ext} cent</b>. ${vib.rate < 4.5 ? 'Hơi chậm, có thể do hơi chưa đều.' : vib.rate > 7.5 ? 'Hơi nhanh và gấp, thả lỏng cổ họng hơn.' : vib.ext > 80 ? 'Rung rộng quá, giọng nghe chao. Bớt lực một chút.' : 'Nằm trong vùng tự nhiên, tốt.'}<br>`;
+  else if (cur.vib) h += 'Chưa thấy rung đều. Ngân dài hơn, thả lỏng hàm và cổ, đừng cố giữ thẳng cứng.<br>';
+  if (cur.messa) {
+    const rs = st.fr.map(f => f.r), n = rs.length, pk = rs.indexOf(Math.max(...rs)), pos = n ? pk / n : 0;
+    const db = x => 20 * Math.log10(Math.max(x, 1e-5)), lo = db(Math.max(1e-4, Math.min(...rs.slice(0, Math.max(1, n >> 3))))), top = db(rs[pk]);
+    const loud = st.fr.filter(f => f.m && f.r > rs[pk] * 0.7).map(f => (f.m - st.tg) * 100);
+    const lc = loud.length ? Math.round(loud.reduce((a, b) => a + b, 0) / loud.length) : 0;
+    h += `To nhất ở ${Math.round(pos * 100)}% thời gian (nên gần 50%) · to hơn lúc đầu ${Math.round(top - lo)} dB. `;
+    h += Math.abs(lc - med) > 20 ? `Lúc to nhất cao độ ${lc > med ? 'bị phô lên' : 'bị tụt xuống'} ${Math.abs(lc - med)} cent.` : 'Cao độ giữ được khi to lên, tốt.';
+    h += '<br>';
+  }
+  if (!early) logResult(cur.key, inb);
+  $('pRes').innerHTML = h;
+  phase(early ? '' : 'Xong. Bấm Bắt đầu để tập lại.');
+}
+function drawHold(st, now) {
+  g.clearRect(0, 0, W, H);
+  const lh = H * 0.22, ph = H - lh, y = c => ph / 2 - Math.max(-120, Math.min(120, c)) / 120 * (ph / 2 - 6), X = x => 8 + x / st.D * (W - 16);
+  g.fillStyle = 'rgba(79,195,161,.12)'; g.fillRect(0, y(25), W, y(-25) - y(25));
+  g.strokeStyle = '#2e343d'; g.lineWidth = 1; [-100, -50, 0, 50, 100].forEach(c => { g.beginPath(); g.moveTo(0, y(c)); g.lineTo(W, y(c)); g.stroke(); });
+  g.fillStyle = '#6c7580'; g.font = '11px -apple-system, sans-serif'; g.fillText(nm(st.tg), 4, y(0) - 3); g.fillText('+100', 4, y(100) + 11); g.fillText('−100', 4, y(-100) - 3);
+  g.strokeStyle = '#2e343d'; g.beginPath(); g.moveTo(0, ph); g.lineTo(W, ph); g.stroke();
+  if (cur.messa) { g.strokeStyle = '#c8d0da'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(0), H - 4); g.lineTo(X(st.D / 2), ph + 6); g.lineTo(X(st.D), H - 4); g.stroke(); g.setLineDash([]); }
+  const mx = Math.max(0.02, ...st.fr.map(f => f.r));
+  g.fillStyle = 'rgba(154,163,173,.35)';
+  for (const f of st.fr) { const h = Math.min(1, f.r / mx) * (lh - 8); g.fillRect(X(f.x) - 1, H - 2 - h, 2.5, h); }
+  g.strokeStyle = '#4fc3a1'; g.lineWidth = 2; g.beginPath(); let pen = false;
+  for (const f of st.fr) { if (!f.m) { pen = false; continue; } const p = [X(f.x), y((f.m - st.tg) * 100)]; if (pen) g.lineTo(...p); else g.moveTo(...p); pen = true; }
+  g.stroke();
+  const x = now - st.s0; if (x >= 0 && x <= st.D) { g.strokeStyle = '#9aa3ad'; g.lineWidth = 1; g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), H); g.stroke(); }
+}
+
+// ===== Xì hơi =====
+function startHiss() {
+  const t0 = ctx.currentTime; let floor = 0, nf = 0, began = 0, last = 0, ended = 0; const pts = [];
+  run = { summary: () => {} };
+  const loop = () => {
+    raf = requestAnimationFrame(loop);
+    const f = readFrame(), now = ctx.currentTime;
+    $('pExtra').textContent = ''; $('pNote').textContent = began ? (Math.max(0, (ended || now) - began)).toFixed(1) + ' s' : '–'; $('pCents').textContent = '';
+    if (now - t0 < 1) { floor += f.rms; nf++; phase('Im lặng… đang nghe tiếng ồn phòng'); }
+    else {
+      const thr = Math.max(0.004, (floor / Math.max(1, nf)) * 3);
+      if (!began) { phase('Xì!', 'ok'); if (f.rms > thr) { began = now; last = now; click(now, false); } }
+      else { if (f.rms > thr) last = now; pts.push({ x: now - began, r: f.rms });
+        if (now - last > 0.6) { ended = last; hissResult(pts.filter(p => p.x <= ended - began), ended - began); stopRun(); return; } }
+    }
+    drawHiss(pts, began ? now - began : 0);
+  };
+  loop();
+}
+function hissResult(pts, dur) {
+  const sec = Math.round(dur * 10) / 10, rs = pts.map(p => p.r).filter(r => r > 0);
+  const mean = rs.reduce((a, b) => a + b, 0) / Math.max(1, rs.length), sd = Math.sqrt(rs.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, rs.length));
+  const cv = mean ? sd / mean : 1, best = +LS.get('hh.kt.hissBest', 0);
+  if (sec > best) LS.set('hh.kt.hissBest', sec);
+  logResult('hiss', sec);
+  $('pNote').textContent = sec + ' s';
+  $('pRes').innerHTML = `Giữ được <b>${sec} giây</b>${sec > best ? ' · <b class="ok">kỷ lục mới!</b>' : ` · kỷ lục ${best} giây`}. Độ đều: <b class="${cv < 0.35 ? 'ok' : cv < 0.6 ? 'warn' : 'bad'}">${cv < 0.35 ? 'rất đều' : cv < 0.6 ? 'khá đều' : 'chưa đều'}</b>.` +
+    (cv >= 0.35 ? ' Cố giữ tiếng "sss" to nhỏ như nhau từ đầu tới cuối, sườn mở lâu hơn.' : '') + (sec < 15 ? ' Hít sâu hơn bằng bụng và sườn, xì nhỏ lại.' : '');
+  phase('Xong. Bấm Bắt đầu để thử lại.');
+}
+function drawHiss(pts, t) {
+  g.clearRect(0, 0, W, H);
+  const span = Math.max(30, Math.ceil((t + 5) / 10) * 10), X = x => 8 + x / span * (W - 16), mx = Math.max(0.02, ...pts.map(p => p.r));
+  g.strokeStyle = '#2e343d'; g.fillStyle = '#6c7580'; g.font = '11px -apple-system, sans-serif';
+  for (let s = 0; s <= span; s += 10) { g.beginPath(); g.moveTo(X(s), 0); g.lineTo(X(s), H); g.stroke(); g.fillText(s + 's', X(s) + 3, 12); }
+  const best = +LS.get('hh.kt.hissBest', 0); if (best) { g.strokeStyle = '#f0b354'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(best), 0); g.lineTo(X(best), H); g.stroke(); g.setLineDash([]); g.fillStyle = '#f0b354'; g.fillText('kỷ lục', X(best) + 3, 26); }
+  g.fillStyle = '#4fc3a1'; for (const p of pts) { const h = p.r / mx * (H - 40); g.fillRect(X(p.x) - 1, H - 4 - h, 2.5, h); }
+}
+
+// ===== Nhịp thở (không cần mic) =====
+function startBreath() {
+  const [a, b, c] = ($('pBr') ? $('pBr').value : '4,4,8').split(',').map(Number), cyc = a + b + c, t0 = performance.now(), N = 6;
+  run = { summary: () => {} };
+  const loop = () => {
+    raf = requestAnimationFrame(loop);
+    const t = (performance.now() - t0) / 1000, k = Math.floor(t / cyc), u = t - k * cyc;
+    if (k >= N) { phase('Xong 6 vòng. Thấy thư giãn, sườn nở đều là tốt.', 'ok'); logResult('breath', 100); drawBreath(null); stopRun(); return; }
+    let st, p, left;
+    if (u < a) { st = 'Hít vào'; p = u / a; left = a - u; } else if (u < a + b) { st = 'Giữ'; p = 1; left = a + b - u; } else { st = 'Thở ra "fff"'; p = 1 - (u - a - b) / c; left = cyc - u; }
+    phase(`Vòng ${k + 1}/${N} · ${st}`, 'ok');
+    drawBreath({ p, st, n: Math.ceil(left) });
+  };
+  loop();
+}
+function drawBreath(s) {
+  g.clearRect(0, 0, W, H);
+  const R = Math.min(W, H) / 2 - 10, r = R * (0.3 + 0.7 * (s ? s.p : 0.3));
+  g.strokeStyle = '#2e343d'; g.lineWidth = 2; g.beginPath(); g.arc(W / 2, H / 2, R, 0, Math.PI * 2); g.stroke();
+  g.fillStyle = 'rgba(79,195,161,.25)'; g.beginPath(); g.arc(W / 2, H / 2, r, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#e8eaed'; g.textAlign = 'center'; g.font = '600 20px -apple-system, sans-serif';
+  g.fillText(s ? s.st : 'Bấm Bắt đầu', W / 2, H / 2 - 4); if (s) { g.font = '700 34px -apple-system, sans-serif'; g.fillText(s.n, W / 2, H / 2 + 36); }
+  g.textAlign = 'left';
+}
+}
+</script>
+</body>
+</html>
