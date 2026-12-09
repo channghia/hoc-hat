@@ -36,3 +36,20 @@ jobs:
         shell: pwsh
       - uses: actions/upload-artifact@v4
         with: { name: NgheGiong-windows, path: app-nghe-giong/NgheGiong-windows.zip }
+
+  release:
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: dist, merge-multiple: true }
+      - name: Đăng bản tải về
+        env: { GH_TOKEN: "${{ github.token }}", REPO: "${{ github.repository }}" }
+        run: |
+          TAG=nghe-giong-latest
+          gh release delete "$TAG" -R "$REPO" --yes --cleanup-tag || true
+          gh release create "$TAG" -R "$REPO" --target "${{ github.sha }}" \
+            --title "App Nghe giọng (bản mới nhất)" \
+            --notes "Tải NgheGiong-mac.zip cho Mac hoặc NgheGiong-windows.zip cho Windows. Hướng dẫn: app-nghe-giong/HUONG-DAN.md" \
+            dist/NgheGiong-mac.zip dist/NgheGiong-windows.zip
