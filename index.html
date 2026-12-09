@@ -160,7 +160,8 @@ function unlock() {
   setSession();
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
-    try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); }
+    // Xin bộ đệm nhỏ nhất máy cho phép (0 giây), để tiếng nghe giọng về tai nhanh nhất.
+    try { ctx = new AC({ latencyHint: 0 }); } catch (_) { try { ctx = new AC({ latencyHint: 'interactive' }); } catch (_) { ctx = new AC(); } }
     ctx.onstatechange = onCtxState;
   }
   if (ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -191,13 +192,16 @@ let built = false;
 function build() {
   if (built) return; built = true;
   analyser = ctx.createAnalyser(); analyser.fftSize = 4096;
-  // Trần an toàn cho tai: tiếng phát ra (giọng, nhạc) không vượt -6 dBFS. Không ảnh hưởng bản thu.
-  const safety = ctx.createDynamicsCompressor();
-  safety.threshold.value = -6; safety.knee.value = 0; safety.ratio.value = 20; safety.attack.value = 0.001; safety.release.value = 0.1;
-  const ceil = ctx.createGain(); ceil.gain.value = 0.5;
-  safety.connect(ceil); ceil.connect(ctx.destination);
-  monGain = ctx.createGain(); monGain.gain.value = 0; monGain.connect(safety);
-  musicGain = ctx.createGain(); musicGain.gain.value = +$('musicVol').value; musicGain.connect(safety);
+  // Trần an toàn cho tai, không làm chậm tiếng: bộ nén (DynamicsCompressor) có độ trễ nhìn trước vài ms,
+  // nên giọng đi qua một đường cong bão hoà mềm (WaveShaper, không trễ), trần ở 0,5 (-6 dBFS).
+  // Không ảnh hưởng bản thu, vì bản thu ghi thẳng từ mic.
+  const soft = ctx.createWaveShaper(), K = 2048, curve = new Float32Array(K);
+  for (let i = 0; i < K; i++) { const x = i / (K - 1) * 2 - 1; curve[i] = 0.5 * Math.tanh(x) / Math.tanh(1); }
+  soft.curve = curve; soft.oversample = 'none';
+  monGain = ctx.createGain(); monGain.gain.value = 0; monGain.connect(soft); soft.connect(ctx.destination);
+  // Nhạc nền đã giới hạn sẵn: mức nhạc tối đa 1 × 0,5.
+  const ceil = ctx.createGain(); ceil.gain.value = 0.5; ceil.connect(ctx.destination);
+  musicGain = ctx.createGain(); musicGain.gain.value = +$('musicVol').value; musicGain.connect(ceil);
   new ResizeObserver(sizeCanvas).observe($('graphBox')); sizeCanvas();
   requestAnimationFrame(tick);
 }
@@ -274,6 +278,7 @@ async function start(deviceId) {
     const st = tr.getSettings ? tr.getSettings() : {};
     log(`Mic "${tr.label}" · ${JSON.stringify({ sampleRate: st.sampleRate, echoCancellation: st.echoCancellation, noiseSuppression: st.noiseSuppression, autoGainControl: st.autoGainControl })} · ctx ${ctx.sampleRate} Hz · base ${((ctx.baseLatency || 0) * 1000).toFixed(1)} ms · out ${((ctx.outputLatency || 0) * 1000).toFixed(1)} ms`);
     log('Các mic: ' + devs.map(d => d.label || '?').join(' | '));
+    setTimeout(() => log(`Độ trễ trình duyệt báo: vào+xử lý ${((ctx.baseLatency || 0) * 1000).toFixed(1)} ms · ra ${((ctx.outputLatency || 0) * 1000).toFixed(1)} ms · mic ${tr.getSettings && tr.getSettings().latency != null ? (tr.getSettings().latency * 1000).toFixed(1) + ' ms' : '?'}`), 1500);
   } catch (e) {
     log('Không mở được mic: ' + e.name + ': ' + (e.message || ''));
     say(TIPS[e.name] || ('Không mở được micro: ' + (e.message || e.name)), 'bad');
