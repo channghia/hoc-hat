@@ -150,7 +150,7 @@ const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 
 // Phòng thu chỉ thu và phát: mic đi thẳng vào bản thu và vào tai nghe, không chống hú, không cổng ồn,
 // không lọc ù, không nén. Chỉ còn một trần âm lượng ở đầu ra để bảo vệ tai.
-let ctx, stream, src, analyser, pbAnalyser, monGain, musicGain, musicSrc;
+let pbGain, ctx, stream, src, analyser, pbAnalyser, monGain, musicGain, musicSrc;
 let ready = false, monitoring = false;
 
 function say(text, kind, action) {
@@ -216,7 +216,10 @@ function build() {
   musicGain = ctx.createGain(); musicGain.gain.value = +$('musicVol').value; musicGain.connect(ceil);
   // Bản thu phát lại cũng đi qua bộ dò cao độ, để khi nghe lại vẫn thấy nốt.
   pbAnalyser = ctx.createAnalyser(); pbAnalyser.fftSize = 4096;
-  try { const ps = ctx.createMediaElementSource($('playback')); ps.connect(pbAnalyser); ps.connect(ctx.destination); }
+  try { const ps = ctx.createMediaElementSource($('playback')); ps.connect(pbAnalyser);
+    // Bản thu phát ra cùng mức và cùng đường với giọng nghe trực tiếp, để so hai lần nghe cho công bằng
+    // (to nhỏ khác nhau cũng làm tai cảm thấy cao độ khác).
+    pbGain = ctx.createGain(); pbGain.gain.value = +$('monVol').value; ps.connect(pbGain); pbGain.connect(soft); }
   catch (e) { pbAnalyser = null; log('Nối bản thu vào bộ dò nốt lỗi: ' + e.message); }
   new ResizeObserver(sizeCanvas).observe($('graphBox')); sizeCanvas();
   requestAnimationFrame(tick);
@@ -363,8 +366,10 @@ $('outs').onchange = async e => {
 // Nghe giọng: tiếng mic đi thẳng ra tai nghe.
 function showVol() { $('volVal').textContent = Math.round(+$('monVol').value * 100) + '%'; }
 function setMon() {
+  if (pbGain) pbGain.gain.setTargetAtTime(+$('monVol').value, ctx.currentTime, 0.01);
   if (!monGain) return;
-  monGain.gain.setTargetAtTime(monitoring ? +$('monVol').value : 0, ctx.currentTime, 0.01);
+  // Lúc nghe lại thì tạm không trả tiếng mic về tai, để chỉ nghe bản thu.
+  monGain.gain.setTargetAtTime(monitoring && $('playback').paused ? +$('monVol').value : 0, ctx.currentTime, 0.01);
 }
 // Như phòng thu thật: có tai nghe là luôn nghe giọng mình, không có nút bật/tắt.
 function setMonitoring(on) {
@@ -594,7 +599,8 @@ pb.addEventListener('pause', () => setTimeout(reacquireMic, 150));
 pb.addEventListener('ended', () => setTimeout(reacquireMic, 150));
 $('playBtn').onclick = () => { if (pb.paused) { pbCheckStart(lastTrace); releaseMicForPlayback(); pb.currentTime = 0; pb.play().catch(e => say('Không phát được: ' + e.message, 'bad')); } else pb.pause(); };
 pb.onplay = () => { $('playBtn').classList.add('on'); $('playBtn').querySelector('span').textContent = 'Dừng'; };
-pb.onpause = pb.onended = () => { pbCheckEnd(); $('playBtn').classList.remove('on'); $('playBtn').querySelector('span').textContent = 'Nghe lại'; };
+pb.addEventListener('play', setMon);
+pb.onpause = pb.onended = () => { setMon(); pbCheckEnd(); $('playBtn').classList.remove('on'); $('playBtn').querySelector('span').textContent = 'Nghe lại'; };
 
 // Lưu bản thu trong IndexedDB (ArrayBuffer cho chắc với Safari cũ).
 // Mỗi bản thu kèm: bai (id bài nếu có), nhacTu (giây của nhạc nền lúc bắt đầu thu), caoDo ([giây, midi] của người hát)
