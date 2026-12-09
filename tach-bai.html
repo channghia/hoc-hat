@@ -66,6 +66,11 @@
   .ed .et { font-variant-numeric: tabular-nums; }
   .ed button { padding: 0; height: 34px; justify-content: center; }
   .edHint { margin: 0 0 6px; }
+  .ln .mk { color: var(--dim); font-size: 14px; padding-top: 12px; }
+  .ln .mk small { color: var(--mute); margin-left: 6px; }
+  .ln.giong .mk { color: var(--warn); }
+  .ln.nghi .w .s { color: var(--mute); }
+  .ln .tag { align-self: end; font-size: 11px; color: var(--warn); background: var(--warn-soft); border-radius: 4px; padding: 1px 6px; margin-bottom: 4px; }
   .info { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; margin: 0; }
   .info dt { color: var(--dim); }
   .info dd { margin: 0; }
@@ -245,6 +250,43 @@ function units(text, lang) {
   return text.split(/\s+/).map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean);
 }
 
+// ---- Đoạn không có lời: có nhạc thì ghi "♪ nhạc", có giọng mà máy chưa nghe ra lời thì ghi để người dùng kiểm tra,
+// chỉ bỏ trống khi im lặng hẳn.
+const NHAC = '♪ nhạc', GIONG = '♪ (có tiếng hát, máy chưa nghe ra lời)';
+const laNhac = text => /^\s*♪/.test(text);
+function dungDong(l, lang, midi) {
+  if (laNhac(l.text)) return { t: l.t, end: l.end, text: l.text, loai: l.text === GIONG ? 'giong' : 'nhac', units: [], notes: [] };
+  const u = units(l.text, lang);
+  return { t: l.t, end: l.end, text: l.text, loai: 'loi', nghi: !!l.nghi, units: u, notes: wordNotes(midi, l.t, l.end, u.length) };
+}
+function themNhac(lines, midi, rms, dur) {
+  const n = Math.floor(dur * 100), busy = new Uint8Array(n);
+  for (const l of lines) busy.fill(1, Math.max(0, Math.floor(l.t * 100)), Math.min(n, Math.ceil(l.end * 100)));
+  const sorted = rms ? Array.from(rms).filter(x => x > 0).sort((a, b) => a - b) : [];
+  const thr = Math.max(0.003, (sorted[Math.floor(sorted.length * 0.9)] || 0) * 0.08);
+  // xét từng khối 0,5 giây chưa có lời
+  const B = 50, blocks = [];
+  for (let b = 0; b * B < n; b++) {
+    let free = 0, v = 0, m = 0;
+    for (let i = b * B; i < Math.min(n, (b + 1) * B); i++) if (!busy[i]) { free++; if (midi && !isNaN(midi[i])) v++; if (rms && rms[i] > thr) m++; }
+    blocks.push(free < B * 0.6 ? null : v >= free * 0.3 ? 'giong' : m >= free * 0.5 ? 'nhac' : 'im');
+  }
+  const add = [];
+  for (let b = 0; b < blocks.length;) {
+    const k = blocks[b]; let e = b; while (e < blocks.length && blocks[e] === k) e++;
+    if (k === 'nhac' || k === 'giong') {
+      const t0 = b * B / 100, t1 = Math.min(dur, e * B / 100);
+      if (t1 - t0 >= (k === 'giong' ? 1.5 : 2)) add.push({ t: t0, end: t1, text: k === 'giong' ? GIONG : NHAC });
+      else if (k === 'giong' && t1 - t0 >= 1 && blocks[b - 1] === 'nhac') add.push({ t: t0, end: t1, text: NHAC });
+    }
+    b = e;
+  }
+  // gộp các đoạn nhạc liền nhau
+  const all = [...lines, ...add].sort((a, b) => a.t - b.t), out = [];
+  for (const l of all) { const p = out[out.length - 1]; if (p && p.text === NHAC && l.text === NHAC && l.t - p.end < 1.2) p.end = l.end; else out.push({ ...l }); }
+  return out;
+}
+
 // ---- Cao độ cả bài: chạy YIN theo từng đoạn 20 giây để trang không bị treo ----
 async function pitchTrack(pcm, onP) {
   const { features } = window.ChamDiem, HOP = 160, PWIN = 1024, C = 20 * 16000;
@@ -358,12 +400,9 @@ async function run() {
       }
     }
     times.asr = performance.now() - t;
-    const lines = raw.map((l, i) => {
-      const end = Math.min(l.end ?? l.t + 4, raw[i + 1] ? raw[i + 1].t : Infinity);
-      const u = units(l.text, lang);
-      return { t: l.t, end, text: l.text, units: u, notes: wordNotes(midi, l.t, end, u.length) };
-    });
-    show({ title, lang, duration: sep.duration, giong: sep.giong, nhac: sep.nhac, midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
+    const lines = themNhac(raw.filter(l => !laNhac(l.text)).sort((a, b) => a.t - b.t).map((l, i, a) => ({ t: l.t, end: Math.min(l.end ?? l.t + 4, a[i + 1] ? a[i + 1].t : Infinity), text: l.text, nghi: !!l.nghi })), midi, sep.nhacRms, sep.duration)
+      .map(l => dungDong(l, lang, midi));
+    show({ title, lang, duration: sep.duration, giong: sep.giong, nhac: sep.nhac, nhacRms: sep.nhacRms, midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
   } catch (e) {
     console.error(e);
     $('pErr').hidden = false;
@@ -398,7 +437,7 @@ function show(r) {
   ].map(([a, b]) => `<dt>${a}</dt><dd>${esc(b)}</dd>`).join('');
   $('langWarn').hidden = !!r.lang;
   $('langWarn').textContent = 'Không nhận ra bài hát tiếng Việt, Trung hay Nhật. Nếu là một trong ba tiếng đó, chọn tay ngôn ngữ rồi tách lại.';
-  $('lyrCount').textContent = r.lines.length + ' câu';
+  $('lyrCount').textContent = r.lines.filter(l => l.loai === 'loi').length + ' câu' + (r.lines.some(l => l.nghi) ? ', ' + r.lines.filter(l => l.nghi).length + ' câu có thể sai' : '');
   renderLyrics();
   $('procS').hidden = true; $('outS').hidden = false;
   requestAnimationFrame(() => { resize(); draw(); });
@@ -407,10 +446,10 @@ function show(r) {
 let dlUrls = [];
 function makeDl(r) {
   dlUrls.forEach(u => URL.revokeObjectURL(u));
-  const lrc = (r.lang ? `[la:${r.lang}]\n` : '') + `[ti:${r.title}]\n` + r.lines.map(l => `[${fmtLrc(l.t)}]${l.text}`).join('\n') + '\n';
+  const lrc = (r.lang ? `[la:${r.lang}]\n` : '') + `[ti:${r.title}]\n` + r.lines.map(l => `[${fmtLrc(l.t)}]${l.loai === 'loi' ? l.text : '♪'}`).join('\n') + '\n';
   const json = JSON.stringify({
     version: 1, title: r.title, lang: r.lang, duration: +r.duration.toFixed(3), edited: !!r.edited,
-    lines: r.lines.map(l => ({ t: +l.t.toFixed(2), end: +l.end.toFixed(2), text: l.text, units: l.units, notes: l.notes })),
+    lines: r.lines.map(l => ({ t: +l.t.toFixed(2), end: +l.end.toFixed(2), type: l.loai === 'loi' ? 'lyric' : l.loai === 'giong' ? 'vocal-no-lyric' : 'music', text: l.loai === 'loi' ? l.text : '', uncertain: !!l.nghi, units: l.units, notes: l.notes })),
     pitch: { hop: 0.01, midi: Array.from(r.midi, v => isNaN(v) ? null : +v.toFixed(2)) },
   });
   const uL = URL.createObjectURL(new Blob([lrc], { type: 'text/plain' })), uJ = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -434,12 +473,11 @@ $('editBtn').onclick = () => {
   R.lines = kept.map((r, k) => {
     const old = r.i >= 0 ? R.lines[r.i] : null, next = kept[k + 1] ? kept[k + 1].t : R.duration;
     const end = Math.min(next, old && Math.abs(old.t - r.t) < 0.01 ? old.end : r.t + 6);
-    const u = units(r.text, R.lang);
-    return { t: r.t, end: Math.max(end, r.t + 0.1), text: r.text, units: u, notes: wordNotes(R.midi, r.t, end, u.length) };
+    return dungDong({ t: r.t, end: Math.max(end, r.t + 0.1), text: r.text, nghi: false }, R.lang, R.midi);
   });
   R.edited = true; editing = false; lastCur = -1;
   $('editBtn').textContent = 'Sửa lời'; $('editBtn').classList.remove('pri');
-  $('lyrCount').textContent = R.lines.length + ' câu, đã sửa tay';
+  $('lyrCount').textContent = R.lines.filter(l => l.loai === 'loi').length + ' câu, đã sửa tay';
   makeDl(R); renderLyrics(); draw();
 };
 function alertRow(r) {
@@ -460,14 +498,14 @@ $('lyr').addEventListener('click', e => {
 
 function renderLyrics() {
   if (editing) {
-    $('lyr').innerHTML = '<p class="note edHint">Sửa chữ và thời điểm (phút:giây). Bấm ⏱ để lấy thời điểm đang phát, ＋ thêm câu, ✕ xoá câu. Bấm Xong để tính lại nốt và cập nhật file tải về.</p>'
+    $('lyr').innerHTML = '<p class="note edHint">Sửa chữ và thời điểm (phút:giây). Bấm ⏱ để lấy thời điểm đang phát, ＋ thêm câu, ✕ xoá câu. Dòng bắt đầu bằng ♪ là đoạn nhạc; dòng "có tiếng hát, máy chưa nghe ra lời" thì gõ lời vào thay. Bấm Xong để tính lại nốt và cập nhật file tải về.</p>'
       + (R.lines.length ? R.lines : [{ t: 0, text: '' }]).map((l, i) => edRow(l.t, l.text, R.lines.length ? i : -1)).join('');
     return;
   }
   if (!R) return;
-  $('lyr').innerHTML = R.lines.length ? R.lines.map((l, i) => `<div class="ln" data-i="${i}"><span class="tm">${fmt(l.t)}</span><div class="ws">${
+  $('lyr').innerHTML = R.lines.length ? R.lines.map((l, i) => l.loai !== 'loi' ? `<div class="ln ${l.loai}" data-i="${i}"><span class="tm">${fmt(l.t)}</span><div class="ws"><span class="mk">${esc(l.text)} <small>${fmt(l.t)} đến ${fmt(l.end)}</small></span></div></div>` : `<div class="ln${l.nghi ? ' nghi' : ''}" data-i="${i}"${l.nghi ? ' title="Có thể là câu máy đoán bịa: chỗ này gần như không nghe thấy giọng hát"' : ''}><span class="tm">${fmt(l.t)}</span><div class="ws">${
     l.units.length ? l.units.map((u, j) => `<span class="w"><span class="n">${l.notes[j] != null ? noteName(l.notes[j]) : ''}</span><span class="s">${esc(u)}</span></span>`).join('') : `<span class="w"><span class="n"></span><span class="s">${esc(l.text)}</span></span>`
-  }</div></div>`).join('') : '<p class="note">Không chép được lời nào. Có thể bài không lời, hoặc giọng tách ra quá nhỏ.</p>';
+  }${l.nghi ? '<span class="tag">có thể sai</span>' : ''}</div></div>`).join('') : '<p class="note">Không chép được lời nào. Có thể bài không lời, hoặc giọng tách ra quá nhỏ.</p>';
 }
 $('lyr').onclick = e => { if (editing) return; const el = e.target.closest('.ln'); if (el) seekTo(R.lines[+el.dataset.i].t); };
 
@@ -529,7 +567,7 @@ function draw() {
   R.lines.forEach((l, i) => {
     if (t >= l.t && t < l.end) cur = i;
     if (l.end < t0 || l.t > t1) return;
-    g.fillStyle = i % 2 ? 'rgba(7,87,132,.05)' : 'rgba(7,87,132,.09)';
+    g.fillStyle = l.loai !== 'loi' ? 'rgba(154,170,182,.12)' : i % 2 ? 'rgba(7,87,132,.05)' : 'rgba(7,87,132,.09)';
     g.fillRect(X(l.t), H - 20 * d, X(l.end) - X(l.t), 20 * d);
     g.fillStyle = '#163C56'; g.font = `${12 * d}px system-ui, sans-serif`;
     g.save(); g.beginPath(); g.rect(X(l.t), H - 20 * d, X(l.end) - X(l.t), 20 * d); g.clip();
