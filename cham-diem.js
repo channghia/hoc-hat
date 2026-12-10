@@ -148,7 +148,7 @@
       const rs = []; for (let j = j0; j < j1; j++) if (!isNaN(R.st[j])) rs.push(R.st[j]); rs.sort((a, b) => a - b);
       const refNote = rs.length ? rs[rs.length >> 1] : null;
       const sharp = pp.length > 3 ? pp.reduce((s, p) => s + p[3], 0) / pp.length : 0;
-      // Từ Đô5 (MIDI 72) trở lên ca sĩ nào cũng phải đổi nguyên âm nên không chấm khẩu hình
+      // Từ C5 (MIDI 72) trở lên ca sĩ nào cũng phải đổi nguyên âm nên không chấm khẩu hình
       per.push({ pitch: pk == null ? null : Math.round(pk), dist: cn ? cd / cn : null, sharp, refNote, userNote: refNote == null ? null : refNote + sharp, high: refNote != null && refNote >= HIGH });
     }
     // Khẩu hình từng chữ: khoảng cách so với mức lệch hoàn toàn (ngưỡng tạm, cần chỉnh với giọng thật)

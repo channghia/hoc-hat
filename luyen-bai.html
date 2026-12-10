@@ -104,7 +104,8 @@
   </header>
   <nav class="tabs" aria-label="Chuyển trang" style="grid-template-columns:repeat(2,minmax(0,1fr))"><a href="./luyen-bai.html" aria-current="page">Bài hát</a><a href="./">Phòng thu</a></nav>
   <div id="songs"></div>
-  <div class="row"><button class="primary" id="addBtn" style="flex:2">+ Thêm bài</button><button class="primary" id="impBtn" style="flex:1;background:var(--card);color:var(--text);border:1px solid var(--line)">Nhập bài</button></div>
+  <a class="primary" href="./tach-bai.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700">+ Thêm bài từ file nhạc (tự tách giọng, chép lời)</a>
+  <div class="row"><button class="primary" id="addBtn" style="flex:1;background:var(--card);color:var(--text);border:1px solid var(--line)">Thêm bài, tự dán lời</button><button class="primary" id="impBtn" style="flex:1;background:var(--card);color:var(--text);border:1px solid var(--line)">Nhập bài</button></div>
   <input type="file" id="impFile" hidden>
 </section>
 
@@ -168,7 +169,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = t => t == null ? '' : Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
-const VOICE = { zh: 'zh-CN', ja: 'ja', ko: 'ko', en: 'en' };
+const VOICE = { vi: 'vi', zh: 'zh-CN', ja: 'ja', ko: 'ko', en: 'en' };
 
 /* ---------- Lưu trữ (IndexedDB) ---------- */
 const dbp = new Promise((ok, no) => { const r = indexedDB.open('hochat-luyenbai', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -258,8 +259,8 @@ async function showLib() {
   stopAll();
   show('lib');
   const all = (await dbAll()).sort((a, b) => b.created - a.created);
-  $('songs').innerHTML = all.length ? all.map(s => `<div class="song" data-id="${s.id}"><div class="nm">${esc(s.title)}<small>${{ zh: 'Tiếng Trung', ja: 'Tiếng Nhật', ko: 'Tiếng Hàn', en: 'Tiếng Anh' }[s.lang]} · ${s.lines.length} câu · ${s.times.filter(t => t != null).length ? 'đã căn câu' : 'chưa căn câu'}</small></div><button class="del">Xoá</button></div>`).join('')
-    : '<div class="empty">Chưa có bài nào.<br>Bấm <b>Thêm bài</b>, chọn file nhạc trong máy và dán lời bài hát.</div>';
+  $('songs').innerHTML = all.length ? all.map(s => `<div class="song" data-id="${s.id}"><div class="nm">${esc(s.title)}<small>${{ vi: 'Tiếng Việt', zh: 'Tiếng Trung', ja: 'Tiếng Nhật', ko: 'Tiếng Hàn', en: 'Tiếng Anh' }[s.lang] || 'Chưa rõ tiếng'} · ${s.lines.length} câu · ${s.times.filter(t => t != null).length ? 'đã căn câu' : 'chưa căn câu'}${s.caoDo && s.caoDo.length ? ' · có cao độ ca sĩ' : ''}</small></div><button class="del">Xoá</button></div>`).join('')
+    : '<div class="empty">Chưa có bài nào.<br>Bấm <b>Thêm bài từ file nhạc</b>: app tự tách giọng ca sĩ, chép lời, dò cao độ rồi đưa vào Phòng thu.</div>';
 }
 function show(id) { for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== id; }
 $('songs').onclick = async e => {
@@ -469,10 +470,9 @@ async function grade() {
     colorLine(i, lastRes);
   } catch (e) { hint('Không chấm được: ' + (e.message || e), 1); }
 }
-// Tên nốt: Đô Rê Mi hoặc C D E (dùng chung khoá với app chính)
-const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], doremi: ['Đô', 'Đô#', 'Rê', 'Rê#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'] };
-let noteStyle = localStorage.getItem('hh.notenames') || 'doremi';
-const noteName = m => { const r = Math.round(m); return NN[noteStyle].at(((r % 12) + 12) % 12) + (Math.floor(r / 12) - 1); };
+// Tên nốt theo hệ C D E kèm số quãng tám (E3, C#4)
+const NN = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const noteName = m => { const r = Math.round(m); return NN[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); };
 const col = s => s == null ? 'var(--dim)' : s >= 80 ? 'var(--acc)' : s >= 55 ? 'var(--warn)' : 'var(--bad)';
 function colorLine(i, r) {
   if (r.error) return;
@@ -534,13 +534,13 @@ $('panel').onclick = async e => {
   else if (a === 'vocdel') { S.vocal = null; await dbPut(S); setSrc('audio'); $('sheet').hidden = true; updateUI(); hint('Đã bỏ giọng ca sĩ tách riêng.'); }
   else if (a === 'export') { $('sheet').hidden = true; exportSong(S); }
   else if (a === 'sep') separateVocals();
-  else if (a === 'notes') { noteStyle = noteStyle === 'doremi' ? 'abc' : 'doremi'; localStorage.setItem('hh.notenames', noteStyle); $('menuBtn').click(); }
+  else if (a === 'pt') { stopAll(); location.href = './?bai=' + encodeURIComponent(S.id); }
 };
 $('menuBtn').onclick = () => openSheet(`<div class="menu">
   <button data-a="sep">Tách giọng ca sĩ trên máy này<small>${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'Nên làm trên máy tính: điện thoại có thể rất chậm hoặc hết bộ nhớ. ' : ''}Lần đầu tải mô hình 172 MB, mỗi bài mất vài phút.</small></button>
   <button data-a="voc">${S.vocal ? 'Thay' : 'Gắn'} giọng ca sĩ đã tách riêng<small>File chỉ có giọng hát, không có nhạc. Giúp chấm điểm chính xác hơn.</small></button>
   ${S.vocal ? '<button data-a="vocdel">Bỏ giọng ca sĩ tách riêng</button>' : ''}
-  <button data-a="notes">Tên nốt: ${noteStyle === 'doremi' ? 'Đô Rê Mi' : 'C D E'}<small>Bấm để đổi sang ${noteStyle === 'doremi' ? 'C D E' : 'Đô Rê Mi'}.</small></button>
+  <button data-a="pt">Hát trong Phòng thu<small>${S.nhacNen ? 'Phát nhạc nền đã tách' : 'Phát bài gốc'}, lời chạy theo nhạc${S.caoDo && S.caoDo.length ? ', cao độ ca sĩ hiện cạnh cao độ của bạn' : ''}.</small></button>
   <button data-a="export">Xuất bài thành file<small>Để chuyển sang iPhone qua AirDrop, Zalo hoặc iCloud Drive, rồi mở bằng Nhập bài.</small></button>
   </div><button class="ghost" data-a="close">Đóng</button>`);
 $('vFile').onchange = async () => {
@@ -591,10 +591,10 @@ async function separateVocals() {
 
 /* ---------- Xuất / nhập bài (máy tính ↔ iPhone) ---------- */
 async function exportSong(s) {
-  const meta = { v: 1, title: s.title, lang: s.lang, lines: s.lines, times: s.times, tr: s.tr, type: s.type, audioLen: s.audio.size, vocalLen: s.vocal ? s.vocal.size : 0, vocalType: s.vocal ? s.vocal.type : '' };
+  const meta = { v: 1, title: s.title, lang: s.lang, lines: s.lines, times: s.times, tr: s.tr, type: s.type, audioLen: s.audio.size, vocalLen: s.vocal ? s.vocal.size : 0, vocalType: s.vocal ? s.vocal.type : '', nhacLen: s.nhacNen ? s.nhacNen.size : 0, nhacType: s.nhacNen ? s.nhacNen.type : '', caoDo: s.caoDo || null };
   const js = new TextEncoder().encode(JSON.stringify(meta)), head = new Uint8Array(12);
   head.set(new TextEncoder().encode('HOCHAT01')); new DataView(head.buffer).setUint32(8, js.length, true);
-  const parts = [head, js, s.audio]; if (s.vocal) parts.push(s.vocal);
+  const parts = [head, js, s.audio]; if (s.vocal) parts.push(s.vocal); if (s.nhacNen) parts.push(s.nhacNen);
   const name = s.title.replace(/[\\/:*?"<>|]/g, '_') + '.hochat';
   const file = new File(parts, name, { type: 'application/octet-stream' });
   if (navigator.canShare && navigator.canShare({ files: [file] })) { try { await navigator.share({ files: [file], title: s.title }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -609,8 +609,9 @@ async function importSong(f) {
   const meta = JSON.parse(await f.slice(12, 12 + n).text());
   let o = 12 + n;
   const audio = new Blob([f.slice(o, o + meta.audioLen)], { type: meta.type }); o += meta.audioLen;
-  const vocal = meta.vocalLen ? new Blob([f.slice(o, o + meta.vocalLen)], { type: meta.vocalType }) : null;
-  const song = { id: 's' + Date.now(), title: meta.title, lang: meta.lang, lines: meta.lines, times: meta.times, tr: meta.tr || [], audio, type: meta.type, vocal, created: Date.now() };
+  const vocal = meta.vocalLen ? new Blob([f.slice(o, o + meta.vocalLen)], { type: meta.vocalType }) : null; o += meta.vocalLen || 0;
+  const nhacNen = meta.nhacLen ? new Blob([f.slice(o, o + meta.nhacLen)], { type: meta.nhacType }) : null;
+  const song = { id: 's' + Date.now(), title: meta.title, lang: meta.lang, lines: meta.lines, times: meta.times, tr: meta.tr || [], audio, type: meta.type, vocal, nhacNen, caoDo: meta.caoDo || null, created: Date.now() };
   await dbPut(song); return song;
 }
 $('impFile').onchange = async () => {

@@ -498,6 +498,11 @@ function draw(now) {
   // Cao độ ca sĩ (từ phần tách lời), chạy theo thời gian nhạc nền.
   if (BAI.caoDo.length && !mu.paused) {
     const mt = mu.currentTime; g.fillStyle = 'rgba(154,91,11,.45)';
+    // Khi mình chưa hát, cho khung đồ thị trôi theo cao độ ca sĩ để đường ca sĩ không ra ngoài khung.
+    if (!hist.length || now - hist[hist.length - 1].t > 1) {
+      let k = 0, hi = BAI.caoDo.length - 1; while (k < hi) { const md = (k + hi + 1) >> 1; if (BAI.caoDo[md][0] <= mt) k = md; else hi = md - 1; }
+      if (Math.abs(BAI.caoDo[k][0] - mt) < 0.5) center += (BAI.caoDo[k][1] - center) * 0.03;
+    }
     for (const [t, m] of BAI.caoDo) { if (t < mt - 6) continue; if (t > mt) break; g.fillRect(W - (mt - t) / 6 * W - 2, y(m) - 1.5, 4, 3); }
   }
   g.fillStyle = '#075784';
