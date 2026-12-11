@@ -286,10 +286,15 @@ async function start(deviceId) {
     if (!window.isSecureContext) throw { name: 'Insecure' };
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'NoMedia' };
     if (stream) stream.getTracks().forEach(t => t.stop());
-    const c = { echoCancellation: $('aec').checked, noiseSuppression: $('ns').checked, autoGainControl: false };
+    // Mặc định tắt hết lọc của máy (khử vọng, lọc ồn, tự chỉnh âm lượng, tách giọng) để giọng thu được nguyên vẹn như app Mac.
+    const c = { echoCancellation: $('aec').checked, noiseSuppression: $('ns').checked, autoGainControl: false, voiceIsolation: false, latency: 0 };
     if (deviceId) c.deviceId = { exact: deviceId };
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
-    catch (e) { if (e.name !== 'OverconstrainedError') throw e; stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) {
+      if (e.name !== 'OverconstrainedError') throw e;
+      delete c.deviceId;   // không mở được đúng micro đã chọn: dùng micro mặc định nhưng vẫn giữ lọc tắt
+      stream = await navigator.mediaDevices.getUserMedia({ audio: c });
+    }
     const tr = stream.getAudioTracks()[0];
     tr.onmute = () => { log('Mic bị hệ thống tạm tắt'); say('Micro bị tạm tắt.', 'warn', ['Bật lại', resume]); };
     tr.onunmute = () => { log('Mic có lại'); onCtxState(); };

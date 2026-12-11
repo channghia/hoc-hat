@@ -419,7 +419,7 @@ $('rec').onclick = async () => {
   }
 };
 async function openMic() {
-  try { recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); return true; }
+  try { recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false, latency: 0 } }); return true; }
   catch { hint('Không mở được micro. Cho phép Safari dùng micro rồi thử lại.', 1); return false; }
 }
 function startRecorder() {
@@ -469,7 +469,7 @@ async function grade() {
 }
 // Tên nốt: Đô Rê Mi hoặc C D E (dùng chung khoá với app chính)
 const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], doremi: ['Đô', 'Đô#', 'Rê', 'Rê#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'] };
-let noteStyle = localStorage.getItem('hh.notenames') || 'doremi';
+let noteStyle = localStorage.getItem('hh.notenames') || 'abc';
 const noteName = m => { const r = Math.round(m); return NN[noteStyle].at(((r % 12) + 12) % 12) + (Math.floor(r / 12) - 1); };
 const col = s => s == null ? 'var(--dim)' : s >= 80 ? 'var(--acc)' : s >= 55 ? 'var(--warn)' : 'var(--bad)';
 function colorLine(i, r) {
