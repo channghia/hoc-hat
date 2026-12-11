@@ -407,15 +407,20 @@ async function startTest(i) {
   try { rec = new MediaRecorder(stream); rec.ondataavailable = e => e.data.size && recChunks.push(e.data); rec.start(); } catch { rec = null; }
   if (SR) {
     try {
-      recog = new SR(); recog.lang = DATA[lang].voice; recog.interimResults = false; recog.continuous = false; recog.maxAlternatives = 5;
-      recog.onresult = e => { heard = [...e.results[0]].map(a => a.transcript); };
+      // continuous: đọc nhiều phần có ngắt (う · す) hay đọc lặp (つ つ つ) thì máy vẫn nghe hết, không dừng sau phần đầu
+      recog = new SR(); recog.lang = DATA[lang].voice; recog.interimResults = false; recog.continuous = true; recog.maxAlternatives = 5;
+      recog.onresult = e => {
+        const rs = [...e.results].filter(r => r.isFinal !== false), n = Math.max(...rs.map(r => r.length), 1);
+        heard = Array.from({ length: n }, (_, a) => rs.map(r => r[Math.min(a, r.length - 1)].transcript).join(' ').trim()).filter(Boolean);
+        if (!heard.length) heard = null;
+      };
       recog.onerror = e => { recogErr = e.error; };
       recog.start();
     } catch (e) { recog = null; recogErr = 'start'; }
   }
-  $('panel').querySelector('.st').textContent = 'Đọc to: ' + item[0];
+  $('panel').querySelector('.st').textContent = motAm(item) ? 'Đọc to 2, 3 lần liền: ' + Array(3).fill(item[0]).join(' ') : 'Đọc to: ' + item[0];
   testing.t0 = performance.now();
-  const buf = new Float32Array(an.fftSize), maxT = 2200 + 600 * testing.units;
+  const buf = new Float32Array(an.fftSize), longer = motAm(item) || item[0].includes('·'), maxT = 2200 + 600 * testing.units + (longer ? 2000 : 0), quiet = longer ? 1200 : 750;
   let noise = 1, started = false, lastVoice = 0;
   const loop = () => {
     an.getFloatTimeDomainData(buf);
@@ -427,7 +432,7 @@ async function startTest(i) {
     frames.push({ t, r, f });
     if (f) { if (!started && frames.filter(x => x.f).length > 4) started = true; lastVoice = t; }
     const lv = $('panel').querySelector('.lv'); if (lv) lv.style.width = Math.min(100, r * 400) + '%';
-    if (t > maxT || (started && t - lastVoice > 750)) return stopTest();
+    if (t > maxT || (started && t - lastVoice > quiet)) return stopTest();
     raf = requestAnimationFrame(loop);
   };
   $('panel').querySelector('.st').insertAdjacentHTML('afterend', '<div class="meter"><div class="lv"></div></div>');
@@ -446,7 +451,7 @@ async function stopTest() {
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
   if (micSrc) { micSrc.disconnect(); micSrc = null; }
   if (recChunks.length) recURL = URL.createObjectURL(new Blob(recChunks, { type: rec.mimeType || 'audio/mp4' }));
-  const res = score(testing.item);
+  const res = await score(testing.item);
   const k = key(testing.i);
   if (res.total != null && (best[k] == null || res.total > best[k])) { best[k] = res.total; localStorage.setItem('pa.best', JSON.stringify(best)); }
   showResult(testing.item, res);
@@ -465,11 +470,45 @@ function normText(s) {
   s = s.toLowerCase().replace(/[·.,!?;:'"“”‘’。，！？、「」…\-]/g, ' ');
   return lang === 'en' ? s.split(/\s+/).filter(Boolean) : [...s.replace(/\s+/g, '')];
 }
-function textScore(item) {
+// Chữ chỉ một âm (つ, 吗...): máy nhận dạng hay bỏ qua, nên nhắc đọc lặp vài lần
+const motAm = item => lang !== 'en' && [...item[0].replace(/[\s·]/g, '')].length === 1;
+// Tiếng Nhật: đổi chữ máy nghe được (có thể ra kanji, vd 津, 通) về hiragana bằng kuromoji để so cách đọc
+let kuroP = null;
+function kuro() {
+  if (!kuroP) kuroP = new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = 'lib/kuromoji.js';
+    sc.onload = () => kuromoji.builder({ dicPath: 'lib/kuromoji-dict/' }).build((e, t) => e ? no(e) : ok(t));
+    sc.onerror = no; document.head.appendChild(sc);
+  }).catch(() => (kuroP = null));
+  return kuroP;
+}
+const hira = s => s.replace(/[\u30a1-\u30f6]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+async function kanaOf(text) {
+  const t = await kuro();
+  if (!t) return hira(text);
+  return hira(t.tokenize(text.normalize('NFKC')).map(w => w.reading && w.reading !== '*' ? w.reading : w.surface_form).join(''));
+}
+// Độ giống tốt nhất của t với một đoạn bất kỳ trong h (đọc lặp, có thêm chữ thừa vẫn được)
+function subScore(h, t) {
+  if (!t.length) return 0;
+  let best = 1 - lev(h, t) / Math.max(h.length, t.length, 1);
+  for (let L = Math.max(1, t.length - 1); L <= t.length + 1; L++) for (let i = 0; i + L <= h.length; i++) best = Math.max(best, 1 - lev(h.slice(i, i + L), t) / Math.max(L, t.length));
+  return best;
+}
+async function textScore(item) {
   if (!heard) return null;
-  const targets = [item[0], item[4]].filter(Boolean).map(normText);
+  let hs = heard;
+  if (lang === 'ja') hs = [...heard, ...(await Promise.all(heard.map(kanaOf)))];
+  // mục có nhiều phần (う · す): chấm từng phần, mỗi phần tìm trong cả câu máy nghe được
+  const variants = [item[0], item[4]].filter(Boolean), parts = variants.map(v => v.split('·').map(normText).filter(x => x.length));
   let bestS = 0, bestH = heard[0];
-  for (const h of heard) { const hn = normText(h); for (const t of targets) { const s = 1 - lev(hn, t) / Math.max(hn.length, t.length, 1); if (s > bestS) { bestS = s; bestH = h; } } }
+  for (const h of hs) {
+    const hn = normText(h);
+    for (const ps of parts) {
+      const sc = ps.length > 1 || motAm(item) ? ps.reduce((a, t) => a + subScore(hn, t), 0) / ps.length : 1 - lev(hn, ps[0]) / Math.max(hn.length, ps[0].length, 1);
+      if (sc > bestS) { bestS = sc; bestH = heard[hs.indexOf(h) % heard.length]; }
+    }
+  }
   return { score: Math.round(100 * Math.max(0, bestS)), heard: bestH };
 }
 
@@ -527,8 +566,8 @@ function toneScore(item) {
   return { syl, score: scored.length ? Math.round(mean(scored.map(s => s.miss ? 0 : s.sc))) : null, sandhi: spoken.some((t, k) => t !== tones[k]) };
 }
 
-function score(item) {
-  const text = textScore(item), tone = lang === 'zh' ? toneScore(item) : null;
+async function score(item) {
+  const text = await textScore(item), tone = lang === 'zh' ? toneScore(item) : null;
   let total = null;
   if (tone && tone.score != null && text) total = Math.round(tone.score * 0.6 + text.score * 0.4);
   else if (tone && tone.score != null) total = tone.score;
@@ -548,7 +587,7 @@ function showResult(item, res) {
     if (tone.sandhi) h += '<div class="st">Đã tính biến điệu: 2 thanh 3 liền nhau, chữ đầu đọc thanh 2.</div>';
   } else if (tone && tone.none) h += `<div class="st">${tone.none}</div>`;
   if (text) h += `<div class="row"><span>Máy nghe được</span><b style="color:${col(text.score)}">${text.score}</b></div><div class="heard" lang="${DATA[lang].voice}">${esc(text.heard)}</div>`;
-  else h += `<div class="st">${!SR ? 'Trình duyệt không có nhận dạng giọng nói, chỉ chấm được thanh điệu.' : recogErr === 'not-allowed' || recogErr === 'service-not-allowed' ? 'Nhận dạng giọng nói bị chặn. Bật Siri & Đọc chính tả trong Cài đặt rồi thử lại.' : recogErr === 'network' ? 'Nhận dạng giọng nói cần mạng.' : tone && tone.score != null ? 'Máy nhận dạng giọng nói không nghe ra chữ (hay gặp với chữ đơn, đọc ngắn), nên điểm chỉ tính theo thanh điệu.' : 'Máy không nhận ra chữ nào.'}${lang !== 'zh' ? ' Hãy nghe lại bản thu để tự so.' : ''}</div>`;
+  else h += `<div class="st">${!SR ? 'Trình duyệt không có nhận dạng giọng nói, chỉ chấm được thanh điệu.' : recogErr === 'not-allowed' || recogErr === 'service-not-allowed' ? 'Nhận dạng giọng nói bị chặn. Bật Siri & Đọc chính tả trong Cài đặt rồi thử lại.' : recogErr === 'network' ? 'Nhận dạng giọng nói cần mạng.' : tone && tone.score != null ? 'Máy nhận dạng giọng nói không nghe ra chữ (hay gặp với chữ đơn, đọc ngắn), nên điểm chỉ tính theo thanh điệu.' : motAm(item) ? 'Máy không nhận ra chữ nào. Chữ chỉ có một âm thì máy hay bỏ qua: đọc lặp 2, 3 lần liền, ví dụ ' + Array(3).fill(item[0]).join(' ') + '.' : item[0].includes('·') ? 'Máy không nhận ra chữ nào. Đọc từng phần, ngắt ngắn giữa các phần.' : 'Máy không nhận ra chữ nào.'}${lang !== 'zh' ? ' Hãy nghe lại bản thu để tự so.' : ''}</div>`;
   h += `<div class="acts">${recURL ? '<button class="act me">Nghe mình</button>' : ''}<button class="act ref">Nghe mẫu</button><button class="act again">Thu lại</button></div><button class="act close ghost">Đóng</button>`;
   showSheet(h);
   if (tone && tone.syl) drawTones(tone.syl);
