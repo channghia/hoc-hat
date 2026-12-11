@@ -419,7 +419,7 @@ $('rec').onclick = async () => {
   }
 };
 async function openMic() {
-  try { recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false, latency: 0 } }); return true; }
+  try { recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false } }); return true; }
   catch { hint('Không mở được micro. Cho phép Safari dùng micro rồi thử lại.', 1); return false; }
 }
 function startRecorder() {

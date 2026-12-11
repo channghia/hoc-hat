@@ -395,7 +395,7 @@ async function startTest(i) {
   testing = { i, item, t0: 0, units: lang === 'zh' ? zhTones(item).chars.length : Math.max(1, item[0].split(/[\s·]+/).filter(Boolean).length * (lang === 'en' ? 1 : 2)) };
   showSheet(`<div class="big">${esc(item[0])}</div><div class="st">Đang mở micro…</div><button class="act stop">Dừng</button>`);
   try {
-    if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false, latency: 0 } });
+    if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false } });
     if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; try { ac = new AC({ latencyHint: 'interactive' }); } catch (_) { ac = new AC(); } an = ac.createAnalyser(); an.fftSize = 2048; }
     if (micSrc) micSrc.disconnect();
     micSrc = ac.createMediaStreamSource(stream); micSrc.connect(an);

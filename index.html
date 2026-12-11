@@ -287,7 +287,7 @@ async function start(deviceId) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'NoMedia' };
     if (stream) stream.getTracks().forEach(t => t.stop());
     // Mặc định tắt hết lọc của máy (khử vọng, lọc ồn, tự chỉnh âm lượng, tách giọng) để giọng thu được nguyên vẹn như app Mac.
-    const c = { echoCancellation: $('aec').checked, noiseSuppression: $('ns').checked, autoGainControl: false, voiceIsolation: false, latency: 0 };
+    const c = { echoCancellation: $('aec').checked, noiseSuppression: $('ns').checked, autoGainControl: false, voiceIsolation: false };
     if (deviceId) c.deviceId = { exact: deviceId };
     try { stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
     catch (e) {
@@ -540,7 +540,13 @@ const fyin = (() => {
     }
     let tau = -1;
     for (let t = minTau; t < maxTau; t++) if (d[t] < 0.15) { while (t + 1 < maxTau && d[t + 1] < d[t]) t++; tau = t; break; }
-    if (tau < 1) return 0;
+    // Không có đáy nào dưới 0,15 (giọng hơi khàn/hơi thở, micro không qua lọc): lấy đáy sâu nhất nếu vẫn đủ rõ.
+    if (tau < 1) {
+      let best = 1; for (let t = minTau; t < maxTau; t++) if (d[t] < best) best = d[t];
+      const lim = Math.min(0.3, best * 1.3 + 0.02);   // đáy đầu tiên gần bằng đáy sâu nhất, tránh nhảy xuống quãng tám dưới
+      if (best < 0.3) for (let t = minTau; t < maxTau; t++) if (d[t] < lim) { while (t + 1 < maxTau && d[t + 1] < d[t]) t++; tau = t; break; }
+    }
+    if (tau < 1 || tau + 1 > maxTau) return 0;
     const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
     return sr / (den ? tau + (a - c) / (2 * den) : tau);
   };
@@ -548,9 +554,10 @@ const fyin = (() => {
 function detectPitch(buf, sr) {
   let rms = 0; for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
   rms = Math.sqrt(rms / buf.length);
-  if (rms < 0.01) return { rms, f: 0 };
+  if (rms < 0.003) return { rms, f: 0 };   // micro không tự chỉnh âm lượng nên giọng nhỏ hơn, hạ ngưỡng
   return { rms, f: fyin(buf, sr, FMIN, FMAX, 2048) };
 }
+let lastGood = null, pend = 0;
 const hist = [], cv = $('graph'), g = cv.getContext('2d');
 let center = 60, W = 0, H = 0;
 function sizeCanvas() {
@@ -568,7 +575,7 @@ function tick() {
   else if (rms < floorRms) floorRms = floorRms * 0.9 + rms * 0.1;
   else floorRms *= 1.0008;
   floorRms = Math.max(floorRms, 1e-4);
-  const useGate = $('gateOn').checked, voice = rms > Math.max(0.008, floorRms * (gateOpen ? 1.8 : 2.8));
+  const useGate = $('gateOn').checked, voice = rms > Math.max(0.004, floorRms * (gateOpen ? 1.8 : 2.8));
   if (useGate && !voice) f = 0;
   const want = !useGate || voice;
   if (want !== gateOpen) { gateOpen = want; gate.gain.setTargetAtTime(want ? 1 : 0.03, ctx.currentTime, want ? 0.004 : 0.08); }
@@ -578,6 +585,12 @@ function tick() {
   } else loudSince = 0;
   if (monitoring && !measuring) howlScan();
   const now = performance.now() / 1000;
+  // Lọc điểm nhảy lạc: một số đo cách số trước quá 1,5 cung chỉ được nhận khi khung kế tiếp cũng đo ra gần nó.
+  if (f > FMIN && f < FMAX) {
+    const m = 69 + 12 * Math.log2(f / 440);
+    if (lastGood && now - lastGood.t < 0.2 && Math.abs(m - lastGood.midi) > 3 && !(pend && Math.abs(m - pend) < 1)) { pend = m; f = 0; }
+    else { pend = 0; lastGood = { t: now, midi: m }; }
+  }
   if (f > FMIN && f < FMAX) {
     const midi = 69 + 12 * Math.log2(f / 440), r = Math.round(midi), c = Math.round((midi - r) * 100);
     $('note').textContent = NOTE[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
@@ -601,8 +614,16 @@ function draw(now) {
     g.beginPath(); g.moveTo(0, y(m)); g.lineTo(W, y(m)); g.stroke();
     if (nat) { g.fillStyle = '#6c7580'; g.fillText(NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1), 4, y(m) - 2); }
   }
-  g.fillStyle = '#4fc3a1';
-  for (const p of hist) g.fillRect(W - (now - p.t) / 6 * W - 2, y(p.midi) - 2, 4, 4);
+  // Nối các điểm liền nhau thành đường; chỉ ngắt khi lặng > 0,15 s hoặc nhảy > 1,5 cung.
+  g.strokeStyle = g.fillStyle = '#4fc3a1'; g.lineWidth = 3; g.lineJoin = g.lineCap = 'round';
+  g.beginPath(); let prev = null;
+  for (const p of hist) {
+    const x = W - (now - p.t) / 6 * W, yy = y(p.midi);
+    if (prev && p.t - prev.t < 0.15 && Math.abs(p.midi - prev.midi) < 3) g.lineTo(x, yy);
+    else { g.moveTo(x, yy); g.fillRect(x - 1.5, yy - 1.5, 3, 3); }
+    prev = p;
+  }
+  g.stroke();
 }
 
 // Thu âm: ghi thẳng luồng mic (Safari hay lỗi khi ghi qua MediaStreamDestination), ưu tiên mp4.
