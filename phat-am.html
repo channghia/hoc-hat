@@ -509,12 +509,21 @@ function toneScore(item) {
     if (!r) return { ch, exp, miss: true };
     const a = Math.floor(r.length * 0.12), seg = r.slice(a, r.length - a || undefined).map(x => x.s - base);
     const curve = [0, 1, 2, 3, 4].map(b => mean(seg.slice(Math.floor(b * seg.length / 5), Math.max(Math.floor(b * seg.length / 5) + 1, Math.floor((b + 1) * seg.length / 5)))));
-    if (!exp) return { ch, exp, seg };
+    if (!exp) {
+      // Thanh nhẹ: không có đường nét riêng, chỉ cần ngắn, nhẹ, không vút lên.
+      // Đọc một mình thì dưới khoảng 0,35 giây; đi sau chữ khác thì ngắn hơn chữ đứng trước.
+      const dur = r[r.length - 1].t - r[0].t, others = runs.filter((x, j) => j !== k && spoken[j]).map(x => x[x.length - 1].t - x[0].t);
+      const lim = others.length ? Math.max(180, 0.85 * median(others)) : 350;
+      const rise = curve[4] - curve[0];
+      let sc = dur <= lim ? 100 : Math.round(100 * Math.exp(-(dur - lim) / 450));
+      if (rise > 3) sc = Math.round(sc * Math.exp(-(rise - 3) / 3));
+      return { ch, exp, seg, sc, nheOk: sc >= 70, dai: dur > lim, len: Math.round(dur) };
+    }
     const c = classify(curve, isNaN(saved) && N < 3 ? 0 : 0.13); // lần đầu chưa biết giọng: chỉ xét hình dạng
     const sc = c.best === exp ? 100 : Math.round(100 * Math.exp(-(c.d[exp] - c.d[c.best]) / 1.5));
     return { ch, exp, seg, got: c.best, sc };
   });
-  const scored = syl.filter(s => s.exp);
+  const scored = syl.filter(s => s.exp || s.sc != null);
   return { syl, score: scored.length ? Math.round(mean(scored.map(s => s.miss ? 0 : s.sc))) : null, sandhi: spoken.some((t, k) => t !== tones[k]) };
 }
 
@@ -535,11 +544,11 @@ function showResult(item, res) {
   h += total != null ? `<div class="score" style="color:${col(total)}">${total}<small>/100</small></div>` : `<div class="st">Chưa chấm được</div>`;
   if (tone && tone.syl) {
     h += `<div class="row"><span>Thanh điệu</span><b style="color:${tone.score != null ? col(tone.score) : 'var(--dim)'}">${tone.score ?? '–'}</b></div>`;
-    h += `<canvas id="tc" height="110"></canvas><div class="tones">${tone.syl.map(s => `<span>${esc(s.ch)}<small>${!s.exp ? 'nhẹ' : s.miss ? 'thiếu' : s.got === s.exp ? '✓ ' + TN[s.exp] : 'cần ' + TN[s.exp] + ', nghe ' + TN[s.got]}</small></span>`).join('')}</div>`;
+    h += `<canvas id="tc" height="110"></canvas><div class="tones">${tone.syl.map(s => `<span>${esc(s.ch)}<small>${!s.exp ? (s.miss ? 'thiếu' : s.sc == null ? 'nhẹ' : s.nheOk ? '✓ nhẹ' : s.dai ? 'nhẹ: ngắn lại' : 'nhẹ: đừng lên giọng') : s.miss ? 'thiếu' : s.got === s.exp ? '✓ ' + TN[s.exp] : 'cần ' + TN[s.exp] + ', nghe ' + TN[s.got]}</small></span>`).join('')}</div>`;
     if (tone.sandhi) h += '<div class="st">Đã tính biến điệu: 2 thanh 3 liền nhau, chữ đầu đọc thanh 2.</div>';
   } else if (tone && tone.none) h += `<div class="st">${tone.none}</div>`;
   if (text) h += `<div class="row"><span>Máy nghe được</span><b style="color:${col(text.score)}">${text.score}</b></div><div class="heard" lang="${DATA[lang].voice}">${esc(text.heard)}</div>`;
-  else h += `<div class="st">${!SR ? 'Trình duyệt không có nhận dạng giọng nói, chỉ chấm được thanh điệu.' : recogErr === 'not-allowed' || recogErr === 'service-not-allowed' ? 'Nhận dạng giọng nói bị chặn. Bật Siri & Đọc chính tả trong Cài đặt rồi thử lại.' : recogErr === 'network' ? 'Nhận dạng giọng nói cần mạng.' : 'Máy không nhận ra chữ nào.'}${lang !== 'zh' ? ' Hãy nghe lại bản thu để tự so.' : ''}</div>`;
+  else h += `<div class="st">${!SR ? 'Trình duyệt không có nhận dạng giọng nói, chỉ chấm được thanh điệu.' : recogErr === 'not-allowed' || recogErr === 'service-not-allowed' ? 'Nhận dạng giọng nói bị chặn. Bật Siri & Đọc chính tả trong Cài đặt rồi thử lại.' : recogErr === 'network' ? 'Nhận dạng giọng nói cần mạng.' : tone && tone.score != null ? 'Máy nhận dạng giọng nói không nghe ra chữ (hay gặp với chữ đơn, đọc ngắn), nên điểm chỉ tính theo thanh điệu.' : 'Máy không nhận ra chữ nào.'}${lang !== 'zh' ? ' Hãy nghe lại bản thu để tự so.' : ''}</div>`;
   h += `<div class="acts">${recURL ? '<button class="act me">Nghe mình</button>' : ''}<button class="act ref">Nghe mẫu</button><button class="act again">Thu lại</button></div><button class="act close ghost">Đóng</button>`;
   showSheet(h);
   if (tone && tone.syl) drawTones(tone.syl);
