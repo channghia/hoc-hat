@@ -40,6 +40,10 @@
   .it .d i { font-style: normal; color: var(--warn); }
   .it .mic { flex: 0 0 44px; height: 44px; border-radius: 50%; background: #14161a; border: 1px solid var(--line); display: grid; place-items: center; padding: 0; position: relative; color: var(--acc); }
   .it .mic svg { width: 20px; height: 20px; color: var(--acc); }
+  .it.multi { align-items: stretch; }
+  .it .pw { display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; }
+  .it .pp { display: flex; align-items: center; gap: 8px; }
+  .it .pp .w { min-width: 56px; }
   .it .mic span { position: absolute; bottom: -6px; right: -6px; min-width: 22px; height: 18px; border-radius: 9px; background: var(--acc); color: #0c1512; font-size: 11px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
   .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; z-index: 9; }
   .sheet[hidden] { display: none; }
@@ -308,7 +312,16 @@ function speak(text, el) {
 const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5L6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
 const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const key = i => lang + '|' + sec + '|' + i;
+const key = (i, p) => lang + '|' + sec + '|' + i + (p != null ? '.' + p : '');
+// Mục có nhiều âm (う · す, 爸 · 怕): tách thành từng âm, mỗi âm thu và chấm riêng
+function partsOf(x) {
+  if (typeof x === 'string' || !x[0].includes('·')) return null;
+  const sp = v => (v || '').split('·').map(t => t.trim()), w = sp(x[0]), r = sp(x[1]), k = x[4] ? sp(x[4]) : [];
+  if (w.length < 2) return null;
+  return w.map((t, j) => [t, r.length === w.length ? r[j] : '', x[2], x[3], k.length === w.length ? k[j] : undefined].filter((v, n) => n < 4 || v));
+}
+const itemOf = (i, p) => p == null ? DATA[lang].secs[sec][i] : partsOf(DATA[lang].secs[sec][i])[p];
+const micBtn = (i, p) => `<button class="mic"${p != null ? ` data-p="${p}"` : ''} aria-label="Thu âm và chấm điểm">${MIC}${best[key(i, p)] != null ? `<span>${best[key(i, p)]}</span>` : ''}</button>`;
 
 function render() {
   const L = DATA[lang], names = Object.keys(L.secs);
@@ -317,9 +330,11 @@ function render() {
   $('secs').innerHTML = names.map(n => `<button data-s="${esc(n)}" class="${n === sec ? 'on' : ''}">${n}</button>`).join('');
   $('list').innerHTML = L.secs[sec].map((x, i) => typeof x === 'string'
     ? `<div class="tip">${x.slice(1)}</div>`
+    : partsOf(x) ? `<div class="it multi" data-i="${i}"><div class="pw">${partsOf(x).map((q, j) => `<div class="pp" data-p="${j}"><div class="w"><div class="t" lang="${L.voice}">${esc(q[0])}</div><div class="r">${esc(q[1])}</div></div>${micBtn(i, j)}</div>`).join('')}</div>
+       <div class="d"><i>${esc(x[2])}</i>${x[3] ? `<small>${esc(x[3])}</small>` : ''}</div></div>`
     : `<div class="it" data-i="${i}"><div class="w"><div class="t" lang="${L.voice}">${esc(x[0])}</div><div class="r">${esc(x[1])}</div></div>
        <div class="d"><i>${esc(x[2])}</i>${x[3] ? `<small>${esc(x[3])}</small>` : ''}</div>
-       <button class="mic" aria-label="Thu âm và chấm điểm">${MIC}${best[key(i)] != null ? `<span>${best[key(i)]}</span>` : ''}</button></div>`).join('');
+       ${micBtn(i)}</div>`).join('');
   $('list').scrollTop = 0;
   $('sayText').placeholder = L.ph;
   $('speed').classList.toggle('on', slow); $('speed').setAttribute('aria-pressed', slow);
@@ -330,8 +345,8 @@ $('langs').onclick = e => { const b = e.target.closest('button'); if (!b) return
 $('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return; sec = b.dataset.s; render(); b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); };
 $('list').onclick = e => {
   const it = e.target.closest('.it'); if (!it) return;
-  const i = +it.dataset.i;
-  if (e.target.closest('.mic')) startTest(i); else speak(DATA[lang].secs[sec][i][0], it);
+  const i = +it.dataset.i, pp = e.target.closest('.pp'), p = pp ? +pp.dataset.p : null;
+  if (e.target.closest('.mic')) startTest(i, p); else speak(itemOf(i, p)[0], pp || it);
 };
 $('speed').onclick = () => { slow = !slow; localStorage.setItem('pa.slow', slow ? '1' : '0'); render(); };
 $('say').onsubmit = e => { e.preventDefault(); $('sayText').blur(); speak($('sayText').value.trim()); };
@@ -388,11 +403,11 @@ function yin(buf, sr) {
 let micSrc;
 let ac, stream, an, rec, recChunks, recURL, frames, raf, recog, heard, recogErr, testing = null, stopTimer;
 
-async function startTest(i) {
+async function startTest(i, p = null) {
   if (testing) return stopTest();
-  const item = DATA[lang].secs[sec][i];
+  const item = itemOf(i, p);
   speechSynthesis?.cancel();
-  testing = { i, item, t0: 0, units: lang === 'zh' ? zhTones(item).chars.length : Math.max(1, item[0].split(/[\s·]+/).filter(Boolean).length * (lang === 'en' ? 1 : 2)) };
+  testing = { i, p, item, t0: 0, units: lang === 'zh' ? zhTones(item).chars.length : Math.max(1, item[0].split(/[\s·]+/).filter(Boolean).length * (lang === 'en' ? 1 : 2)) };
   showSheet(`<div class="big">${esc(item[0])}</div><div class="st">Đang mở micro…</div><button class="act stop">Dừng</button>`);
   try {
     if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false } });
@@ -452,7 +467,7 @@ async function stopTest() {
   if (micSrc) { micSrc.disconnect(); micSrc = null; }
   if (recChunks.length) recURL = URL.createObjectURL(new Blob(recChunks, { type: rec.mimeType || 'audio/mp4' }));
   const res = await score(testing.item);
-  const k = key(testing.i);
+  const k = key(testing.i, testing.p);
   if (res.total != null && (best[k] == null || res.total > best[k])) { best[k] = res.total; localStorage.setItem('pa.best', JSON.stringify(best)); }
   showResult(testing.item, res);
   testing = null;
@@ -621,9 +636,9 @@ $('panel').onclick = e => {
   else if (b.classList.contains('close')) { if (testing) stopTest(); $('sheet').hidden = true; }
   else if (b.classList.contains('me')) new Audio(recURL).play();
   else if (b.classList.contains('ref')) speak($('panel').querySelector('.big').textContent);
-  else if (b.classList.contains('again')) startTest(lastItem);
+  else if (b.classList.contains('again')) startTest(...lastItem);
 };
-const _start = startTest; startTest = i => { lastItem = i; return _start(i); };
+const _start = startTest; startTest = (i, p = null) => { lastItem = [i, p]; return _start(i, p); };
 render();
 </script>
 </body>
