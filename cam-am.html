@@ -408,15 +408,30 @@ function findAllStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
   return all.map(c => ({ t0: c.s * hop, t1: (c.s + c.L) * hop, sd: c.sd, drift: c.drift, score: c.score, base: c.base, vot: c.vot }));
 }
 const findStable = tr => findAllStable(tr)[0] || null;
+// Cao độ đại diện = chỗ tập trung nhiều điểm nhất (mode), không phải trung bình/trung vị:
+// đếm số điểm trong cửa sổ ±MODE_W cent quanh từng điểm, lấy điểm có nhiều hàng xóm nhất,
+// rồi lấy trung bình các điểm nằm trong ±MODE_W cent quanh đó. Phần vọt, trượt không kéo lệch.
+const MODE_W = 15;
+function modeHz(v) {
+  const c = v.map(f => 1200 * Math.log2(f / A4)).sort((a, b) => a - b);
+  let best = 0, bi = 0, j0 = 0, j1 = 0;
+  for (let i = 0; i < c.length; i++) {
+    while (c[j0] < c[i] - MODE_W) j0++;
+    while (j1 < c.length && c[j1] <= c[i] + MODE_W) j1++;
+    if (j1 - j0 > best) { best = j1 - j0; bi = i; }
+  }
+  let s = 0, n = 0; for (const x of c) if (Math.abs(x - c[bi]) <= MODE_W) { s += x; n++; }
+  return A4 * Math.pow(2, s / n / 1200);
+}
 function statsIn(tr, t0, t1) {
   const { f0, hop } = tr, a = Math.max(0, Math.floor(t0 / hop)), b = Math.min(f0.length, Math.ceil(t1 / hop));
   const v = []; for (let i = a; i < b; i++) if (f0[i] > 0) v.push(f0[i]);
   if (v.length < 3) return null;
   v.sort((p, q) => p - q);
-  const hz = v[v.length >> 1], m = hzMidi(hz);
+  const hz = modeHz(v), m = hzMidi(hz), hzMed = v[v.length >> 1];
   const cs = v.map(f => 1200 * Math.log2(f / hz));
   const sd = Math.sqrt(cs.reduce((p, c) => p + c * c, 0) / cs.length);
-  return { hz, midi: Math.round(m), cent: (m - Math.round(m)) * 100, sd };
+  return { hz, midi: Math.round(m), cent: (m - Math.round(m)) * 100, sd, hzMed, nGan: v.filter(f => Math.abs(1200 * Math.log2(f / hz)) <= MODE_W).length, n: v.length };
 }
 // vọt lố đầu nốt: đỉnh lệch trong 200 ms đầu của đoạn có giọng chứa vùng chọn, so với thân nốt
 function overshoot(tr, t0, hz) {
@@ -439,7 +454,7 @@ function measure(tr, t0, t1, cand) {
   const ref = midiHz(st.midi);
   const enter = hz => { for (let k = k0; k + 5 <= f0.length; k++) { let ok = true; for (let q = k; q < k + 5; q++) if (!(f0[q] > 0) || Math.abs(1200 * Math.log2(f0[q] / hz)) > 10) { ok = false; break; } if (ok) return Math.round((k - k0) * hop * 1000); if (k > b) break; } return null; };
   const os = overshoot(tr, t0, st.hz);
-  return { not: midiName(st.midi), hz: +st.hz.toFixed(2), cent: +st.cent.toFixed(1), rung: +st.sd.toFixed(1), troi: +drift.toFixed(1),
+  return { not: midiName(st.midi), hz: +st.hz.toFixed(2), cent: +st.cent.toFixed(1), cent_trung_vi: +(1200 * Math.log2(st.hzMed / midiHz(st.midi))).toFixed(1), diem_gan_mode: `${st.nGan}/${st.n}`, rung: +st.sd.toFixed(1), troi: +drift.toFixed(1),
     dai: +(t1 - t0).toFixed(2), diem: cand ? +cand.score.toFixed(2) : null, bat_dau_giong_s: +(k0 * hop).toFixed(2),
     vao_on_dinh_ms: enter(st.hz), vao_10cent_not_chuan_ms: Math.abs(st.cent) <= 10 ? enter(ref) : null, vot: Math.round(os.c) };
 }
@@ -584,7 +599,7 @@ function autoFind(next) {
     L.cands = findAllStable(L.tr);
     if (window.NhatKy) {
       const all = L.cands.map(c => measure(L.tr, c.t0, c.t1, c)).filter(Boolean);
-      NhatKy.ghi('đo', `Điểm = rung + 0,5×trôi + 4×(0,35÷dài) + ${W_VOT}×|vọt|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
+      NhatKy.ghi('đo', `Cao độ đoạn = trung bình các điểm trong ±${MODE_W} cent quanh chỗ tập trung nhiều điểm nhất. Điểm = rung + 0,5×trôi + 4×(0,35÷dài) + ${W_VOT}×|vọt|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
         all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c rung ${d.rung} vọt ${fmtCent(d.vot)}c dài ${d.dai}s điểm ${d.diem} lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
     }
   }
