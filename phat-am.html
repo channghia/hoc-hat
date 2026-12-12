@@ -44,7 +44,19 @@
   .it .pw { display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; }
   .it .pp { display: flex; align-items: center; gap: 8px; }
   .it .pp .w { min-width: 56px; }
-  .it.multi.cau { flex-direction: column; }
+  .it.multi.cau { flex-direction: column; gap: 6px; cursor: default; }
+  .it.cau .buoc { font-size: 13px; font-weight: 700; color: var(--dim); display: flex; align-items: center; gap: 8px; }
+  .it.cau .buoc small { font-weight: 400; }
+  .it.cau .hv { font-size: 12px; color: var(--warn); }
+  .it.cau .caRow { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .it.cau .mic.ca { flex: 0 0 auto; width: auto; border-radius: 22px; padding: 0 14px; gap: 6px; grid-auto-flow: column; }
+  .it.cau .mic.ca b { font-size: 14px; }
+  .it.cau .ngBtn { font: inherit; font-size: 13px; padding: 4px 10px; min-height: 0; border: 1px solid var(--line); border-radius: 14px; background: transparent; color: var(--acc); }
+  .it.cau .ng { font-size: 15px; display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 6px; }
+  .it.cau .ng[hidden] { display: none; }
+  .it.cau .ng .ch { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .it.cau .ng .ch span b { font-size: 18px; } .it.cau .ng .ch span small { color: var(--warn); margin: 0 3px; }
+  .it.cau .ng .cauNg { font-weight: 600; } .it.cau .ng .note { color: var(--dim); font-size: 13px; }
   .it.multi.cau .pw { flex-direction: row; flex-wrap: wrap; gap: 6px 12px; }
   .it.multi.cau .pp { border: 1px solid var(--line); border-radius: var(--r, 6px); padding: 4px 4px 4px 10px; }
   .it .mic span { position: absolute; bottom: -6px; right: -6px; min-width: 22px; height: 18px; border-radius: 9px; background: var(--acc); color: #0c1512; font-size: 11px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
@@ -328,6 +340,19 @@ function partsOf(x) {
 const itemOf = (i, p) => p == null ? DATA[lang].secs[sec][i] : partsOf(DATA[lang].secs[sec][i])[p];
 const micBtn = (i, p) => `<button class="mic"${p != null ? ` data-p="${p}"` : ''} aria-label="Thu âm và chấm điểm">${MIC}${best[key(i, p)] != null ? `<span>${best[key(i, p)]}</span>` : ''}</button>`;
 
+// Một câu lời bài: bước 1 đọc từng chữ, bước 2 đọc cả câu, bước 3 xem nghĩa từng chữ và cả câu
+function theCau(x, i, L) {
+  const ps = partsOf(x) || [x], dat = ps.filter((_, j) => (best[key(i, ps.length > 1 ? j : null)] ?? -1) >= 70).length;
+  const ca = best[key(i)];
+  return `<div class="it multi cau" data-i="${i}">
+    <div class="buoc">1. Đọc từng chữ <small>${ps.length > 1 ? `đạt ${dat}/${ps.length} chữ (từ 70 điểm)` : ''}</small></div>
+    <div class="pw">${ps.length > 1 ? ps.map((q, j) => `<div class="pp" data-p="${j}"><div class="w"><div class="t" lang="${L.voice}">${esc(q[0])}</div><div class="r">${esc(q[1])}</div>${x.hv && x.hv[j] ? `<div class="hv">${esc(x.hv[j])}</div>` : ''}</div>${micBtn(i, j)}</div>`).join('') : ''}</div>
+    <div class="buoc">2. Đọc cả câu</div>
+    <div class="caRow"><div class="d"><i>${esc(x[2])}</i></div><button class="mic ca" aria-label="Đọc cả câu và chấm">${MIC}<b>Cả câu</b>${ca != null ? `<span>${ca}</span>` : ''}</button></div>
+    <div class="buoc">3. Hiểu nghĩa <button class="ngBtn">${x.ngHien ? 'Ẩn nghĩa' : 'Xem nghĩa'}</button></div>
+    <div class="ng" lang="vi"${x.ngHien ? '' : ' hidden'}>${x.ngHtml || ''}</div>
+  </div>`;
+}
 function render() {
   const L = DATA[lang], names = Object.keys(L.secs);
   if (!names.includes(sec)) sec = names[0];
@@ -335,7 +360,8 @@ function render() {
   $('secs').innerHTML = names.map(n => `<button data-s="${esc(n)}" class="${n === sec ? 'on' : ''}">${n}</button>`).join('');
   $('list').innerHTML = L.secs[sec].map((x, i) => typeof x === 'string'
     ? `<div class="tip">${x.slice(1)}</div>`
-    : partsOf(x) ? `<div class="it multi${x.cau ? ' cau' : ''}" data-i="${i}"><div class="pw">${partsOf(x).map((q, j) => `<div class="pp" data-p="${j}"><div class="w"><div class="t" lang="${L.voice}">${esc(q[0])}</div><div class="r">${esc(q[1])}</div></div>${micBtn(i, j)}</div>`).join('')}</div>
+    : x.cau ? theCau(x, i, L)
+    : partsOf(x) ? `<div class="it multi" data-i="${i}"><div class="pw">${partsOf(x).map((q, j) => `<div class="pp" data-p="${j}"><div class="w"><div class="t" lang="${L.voice}">${esc(q[0])}</div><div class="r">${esc(q[1])}</div></div>${micBtn(i, j)}</div>`).join('')}</div>
        <div class="d"><i>${esc(x[2])}</i>${x[3] ? `<small>${esc(x[3])}</small>` : ''}</div></div>`
     : `<div class="it" data-i="${i}"><div class="w"><div class="t" lang="${L.voice}">${esc(x[0])}</div><div class="r">${esc(x[1])}</div></div>
        <div class="d"><i>${esc(x[2])}</i>${x[3] ? `<small>${esc(x[3])}</small>` : ''}</div>
@@ -351,6 +377,8 @@ $('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 $('list').onclick = e => {
   const it = e.target.closest('.it'); if (!it) return;
   const i = +it.dataset.i, pp = e.target.closest('.pp'), p = pp ? +pp.dataset.p : null;
+  if (e.target.closest('.ngBtn')) { xemNghia(i, it); return; }
+  if (e.target.closest('.ng') || (it.classList.contains('cau') && !pp && !e.target.closest('.caRow'))) return;
   if (e.target.closest('.mic')) startTest(i, p); else { const x = itemOf(i, p); speak(p == null && x.cau ? x.goc : x[0], pp || it); }
 };
 $('speed').onclick = () => { slow = !slow; localStorage.setItem('pa.slow', slow ? '1' : '0'); render(); };
@@ -658,6 +686,7 @@ async function napBaiPhatAm(id) {
     $('warn').textContent = 'Đang chuẩn bị lời bài...';
     let ph = async () => '', chu = t => t;
     if (s.lang === 'zh') {
+      try { HV = await (await fetch('lib/han-viet.json')).json(); } catch (e) { console.warn(e); }
       if (!window.pinyinPro) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'lib/pinyin-pro.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
       chu = t => t.replace(/[^\u4e00-\u9fff]+/g, ' ').trim();   // chỉ giữ chữ Hán để khớp từng chữ với pinyin khi chấm thanh điệu
       ph = async t => pinyinPro.pinyin(chu(t).replace(/ /g, ''));
@@ -671,13 +700,69 @@ async function napBaiPhatAm(id) {
       const ws = tu(t), ps = await Promise.all(ws.map(w => ph(w)));
       const pa = s.pa && s.pa[i] || (s.lang === 'zh' ? ps.join(' ') : ''), dong = t + (pa ? ' / ' + pa : '');   // "văn bản gốc / phiên âm"
       const it = ws.length > 1 ? [ws.join(' · '), ps.join(' · '), dong, s.tr && s.tr[i] ? s.tr[i] : ''] : [chu(t), await ph(t), dong, s.tr && s.tr[i] ? s.tr[i] : ''];
-      it.cau = true; it.goc = t; return it;
+      it.cau = true; it.goc = t; it.cac = ws; it.pyNum = s.lang === 'zh' ? ws.map(w => pinyinPro.pinyin(w, { toneType: 'num' })) : null;
+      if (s.lang === 'zh') it.hv = ws.map((w, j) => hanViet(w, it.pyNum[j]));
+      return it;
     }));
     const name = 'Bài: ' + s.title;
-    L.secs = { [name]: ['!Lời bài <b>' + esc(s.title) + '</b>. Mỗi câu chia thành từng chữ: bấm một chữ để nghe máy đọc, bấm micro cạnh chữ đó để đọc theo và chấm riêng chữ ấy. Bấm dòng chữ cả câu bên dưới để nghe cả câu.', ...items], ...L.secs };
+    L.secs = { [name]: ['!Lời bài <b>' + esc(s.title) + '</b>. Mỗi câu học theo 3 bước: <b>1.</b> đọc từng chữ (bấm chữ để nghe, bấm micro để đọc theo và chấm), <b>2.</b> đọc cả câu (bấm dòng câu để nghe, bấm Cả câu để đọc và chấm), <b>3.</b> xem nghĩa từng chữ và cả câu. Chữ nhỏ màu cam dưới pinyin là âm Hán Việt.', ...items], ...L.secs };
     lang = s.lang; sec = name; $('warn').textContent = ''; render();
   } catch (e) { $('warn').textContent = 'Không đọc được bài: ' + (e.message || e); }
 }
+// Âm Hán Việt từng chữ (danh sách Hán Việt theo pinyin của Phong Phan, MIT; chữ giản thể tra qua chữ phồn thể bằng bảng của OpenCC, Apache-2.0)
+let HV = null;
+function hanViet(ch, pyNum) {
+  const e = HV && HV[ch]; if (!e) return '';
+  const k = String(pyNum || '').replace(/ü|v/g, 'u:').replace(/0$/, '5');
+  return e[k] || e['*'] || Object.values(e)[0] || '';
+}
+// Nghĩa tiếng Việt: dịch ngay trên máy bằng trình dịch có sẵn của Chrome (Chrome 138 trở lên trên máy tính), không gửi lời đi đâu
+const NGHIA = JSON.parse(localStorage.getItem('pa.nghia') || '{}');
+const trinhDich = {};
+async function dich(texts, from, onTai) {
+  const can = texts.filter(t => NGHIA[from + '|' + t] == null);
+  if (can.length) {
+    if (!('Translator' in self)) throw new Error('khong-co');
+    const opt = { sourceLanguage: from, targetLanguage: 'vi' };
+    if (!trinhDich[from]) {
+      const av = await Translator.availability(opt);
+      if (av === 'unavailable') throw new Error('khong-co');
+      trinhDich[from] = Translator.create({ ...opt, monitor(m) { m.addEventListener('downloadprogress', e => onTai(e.loaded)); } });
+    }
+    let td; try { td = await trinhDich[from]; } catch (e) { delete trinhDich[from]; throw e; }
+    for (const t of can) NGHIA[from + '|' + t] = (await td.translate(t)).trim();
+    try { localStorage.setItem('pa.nghia', JSON.stringify(NGHIA)); } catch (_) {}
+  }
+  return texts.map(t => NGHIA[from + '|' + t]);
+}
+async function xemNghia(i, el) {
+  const x = DATA[lang].secs[sec][i];
+  if (x.ngHien) { x.ngHien = false; render1(i); return; }
+  x.ngHien = true;
+  const box = el.querySelector('.ng'); box.hidden = false; el.querySelector('.ngBtn').textContent = 'Ẩn nghĩa';
+  if (x.ngHtml) { box.innerHTML = x.ngHtml; return; }
+  const cac = x.cac || [x[0]];
+  // từ ghép (theo từ điển của trình duyệt) để có nghĩa theo ngữ cảnh
+  const seg = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter(lang, { granularity: 'word' }).segment(x.goc)].filter(w => w.isWordLike).map(w => w.segment) : [];
+  const ghep = lang === 'zh' ? seg.filter(w => [...w].length > 1) : [];
+  const ve = (ngChu, ngGhep, ngCau, note) => `<div class="ch">${cac.map((c, j) => `<span><b lang="${DATA[lang].voice}">${esc(c)}</b>${x.hv && x.hv[j] ? `<small>${esc(x.hv[j])}</small>` : ' '}${ngChu[j] ? '· ' + esc(ngChu[j]) : ''}</span>`).join('')}</div>`
+    + (ghep.length && ngGhep.length ? `<div class="ch">${ghep.map((w, j) => `<span><b lang="${DATA[lang].voice}">${esc(w)}</b> · ${esc(ngGhep[j] || '')}</span>`).join('')}</div>` : '')
+    + (ngCau ? `<div class="cauNg">Cả câu: ${esc(ngCau)}</div>` : '')
+    + `<div class="note">${esc(note)}</div>`;
+  // hiện ngay âm Hán Việt, nghĩa điền vào khi dịch xong
+  box.innerHTML = ve([], [], x[3] || '', 'Đang dịch...');
+  const cham = setTimeout(() => { if (!x.ngHtml) box.innerHTML = ve([], [], x[3] || '', 'Vẫn đang tải bộ dịch vào máy. Lần đầu có thể mất vài phút; Chrome cần máy đủ mạnh và còn khoảng 22 GB trống mới tải được.'); }, 25000);
+  try {
+    const all = await dich([...cac, ...ghep, ...(x[3] ? [] : [x.goc])], lang, p => { box.innerHTML = ve([], [], x[3] || '', `Đang tải bộ dịch ${{ zh: 'Trung', ja: 'Nhật', ko: 'Hàn', en: 'Anh' }[lang]} → Việt vào máy (chỉ lần đầu): ${Math.round(p * 100)}%`); });
+    x.ngHtml = ve(all.slice(0, cac.length), all.slice(cac.length, cac.length + ghep.length), x[3] || all[all.length - 1], 'Nghĩa do máy dịch ngay trên máy này, chỉ để tham khảo; một chữ đứng riêng có thể khác nghĩa khi ghép thành từ.');
+    box.innerHTML = x.ngHtml;
+  } catch (e) {
+    if (e.message === 'khong-co') { x.ngHtml = ve([], [], x[3] || '', 'Trình duyệt này chưa dịch được ngay trên máy (cần Chrome 138 trở lên trên máy tính). Hiện chỉ có âm Hán Việt.'); box.innerHTML = x.ngHtml; }
+    else box.innerHTML = ve([], [], x[3] || '', 'Chưa dịch được: ' + (e.message || e) + '. Bấm Ẩn nghĩa rồi Xem nghĩa để thử lại.');
+  } finally { clearTimeout(cham); }
+}
+// Vẽ lại một câu, giữ chỗ cuộn
+function render1(i) { const st = $('list').scrollTop; render(); $('list').scrollTop = st; }
 { const id = new URLSearchParams(location.search).get('bai'); if (id) napBaiPhatAm(id); }
 </script>
 </body>
