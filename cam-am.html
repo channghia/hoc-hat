@@ -381,54 +381,56 @@ async function yinTrack(data, sr, onProg) {
 // điểm = lệch TB tuyệt đối so với nốt chuẩn + rung + 0,5 × trôi + 4 × (0,35 ÷ độ dài) + W_VOT × |vọt lố đầu nốt| (cent); thấp là tốt
 // lệch TB tuyệt đối = trung bình |cent của từng điểm − nốt chuẩn|; nốt chuẩn = Nốt đích nếu đã chọn, không thì nốt gần nhất
 const W_VOT = 0.1;
-// quét TOÀN BỘ bản ghi: mỗi nốt ngân cho một ứng viên tốt nhất, xếp theo độ ổn định
-// Chỉ nhận khúc có ít nhất BAND_PCT số điểm nằm trong ±BAND cent quanh một nốt chuẩn
-// (nốt đích nếu đã chọn, không thì nốt gần nhất). Nốt ngân không có khúc nào như vậy bị loại.
-const BAND = 15, BAND_PCT = 0.9;
-function findAllStable(tr, refMidi = null, band = BAND, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
-  const { f0, rms, hop, thr } = tr, n = f0.length;
-  const ok = new Uint8Array(n);
-  for (let i = 0; i < n; i++) ok[i] = f0[i] > 0 && rms[i] > thr * 3 ? 1 : 0;
-  const mn = Math.ceil(minLen / hop), mx = Math.round(maxLen / hop), cut = Math.round(trim / hop);
-  const all = [], loai = [];
+// Quét TOÀN BỘ bản ghi, lấy TRỌN từng vùng ổn định (không cắt mẩu nhỏ):
+// vùng = chuỗi khung liền nhau cùng một nốt chuẩn, cao độ trong ±BAND cent quanh nốt đó
+// (nốt đích nếu đã chọn, không thì nốt gần nhất). Cho phép lọt tối đa GAP khung (30 ms) lệch/mất tiếng
+// liền nhau và tổng số khung lệch ≤ (1 − BAND_PCT). Vùng phải dài ≥ minLen. Nốt ngân không có vùng nào như vậy bị loại.
+const BAND = 15, BAND_PCT = 0.9, GAP = 3;
+function findAllStable(tr, refMidi = null, band = BAND, minLen = 0.35) {
+  const { f0, rms, hop, thr } = tr, n = f0.length, mn = Math.ceil(minLen / hop), bw = band == null ? 50 : band;
+  const midi = new Float32Array(n), voiced = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { voiced[i] = f0[i] > 0 && rms[i] > thr * 3 ? 1 : 0; if (voiced[i]) midi[i] = hzMidi(f0[i]); }
+  const noteOf = i => refMidi != null ? refMidi : Math.round(midi[i]);
+  const good = (i, nt) => voiced[i] && Math.abs(midi[i] - nt) * 100 <= bw;
+  const all = [], used = new Uint8Array(n);
+  for (let k = 0; k < n; k++) {
+    if (!voiced[k]) continue;
+    const nt = noteOf(k); if (!good(k, nt)) continue;
+    let last = k, run = 0;
+    for (let j = k + 1; j < n; j++) {
+      if (good(j, nt)) { last = j; run = 0; } else if (++run > GAP) break;
+    }
+    const L = last - k + 1;
+    let bad = 0; for (let q = k; q <= last; q++) if (!good(q, nt)) bad++;
+    if (L >= mn && bad <= (1 - BAND_PCT) * L) {
+      const c = []; for (let q = k; q <= last; q++) if (voiced[q]) c.push(midi[q] * 100);
+      const m = c.reduce((p, v) => p + v, 0) / c.length, sd = Math.sqrt(c.reduce((p, v) => p + (v - m) ** 2, 0) / c.length);
+      const h = c.length >> 1; let m1 = 0, m2 = 0; for (let q = 0; q < h; q++) m1 += c[q]; for (let q = h; q < c.length; q++) m2 += c[q];
+      const drift = Math.abs(m1 / h - m2 / (c.length - h));
+      let lech = 0; for (const x of c) lech += Math.abs(x - nt * 100); lech /= c.length;
+      all.push({ s: k, L, sd, drift, lech, nt, score: lech + sd + 0.5 * drift + 4 * (mn / L) });
+      for (let q = k; q <= last; q++) used[q] = 1;
+    }
+    k = last;
+  }
+  // nốt ngân (chuỗi khung có giọng ≥ minLen) không chứa vùng nào được nhận → ghi lý do loại
+  const loai = [];
   for (let i = 0; i < n;) {
-    if (!ok[i]) { i++; continue; }
-    let j = i; while (j < n && ok[j]) j++;
-    // cắt tiếp chỗ nhảy nốt (lệch > 60 cent so với khung trước)
-    let a = i;
-    for (let k = i + 1; k <= j; k++) {
-      if (k === j || Math.abs(1200 * Math.log2(f0[k] / f0[k - 1])) > 60) {
-        const s0 = a + cut, s1 = k - cut;
-        if (s1 - s0 >= mn) {
-          let best = null;
-          const lens = [...new Set([mn, Math.floor((mn + Math.min(mx, s1 - s0)) / 2), Math.min(mx, s1 - s0)])];
-          for (const L of lens) for (let s = s0; s + L <= s1; s += 2) {
-            const c = []; for (let q = s; q < s + L; q++) c.push(1200 * Math.log2(f0[q] / A4));
-            const m = c.reduce((p, v) => p + v, 0) / L;
-            const sd = Math.sqrt(c.reduce((p, v) => p + (v - m) ** 2, 0) / L);
-            const h = L >> 1; let m1 = 0, m2 = 0; for (let q = 0; q < h; q++) m1 += c[q]; for (let q = h; q < L; q++) m2 += c[q];
-            const drift = Math.abs(m1 / h - m2 / (L - h));
-            const ref = refMidi != null ? (refMidi - 69) * 100 : Math.round(m / 100) * 100;
-            let lech = 0, trong = 0; for (const x of c) { lech += Math.abs(x - ref); if (Math.abs(x - ref) <= band) trong++; } lech /= L;
-            if (band != null && trong < BAND_PCT * L) continue;
-            const score = lech + sd + 0.5 * drift + 4 * (mn / L);
-            if (!best || score < best.score) best = { score, s, L, sd, drift, lech };
-          }
-          if (best) all.push(best);
-          else {
-            const v = []; for (let q = s0; q < s1; q++) v.push(f0[q]); const vt = voteNote(v);
-            const rm = refMidi != null ? refMidi : vt.midi, cr = 1200 * Math.log2(vt.hz / midiHz(rm));
-            loai.push({ t0: s0 * hop, t1: s1 * hop, not: midiName(vt.midi), cent: vt.cent, so_voi: midiName(rm), cent_so_voi: cr });
-          }
-        }
-        a = k;
+    if (!voiced[i]) { i++; continue; }
+    let j = i; while (j < n && (voiced[j] || (j + 1 < n && voiced[j + 1] && !voiced[j]))) j++;
+    if (j - i >= mn) {
+      let hit = false; for (let q = i; q < j; q++) if (used[q]) { hit = true; break; }
+      if (!hit) {
+        const v = []; for (let q = i; q < j; q++) if (voiced[q]) v.push(f0[q]); const vt = voteNote(v);
+        const rm = refMidi != null ? refMidi : vt.midi, cr = 1200 * Math.log2(vt.hz / midiHz(rm));
+        loai.push({ t0: i * hop, t1: j * hop, not: midiName(vt.midi), cent: vt.cent, so_voi: midiName(rm), cent_so_voi: cr });
       }
     }
     i = j;
   }
-  // phạt vọt lố ở đầu đoạn được cắt (100 ms đầu) so với cao độ của đoạn
+  // phạt vọt lố ở đầu vùng (100 ms đầu) so với cao độ của vùng
   for (const c of all) {
-    const v = []; for (let q = c.s; q < c.s + c.L; q++) v.push(f0[q]); v.sort((x, y) => x - y);
+    const v = []; for (let q = c.s; q < c.s + c.L; q++) if (f0[q] > 0) v.push(f0[q]); v.sort((x, y) => x - y);
     c.vot = headOver(tr, c.s * hop, (c.s + c.L) * hop, v[v.length >> 1]);
     c.base = c.score; c.score += W_VOT * Math.abs(c.vot);
   }
@@ -655,7 +657,7 @@ function autoFind(next) {
     L.cands = findAllStable(L.tr, L.refMidi);
     if (window.NhatKy) {
       const all = L.cands.map(c => measure(L.tr, c.t0, c.t1, c, L.refMidi)).filter(Boolean);
-      NhatKy.ghi('đo', `Cao độ đoạn = nốt có nhiều điểm (±50 cent) nhất, cent = trung vị các điểm thuộc nốt đó. Chỉ nhận khúc có ≥${BAND_PCT * 100}% điểm trong ±${BAND} cent quanh nốt chuẩn. Nốt chuẩn = ${L.refMidi == null ? 'nốt gần nhất' : midiName(L.refMidi) + ' (nốt đích)'}. Điểm = lệch TB tuyệt đối + rung + 0,5×trôi + 4×(0,35÷dài) + ${W_VOT}×|vọt đầu đoạn (100 ms đầu)|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
+      NhatKy.ghi('đo', `Cao độ đoạn = nốt có nhiều điểm (±50 cent) nhất, cent = trung vị các điểm thuộc nốt đó. Lấy trọn vùng liền nhau nằm trong ±${BAND} cent quanh nốt chuẩn (lọt tối đa ${GAP * 10} ms, ≥${BAND_PCT * 100}% khung trong dải, dài ≥ 0,35 s). Nốt chuẩn = ${L.refMidi == null ? 'nốt gần nhất' : midiName(L.refMidi) + ' (nốt đích)'}. Điểm = lệch TB tuyệt đối + rung + 0,5×trôi + 4×(0,35÷dài) + ${W_VOT}×|vọt đầu đoạn (100 ms đầu)|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
         all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c lệch TB ${d.lech_tb} rung ${d.rung} vọt ${fmtCent(d.vot)}c dài ${d.dai}s điểm ${d.diem} lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
       const lo = L.cands.loai || [];
       if (lo.length) NhatKy.ghi('đo', `Loại ${lo.length} nốt ngân không có khúc ≥ 0,35 s nằm trong ±${BAND} cent: ` + lo.map(x => `${x.t0.toFixed(1)}s ${x.not} ${fmtCent(x.cent)}c (so với ${x.so_voi}: ${fmtCent(x.cent_so_voi)}c, ${Math.abs(x.cent_so_voi) > BAND ? 'lệch quá ' + BAND + ' cent' : 'giữa nốt đúng nhưng dao động, không đủ 0,35 s liền trong ±' + BAND})`).join('; '), { loai: lo });
