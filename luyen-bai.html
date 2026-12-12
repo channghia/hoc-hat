@@ -368,7 +368,7 @@ function frame() {
       lastNow = now;
       document.querySelectorAll('.ln.now').forEach(x => x.classList.remove('now'));
       const el = document.querySelector(`.ln[data-i="${now}"]`);
-      if (el) { el.classList.add('now'); if (!au.paused && segEnd == null) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      if (el) { el.classList.add('now'); if (!au.paused && segEnd == null) { const box = $('lines'), r = el.getBoundingClientRect(), b = box.getBoundingClientRect(); box.scrollBy({ top: r.top - b.top - (b.height - r.height) / 2, behavior: 'smooth' }); } }
     }
   }
   requestAnimationFrame(frame);

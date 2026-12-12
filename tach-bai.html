@@ -177,6 +177,7 @@ import { tachBai, backend, daCoMoHinh as coDemucs, DUNG_LUONG_MB } from './lib/t
 import { tachKy, hoTroKy, daCoMoHinhKy, DUNG_LUONG_KY_MB } from './lib/tach-ky.js';
 import { chepLoi, TEN_NGON_NGU, chonNgonNgu, daCoMoHinh as coWhisper, dungLuongMB } from './lib/chep-loi.js';
 import { docLrc, dongLoi, amDoc, canLoi } from './lib/can-loi.js';
+import { doCaoDo } from './lib/cao-do.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const fmt = t => { t = Math.max(0, Math.floor(t)); const s = t % 60; return Math.floor(t / 60) + ':' + (s < 10 ? '0' : '') + s; };
@@ -399,7 +400,7 @@ async function run() {
     const sep = await (ky ? tachKy : tachBai)(file, (ph, p) => { $('sepNote').textContent = '(' + PHASE[ph] + ', ' + (ky ? 'Roformer, WebGPU' : 'Demucs, ' + backend()) + ')'; setStep('sep', p); });
     times.sep = performance.now() - t; t = performance.now();
     setStep('pitch', 0);
-    const midi = await pitchTrack(sep.giong16k, p => setStep('pitch', p));
+    const midi = await doCaoDo(sep.giong16k, p => setStep('pitch', p));
     times.pitch = performance.now() - t; t = performance.now();
     const size = $('model').value, refText = $('ref').value.trim(), lrc = docLrc(refText);
     let lang = $('lang').value || (refText ? chonNgonNgu(refText) || '' : ''), raw, src, khop = null, asr = { auto: !$('lang').value, conf: null };
@@ -573,6 +574,11 @@ $('lyr').addEventListener('click', e => {
   }
 });
 
+// Cuộn riêng khung lời cho dòng đang hát nằm giữa khung, không kéo cả trang theo
+function cuonTrong(box, el) {
+  const r = el.getBoundingClientRect(), b = box.getBoundingClientRect();
+  box.scrollBy({ top: r.top - b.top - (b.height - r.height) / 2, behavior: 'smooth' });
+}
 function renderLyrics() {
   if (editing) {
     $('lyr').innerHTML = '<p class="note edHint">Sửa chữ và thời điểm (phút:giây). Bấm ⏱ để lấy thời điểm đang phát, ＋ thêm câu, ✕ xoá câu. Dòng bắt đầu bằng ♪ là đoạn nhạc; dòng "có tiếng hát, máy chưa nghe ra lời" thì gõ lời vào thay. Nghe thấy sáo, kèn lẫn trong giọng ở đoạn ca sĩ không hát: bấm nút ♪ Nhạc ở dòng đó (hoặc bấm ＋ thêm một dòng ở đầu đoạn rồi bấm ♪ Nhạc), bấm Xong là cả đoạn tới dòng sau được trả về nhạc nền. Gõ dấu # thay cho ♪ cũng được. Bấm Xong để tính lại nốt và cập nhật file tải về.</p>'
@@ -656,7 +662,9 @@ function draw() {
   // đường cao độ
   g.strokeStyle = '#075784'; g.lineWidth = 2 * d; g.lineJoin = 'round'; g.beginPath();
   let pen = false;
-  for (let i = i0; i < i1; i++) { const v = R.midi[i]; if (isNaN(v)) { pen = false; continue; } const x = X(i / 100), y = Y(v); if (pen) g.lineTo(x, y); else g.moveTo(x, y); pen = true; }
+  // nối qua chỗ hụt ngắn (dưới 0,15 giây, lệch dưới 2 nửa cung) để đường liền mạch
+  let li = -99, lv = 0;
+  for (let i = i0; i < i1; i++) { const v = R.midi[i]; if (isNaN(v)) continue; const x = X(i / 100), y = Y(v); if (i - li <= 15 && Math.abs(v - lv) < 2) g.lineTo(x, y); else g.moveTo(x, y); li = i; lv = v; }
   g.stroke();
   if (empty) { g.fillStyle = '#9AAAB6'; g.font = `${13 * d}px system-ui, sans-serif`; g.textAlign = 'center'; g.fillText('Đoạn này không có giọng hát', W / 2, H / 2 - 10 * d); g.textAlign = 'start'; }
   // vạch phát
@@ -667,7 +675,7 @@ function draw() {
     lastCur = cur;
     document.querySelectorAll('.ln.cur').forEach(e => e.classList.remove('cur'));
     const el = cur >= 0 && $('lyr').children[cur];
-    if (el) { el.classList.add('cur'); if (!aG.paused) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    if (el) { el.classList.add('cur'); if (!aG.paused) cuonTrong($('lyr'), el); }
   }
 }
 window.__show = show; // để thử

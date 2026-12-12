@@ -502,7 +502,11 @@ function draw(now) {
       let k = 0, hi = BAI.caoDo.length - 1; while (k < hi) { const md = (k + hi + 1) >> 1; if (BAI.caoDo[md][0] <= mt) k = md; else hi = md - 1; }
       if (Math.abs(BAI.caoDo[k][0] - mt) < 0.5) center += (BAI.caoDo[k][1] - center) * 0.03;
     }
-    for (const [t, m] of BAI.caoDo) { if (t < mt - 6) continue; if (t > mt) break; g.fillRect(W - (mt - t) / 6 * W - 2, y(m) - 1.5, 4, 3); }
+    // vẽ thành đường liền như đường của mình, nối qua chỗ hụt dưới 0,15 giây
+    g.strokeStyle = 'rgba(154,91,11,.5)'; g.lineWidth = 4; g.lineJoin = g.lineCap = 'round'; g.beginPath();
+    let lt = -9, lm = 0;
+    for (const [t, m] of BAI.caoDo) { if (t < mt - 6) continue; if (t > mt) break; const x = W - (mt - t) / 6 * W; if (t - lt < 0.15 && Math.abs(m - lm) < 2) g.lineTo(x, y(m)); else { g.moveTo(x, y(m)); g.lineTo(x + 0.1, y(m)); } lt = t; lm = m; }
+    g.stroke();
   }
   g.fillStyle = '#075784';
   // Vẽ thành đường liền: nối hai điểm liên tiếp nếu cách nhau dưới 0,15 s và không nhảy quá 2 nửa cung.
