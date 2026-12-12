@@ -82,7 +82,7 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
 .it { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--r); padding: 4px 6px; font-size: 13px; }
 .it .nm { flex: 1; } .it button { min-height: 32px; padding: 0 8px; } .it select { min-height: 32px; }
 .it .del { color: var(--bad); border-color: transparent; }
-#toast { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: #fff; padding: 8px 14px; border-radius: var(--r); font-size: 14px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+#toast { position: fixed; left: 50%; top: max(56px, calc(env(safe-area-inset-top) + 48px)); transform: translateX(-50%); background: var(--text); color: #fff; padding: 8px 14px; border-radius: var(--r); font-size: 14px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
 #toast.show { opacity: 1; }
 @media (max-height: 640px) { #rNote { font-size: 26px; } button { min-height: 34px; } }
 </style>
@@ -359,12 +359,13 @@ async function yinTrack(data, sr, onProg) {
   return { f0, rms, hop: YHOP / YSR, thr };
 }
 // đoạn liên tục có giọng, rung ít nhất, ưu tiên đoạn dài (giống script Python)
-function findStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
+// quét TOÀN BỘ bản ghi: mỗi nốt ngân cho một ứng viên tốt nhất, xếp theo độ ổn định
+function findAllStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
   const { f0, rms, hop, thr } = tr, n = f0.length;
   const ok = new Uint8Array(n);
   for (let i = 0; i < n; i++) ok[i] = f0[i] > 0 && rms[i] > thr * 3 ? 1 : 0;
   const mn = Math.ceil(minLen / hop), mx = Math.round(maxLen / hop), cut = Math.round(trim / hop);
-  let best = null;
+  const all = [];
   for (let i = 0; i < n;) {
     if (!ok[i]) { i++; continue; }
     let j = i; while (j < n && ok[j]) j++;
@@ -374,6 +375,7 @@ function findStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
       if (k === j || Math.abs(1200 * Math.log2(f0[k] / f0[k - 1])) > 60) {
         const s0 = a + cut, s1 = k - cut;
         if (s1 - s0 >= mn) {
+          let best = null;
           const lens = [...new Set([mn, Math.floor((mn + Math.min(mx, s1 - s0)) / 2), Math.min(mx, s1 - s0)])];
           for (const L of lens) for (let s = s0; s + L <= s1; s += 2) {
             const c = []; for (let q = s; q < s + L; q++) c.push(1200 * Math.log2(f0[q] / A4));
@@ -384,15 +386,17 @@ function findStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
             const score = sd + 0.5 * drift + 4 * (mn / L);
             if (!best || score < best.score) best = { score, s, L, sd, drift };
           }
+          if (best) all.push(best);
         }
         a = k;
       }
     }
     i = j;
   }
-  if (!best) return null;
-  return { t0: best.s * hop, t1: (best.s + best.L) * hop };
+  all.sort((p, q) => p.score - q.score);
+  return all.map(c => ({ t0: c.s * hop, t1: (c.s + c.L) * hop, sd: c.sd }));
 }
+const findStable = tr => findAllStable(tr)[0] || null;
 function statsIn(tr, t0, t1) {
   const { f0, hop } = tr, a = Math.max(0, Math.floor(t0 / hop)), b = Math.min(f0.length, Math.ceil(t1 / hop));
   const v = []; for (let i = a; i < b; i++) if (f0[i] > 0) v.push(f0[i]);
@@ -450,6 +454,7 @@ function draw(playT) {
       }
     }
   }
+  if (L.cands) { g2.fillStyle = 'rgba(30,142,90,.55)'; const hh = Math.round(6 * (window.devicePixelRatio || 1)); for (const c of L.cands) g2.fillRect(X(c.t0), 0, Math.max(2, X(c.t1) - X(c.t0)), hh); }
   if (L.s1 > L.s0) { g2.fillStyle = '#075784'; g2.fillRect(X(L.s0) - 1, 0, 2, H); g2.fillRect(X(L.s1) - 1, 0, 2, H); }
   if (playT != null) { g2.fillStyle = '#B42318'; g2.fillRect(X(playT), 0, 2, H); }
 }
@@ -512,7 +517,8 @@ $('target').onchange = onSel;
 
 async function loadAudio(data, sr, name) {
   stopAll();
-  Object.assign(L, { data, sr, name, tr: null, s0: 0, s1: 0, st: null });
+  Object.assign(L, { data, sr, name, tr: null, s0: 0, s1: 0, st: null, cands: null, ci: 0 });
+  $('btnAuto').textContent = 'Tự tìm đoạn ổn định';
   $('fileName').textContent = name; $('waveHint').hidden = true; $('btnAuto').disabled = true;
   setView(0, data.length / sr); onSel();
   $('rInfo').textContent = 'Đang dò cao độ…';
@@ -520,14 +526,18 @@ async function loadAudio(data, sr, name) {
   $('btnAuto').disabled = false; $('rInfo').textContent = 'Kéo chọn đoạn hoặc bấm Tự tìm';
   autoFind();
 }
-function autoFind() {
+function autoFind(next) {
   if (!L.tr) return;
-  const r = findStable(L.tr);
-  if (!r) { toast('Không thấy đoạn ngân ổn định ≥ 0.35 s. Hãy kéo chọn tay.'); return; }
+  if (!L.cands) L.cands = findAllStable(L.tr);
+  if (!L.cands.length) { toast('Không thấy đoạn ngân ổn định ≥ 0.35 s trong cả bản ghi. Hãy kéo chọn tay.'); return; }
+  L.ci = next ? (L.ci + 1) % L.cands.length : 0;
+  const r = L.cands[L.ci];
   L.s0 = r.t0; L.s1 = r.t1; $('target').value = 'auto';
-  const w = r.t1 - r.t0; setView(r.t0 - w * 2, r.t1 + w * 2); onSel();
+  setView(0, L.data.length / L.sr); onSel();       // giữ nguyên toàn bộ bản ghi trên màn hình
+  $('btnAuto').textContent = `Đoạn ổn định ${L.ci + 1}/${L.cands.length} ›`;
+  toast(`Quét cả ${(L.data.length / L.sr).toFixed(1)} s: ${L.cands.length} nốt ngân. Bấm tiếp để xem đoạn kế.`);
 }
-$('btnAuto').onclick = autoFind;
+$('btnAuto').onclick = () => autoFind(L.cands && L.cands.length > 0);
 $('btnFile').onclick = () => { ac(); $('fileIn').click(); };
 $('fileIn').onchange = async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
