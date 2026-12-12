@@ -1,0 +1,123 @@
+/* Giao diện chung cho app học hát, tông màu theo PDF Studio:
+   nền sáng, chữ navy, màu nhấn xanh thép, viền mảnh, bo góc nhỏ.
+   Nạp SAU khối <style> của từng trang để ghi đè. */
+:root {
+  --bg: #F7F9FB; --card: #FFFFFF; --line: #D5DEE7; --panel: #EDF1F5;
+  --text: #163C56; --dim: #556D7E; --mute: #9AAAB6;
+  --acc: #075784; --acc-2: #06466B; --acc-soft: #E6F0F6; --on-acc: #FFFFFF;
+  --warn: #9A5B0B; --warn-soft: #FCF4DF; --bad: #B42318; --bad-soft: #FDECEA;
+  --navy: #163C56; --r: 6px;
+  color-scheme: light;
+}
+body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', -apple-system, system-ui, 'Noto Sans', sans-serif; }
+
+/* Thanh đầu trang trải hết bề ngang, nền trắng, viền dưới */
+#app > header, .view > header {
+  margin: calc(-1 * max(10px, env(safe-area-inset-top))) calc(-1 * max(14px, env(safe-area-inset-right))) 0 calc(-1 * max(14px, env(safe-area-inset-left)));
+  padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left));
+  background: var(--card); border-bottom: 1px solid var(--line); min-height: 60px;
+}
+header b { font-weight: 600; letter-spacing: -.005em; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand i { width: 30px; height: 30px; border-radius: 4px; background: var(--navy); display: grid; place-items: center; }
+.brand i svg { width: 18px; height: 18px; }
+
+/* Chuyển trang: Bài hát · Phòng thu · Phát âm */
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; background: var(--panel); padding: 3px; border-radius: var(--r); flex: 0 0 auto; }
+.tabs a { min-height: 40px; display: grid; place-items: center; border-radius: 4px; color: var(--dim); text-decoration: none; font-size: 14px; font-weight: 600; }
+.tabs a[aria-current] { background: var(--card); color: var(--acc); box-shadow: 0 1px 2px rgba(22,60,86,.15); }
+header:has(~ .tabs) > a.icon:first-child, header:has(~ .tabs) #songsLink { display: none; }
+
+/* Nút chung */
+button { border-radius: var(--r); }
+.icon { border-radius: var(--r); background: var(--card); border-color: var(--line); color: var(--text); }
+.icon:active, .ctl:active, button:active { filter: brightness(.96); }
+.primary, #go { background: var(--acc); color: var(--on-acc); border-radius: var(--r); }
+.primary.sec { background: var(--card); color: var(--text); border: 1px solid var(--line); }
+.ctl { background: var(--card); border: 1px solid var(--line); color: var(--text); border-radius: var(--r); }
+.ctl.on { background: var(--acc-soft); color: var(--acc); border-color: var(--acc); }
+.ctl.rec { background: var(--bad); color: #fff; border-color: var(--bad); }
+.ctl:disabled { opacity: .4; }
+#play { background: var(--acc); color: var(--on-acc); }
+.ghost { color: var(--dim) !important; }
+input[type=range] { accent-color: var(--acc); }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+
+/* Bảng trượt từ dưới */
+.sheet, #sheet { background: rgba(22,60,86,.35); }
+.panel, #panel { background: var(--card); border-radius: 10px 10px 0 0; box-shadow: 0 -4px 20px rgba(22,60,86,.12); }
+#panel h3 button, .panel h3 button { background: var(--acc); color: var(--on-acc); }
+.panel canvas { background: var(--bg); border: 1px solid var(--line); border-radius: var(--r); }
+.panel .acts button, .panel .menu button, .act { background: var(--panel); color: var(--text); }
+.panel .acts .pri, .act.again, .act.stop { background: var(--acc); color: var(--on-acc); }
+.act.ghost { background: transparent; color: var(--dim); }
+.bars .t, .meter { background: var(--panel); }
+.panel .heard { background: var(--bg); border: 1px solid var(--line); }
+
+/* ---------- Phòng thu (index.html) ---------- */
+#graphBox { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); }
+#meter { background: var(--panel); }
+#mark { background: var(--navy); }
+#needle { opacity: .5; }
+#msg.warn { color: var(--warn); background: var(--warn-soft); border-radius: var(--r); }
+#msg button { background: var(--card); color: var(--warn); border: 1px solid #E8D3A6; }
+#gear circle { fill: var(--card); }
+#recCount { background: var(--acc); color: var(--on-acc); }
+.r select, .r input[type=file] { background: var(--card); color: var(--text); border-color: var(--line); border-radius: var(--r); }
+.r .b, .it button { background: var(--panel); color: var(--text); }
+.r .b.on, .it button.on { background: var(--acc); color: var(--on-acc); }
+.it { background: var(--card); border-color: var(--line); border-radius: var(--r); }
+.it button.del { background: transparent; color: var(--bad); }
+
+/* ---------- Bài hát (luyen-bai.html) ---------- */
+.song { border-radius: var(--r); }
+#add input, #add textarea, #proc input#pTitle, #proc select { background: var(--card); border-radius: var(--r); }
+.lyrEdit { background: var(--card); color: var(--text); border-radius: var(--r); }
+#pSteps li.done { color: var(--acc); }
+/* Danh sách lời: hàng phẳng như bảng, không còn từng thẻ kiểu app học từ */
+#lines { gap: 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 0; }
+.ln { background: transparent; border: 0; border-bottom: 1px solid var(--panel); border-radius: 0; padding: 8px 12px; }
+.ln:last-child { border-bottom: 0; }
+.ln.now { background: var(--acc-soft); }
+.ln.sel { box-shadow: inset 0 0 0 2px var(--acc); }
+.tk .s { color: var(--text); }
+.tk .p { color: var(--acc); }
+.tr { color: var(--dim); font-style: italic; }
+.tk.g { background: rgba(7,87,132,.12); } .tk.y { background: rgba(154,91,11,.16); } .tk.r { background: rgba(180,35,24,.16); }
+#opts button { border-radius: var(--r); border-color: var(--line); color: var(--dim); background: var(--card); }
+#opts button.on { border-color: var(--acc); color: var(--acc); background: var(--acc-soft); }
+#hint.warn { color: var(--warn); }
+
+/* Ô lời khi hát: khung navy nổi bật, câu đang hát to, câu tiếp mờ hơn, nốt nằm trên chữ */
+#kara { --text: #FFFFFF; --dim: #A9BDCC; --acc: #8FC9EC; --warn: #F2C46B;
+  background: var(--navy); border: 0; border-radius: 8px; padding: 14px 16px; gap: 10px; color: var(--text); }
+#kNow .tk .s { font-size: 30px; font-weight: 600; }
+#kNext .tk .s { font-size: 19px; }
+#kNow .lbl, #kNext .lbl { text-transform: uppercase; letter-spacing: .08em; font-size: 10.5px; font-weight: 600; }
+#kProg { background: rgba(255,255,255,.18); }
+#kara .tk .nt { color: var(--warn); font-size: 12px; }
+/* Khi đang hát, ô lời là trọng tâm; danh sách lời thu gọn lại */
+#song:has(#kara:not([hidden])) #lines { flex: 0 1 34%; }
+#song:has(#kara:not([hidden])) #kara { flex: 1 0 auto; justify-content: center; }
+
+#sync { background: var(--card); border-radius: 10px 10px 0 0; box-shadow: 0 -4px 20px rgba(22,60,86,.15); }
+#syncTap { background: var(--acc); color: var(--on-acc); }
+#sync .row button { background: var(--panel); }
+
+/* ---------- Phát âm (phat-am.html) ---------- */
+#speed { border-radius: var(--r); background: var(--card); border-color: var(--line); }
+#speed.on { background: var(--acc-soft); color: var(--acc); border-color: var(--acc); }
+#songsLink { background: var(--acc); color: var(--on-acc); border-radius: var(--r); }
+#langs { background: var(--panel); border-radius: var(--r); padding: 3px; gap: 2px; }
+#langs button { border-radius: 4px; }
+#langs button.on { background: var(--card); color: var(--acc); box-shadow: 0 1px 2px rgba(22,60,86,.15); }
+#secs button { border-radius: var(--r); background: var(--card); }
+#secs button.on { border-color: var(--acc); color: var(--acc); background: var(--acc-soft); }
+.tip { background: var(--warn-soft); color: #5E4310; border: 1px solid #F0DDB0; border-radius: var(--r); }
+.tip b { color: #3F2C08; }
+.it .r { color: var(--acc); }
+.it .d i { color: var(--warn); }
+.it .mic { background: var(--acc-soft); border-color: transparent; border-radius: var(--r); }
+.it .mic span { background: var(--acc); color: var(--on-acc); }
+#say input { background: var(--card); border-radius: var(--r); }
+#say button { background: var(--acc); color: var(--on-acc); }
