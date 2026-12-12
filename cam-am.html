@@ -382,12 +382,15 @@ async function yinTrack(data, sr, onProg) {
 // lệch TB tuyệt đối = trung bình |cent của từng điểm − nốt chuẩn|; nốt chuẩn = Nốt đích nếu đã chọn, không thì nốt gần nhất
 const W_VOT = 0.1;
 // quét TOÀN BỘ bản ghi: mỗi nốt ngân cho một ứng viên tốt nhất, xếp theo độ ổn định
-function findAllStable(tr, refMidi = null, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
+// Chỉ nhận khúc có ít nhất BAND_PCT số điểm nằm trong ±BAND cent quanh một nốt chuẩn
+// (nốt đích nếu đã chọn, không thì nốt gần nhất). Nốt ngân không có khúc nào như vậy bị loại.
+const BAND = 15, BAND_PCT = 0.9;
+function findAllStable(tr, refMidi = null, band = BAND, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
   const { f0, rms, hop, thr } = tr, n = f0.length;
   const ok = new Uint8Array(n);
   for (let i = 0; i < n; i++) ok[i] = f0[i] > 0 && rms[i] > thr * 3 ? 1 : 0;
   const mn = Math.ceil(minLen / hop), mx = Math.round(maxLen / hop), cut = Math.round(trim / hop);
-  const all = [];
+  const all = [], loai = [];
   for (let i = 0; i < n;) {
     if (!ok[i]) { i++; continue; }
     let j = i; while (j < n && ok[j]) j++;
@@ -406,11 +409,17 @@ function findAllStable(tr, refMidi = null, minLen = 0.35, maxLen = 1.5, trim = 0
             const h = L >> 1; let m1 = 0, m2 = 0; for (let q = 0; q < h; q++) m1 += c[q]; for (let q = h; q < L; q++) m2 += c[q];
             const drift = Math.abs(m1 / h - m2 / (L - h));
             const ref = refMidi != null ? (refMidi - 69) * 100 : Math.round(m / 100) * 100;
-            let lech = 0; for (const x of c) lech += Math.abs(x - ref); lech /= L;
+            let lech = 0, trong = 0; for (const x of c) { lech += Math.abs(x - ref); if (Math.abs(x - ref) <= band) trong++; } lech /= L;
+            if (band != null && trong < BAND_PCT * L) continue;
             const score = lech + sd + 0.5 * drift + 4 * (mn / L);
             if (!best || score < best.score) best = { score, s, L, sd, drift, lech };
           }
           if (best) all.push(best);
+          else {
+            const v = []; for (let q = s0; q < s1; q++) v.push(f0[q]); const vt = voteNote(v);
+            const rm = refMidi != null ? refMidi : vt.midi, cr = 1200 * Math.log2(vt.hz / midiHz(rm));
+            loai.push({ t0: s0 * hop, t1: s1 * hop, not: midiName(vt.midi), cent: vt.cent, so_voi: midiName(rm), cent_so_voi: cr });
+          }
         }
         a = k;
       }
@@ -424,9 +433,11 @@ function findAllStable(tr, refMidi = null, minLen = 0.35, maxLen = 1.5, trim = 0
     c.base = c.score; c.score += W_VOT * Math.abs(c.vot);
   }
   all.sort((p, q) => p.score - q.score);
-  return all.map(c => ({ t0: c.s * hop, t1: (c.s + c.L) * hop, sd: c.sd, drift: c.drift, score: c.score, base: c.base, vot: c.vot, lech: c.lech }));
+  const out = all.map(c => ({ t0: c.s * hop, t1: (c.s + c.L) * hop, sd: c.sd, drift: c.drift, score: c.score, base: c.base, vot: c.vot, lech: c.lech }));
+  out.loai = loai;
+  return out;
 }
-const findStable = tr => findAllStable(tr)[0] || null;
+const findStable = tr => findAllStable(tr, null, null)[0] || null;   // dò nốt cho file mẫu: không lọc ±15
 // Cao độ đại diện: bỏ phiếu theo nốt. Mỗi điểm cao độ thuộc về nốt chuẩn gần nó nhất (±50 cent).
 // Nốt nào có nhiều điểm nhất là nốt của đoạn; độ lệch cent = trung vị các điểm thuộc nốt đó.
 // Phần vọt, trượt sang nốt khác không được tính vào độ lệch.
@@ -622,18 +633,20 @@ function autoFind(next) {
     L.cands = findAllStable(L.tr, L.refMidi);
     if (window.NhatKy) {
       const all = L.cands.map(c => measure(L.tr, c.t0, c.t1, c, L.refMidi)).filter(Boolean);
-      NhatKy.ghi('đo', `Cao độ đoạn = nốt có nhiều điểm (±50 cent) nhất, cent = trung vị các điểm thuộc nốt đó. Nốt chuẩn = ${L.refMidi == null ? 'nốt gần nhất' : midiName(L.refMidi) + ' (nốt đích)'}. Điểm = lệch TB tuyệt đối + rung + 0,5×trôi + 4×(0,35÷dài) + ${W_VOT}×|vọt|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
+      NhatKy.ghi('đo', `Cao độ đoạn = nốt có nhiều điểm (±50 cent) nhất, cent = trung vị các điểm thuộc nốt đó. Chỉ nhận khúc có ≥${BAND_PCT * 100}% điểm trong ±${BAND} cent quanh nốt chuẩn. Nốt chuẩn = ${L.refMidi == null ? 'nốt gần nhất' : midiName(L.refMidi) + ' (nốt đích)'}. Điểm = lệch TB tuyệt đối + rung + 0,5×trôi + 4×(0,35÷dài) + ${W_VOT}×|vọt|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
         all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c lệch TB ${d.lech_tb} rung ${d.rung} vọt ${fmtCent(d.vot)}c dài ${d.dai}s điểm ${d.diem} lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
+      const lo = L.cands.loai || [];
+      if (lo.length) NhatKy.ghi('đo', `Loại ${lo.length} nốt ngân không có khúc ≥ 0,35 s nằm trong ±${BAND} cent: ` + lo.map(x => `${x.t0.toFixed(1)}s ${x.not} ${fmtCent(x.cent)}c (so với ${x.so_voi}: ${fmtCent(x.cent_so_voi)}c, ${Math.abs(x.cent_so_voi) > BAND ? 'lệch quá ' + BAND + ' cent' : 'giữa nốt đúng nhưng dao động, không đủ 0,35 s liền trong ±' + BAND})`).join('; '), { loai: lo });
     }
   }
-  if (!L.cands.length) { toast('Không thấy đoạn ngân ổn định ≥ 0.35 s trong cả bản ghi. Hãy kéo chọn tay.'); return; }
+  if (!L.cands.length) { toast(`Không có khúc nào ≥ 0,35 s nằm trong ±${BAND} cent của ${L.refMidi == null ? 'một nốt chuẩn' : midiName(L.refMidi)} (${(L.cands.loai || []).length} nốt ngân bị loại). Hãy kéo chọn tay.`); L.cands = null; return; }
   L.ci = next ? (L.ci + 1) % L.cands.length : 0;
   const r = L.cands[L.ci];
   L.s0 = r.t0; L.s1 = r.t1;
   setView(0, L.data.length / L.sr); onSel();       // giữ nguyên toàn bộ bản ghi trên màn hình
   $('btnAuto').textContent = `Đoạn ổn định ${L.ci + 1}/${L.cands.length} ›`;
   ghiDo('đo', `Xem đoạn ${L.ci + 1}/${L.cands.length} (${r.t0.toFixed(2)}–${r.t1.toFixed(2)} s)`, measure(L.tr, r.t0, r.t1, r, L.refMidi));
-  toast(`Quét cả ${(L.data.length / L.sr).toFixed(1)} s: ${L.cands.length} nốt ngân. Bấm tiếp để xem đoạn kế.`);
+  toast(`Quét cả ${(L.data.length / L.sr).toFixed(1)} s: nhận ${L.cands.length} đoạn trong ±${BAND} cent, loại ${(L.cands.loai || []).length}. Bấm tiếp để xem đoạn kế.`);
 }
 $('btnAuto').onclick = () => autoFind(L.cands && L.cands.length > 0);
 $('btnFile').onclick = () => { ac(); $('fileIn').click(); };
