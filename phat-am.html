@@ -44,6 +44,9 @@
   .it .pw { display: flex; flex-direction: column; gap: 8px; flex: 0 0 auto; }
   .it .pp { display: flex; align-items: center; gap: 8px; }
   .it .pp .w { min-width: 56px; }
+  .it.multi.cau { flex-direction: column; }
+  .it.multi.cau .pw { flex-direction: row; flex-wrap: wrap; gap: 6px 12px; }
+  .it.multi.cau .pp { border: 1px solid var(--line); border-radius: var(--r, 6px); padding: 4px 4px 4px 10px; }
   .it .mic span { position: absolute; bottom: -6px; right: -6px; min-width: 22px; height: 18px; border-radius: 9px; background: var(--acc); color: #0c1512; font-size: 11px; font-weight: 700; display: grid; place-items: center; padding: 0 4px; }
   .sheet { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; z-index: 9; }
   .sheet[hidden] { display: none; }
@@ -332,7 +335,7 @@ function render() {
   $('secs').innerHTML = names.map(n => `<button data-s="${esc(n)}" class="${n === sec ? 'on' : ''}">${n}</button>`).join('');
   $('list').innerHTML = L.secs[sec].map((x, i) => typeof x === 'string'
     ? `<div class="tip">${x.slice(1)}</div>`
-    : partsOf(x) ? `<div class="it multi" data-i="${i}"><div class="pw">${partsOf(x).map((q, j) => `<div class="pp" data-p="${j}"><div class="w"><div class="t" lang="${L.voice}">${esc(q[0])}</div><div class="r">${esc(q[1])}</div></div>${micBtn(i, j)}</div>`).join('')}</div>
+    : partsOf(x) ? `<div class="it multi${x.cau ? ' cau' : ''}" data-i="${i}"><div class="pw">${partsOf(x).map((q, j) => `<div class="pp" data-p="${j}"><div class="w"><div class="t" lang="${L.voice}">${esc(q[0])}</div><div class="r">${esc(q[1])}</div></div>${micBtn(i, j)}</div>`).join('')}</div>
        <div class="d"><i>${esc(x[2])}</i>${x[3] ? `<small>${esc(x[3])}</small>` : ''}</div></div>`
     : `<div class="it" data-i="${i}"><div class="w"><div class="t" lang="${L.voice}">${esc(x[0])}</div><div class="r">${esc(x[1])}</div></div>
        <div class="d"><i>${esc(x[2])}</i>${x[3] ? `<small>${esc(x[3])}</small>` : ''}</div>
@@ -348,7 +351,7 @@ $('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return;
 $('list').onclick = e => {
   const it = e.target.closest('.it'); if (!it) return;
   const i = +it.dataset.i, pp = e.target.closest('.pp'), p = pp ? +pp.dataset.p : null;
-  if (e.target.closest('.mic')) startTest(i, p); else speak(itemOf(i, p)[0], pp || it);
+  if (e.target.closest('.mic')) startTest(i, p); else { const x = itemOf(i, p); speak(p == null && x.cau ? x[2] : x[0], pp || it); }
 };
 $('speed').onclick = () => { slow = !slow; localStorage.setItem('pa.slow', slow ? '1' : '0'); render(); };
 $('say').onsubmit = e => { e.preventDefault(); $('sayText').blur(); speak($('sayText').value.trim()); };
@@ -660,9 +663,17 @@ async function napBaiPhatAm(id) {
       ph = async t => pinyinPro.pinyin(chu(t).replace(/ /g, ''));
     } else if (s.lang === 'ja') ph = t => kanaOf(t);
     const cau = (s.lines || []).map((t, i) => [t.trim(), i]).filter(([t]) => t && !/^\s*♪/.test(t) && chu(t));
-    const items = await Promise.all(cau.map(async ([t, i]) => [chu(t), await ph(t), 'Câu ' + (i + 1), s.tr && s.tr[i] ? s.tr[i] : '']));
+    // Chia câu: tiếng Trung từng chữ; tiếng Nhật từng từ (theo từ điển của trình duyệt); tiếng Anh, Hàn theo khoảng trắng.
+    // mỗi từ một nút micro và điểm riêng; bấm vào câu để nghe cả câu.
+    const seg = window.Intl && Intl.Segmenter ? new Intl.Segmenter(s.lang, { granularity: 'word' }) : null;
+    const tu = t => (s.lang === 'zh' ? [...chu(t).replace(/\s+/g, '')] : seg && s.lang === 'ja' ? [...seg.segment(chu(t))].filter(x => x.isWordLike).map(x => x.segment) : chu(t).split(/\s+/)).filter(Boolean);
+    const items = await Promise.all(cau.map(async ([t, i]) => {
+      const ws = tu(t), ps = await Promise.all(ws.map(w => ph(w)));
+      const it = ws.length > 1 ? [ws.join(' · '), ps.join(' · '), t, s.tr && s.tr[i] ? s.tr[i] : ''] : [chu(t), await ph(t), t, s.tr && s.tr[i] ? s.tr[i] : ''];
+      it.cau = true; return it;
+    }));
     const name = 'Bài: ' + s.title;
-    L.secs = { [name]: ['!Lời bài <b>' + esc(s.title) + '</b>. Bấm một câu để nghe máy đọc, bấm micro để đọc theo và chấm. Đọc đúng lời trước rồi mới hát.', ...items], ...L.secs };
+    L.secs = { [name]: ['!Lời bài <b>' + esc(s.title) + '</b>. Mỗi câu chia thành từng chữ: bấm một chữ để nghe máy đọc, bấm micro cạnh chữ đó để đọc theo và chấm riêng chữ ấy. Bấm dòng chữ cả câu bên dưới để nghe cả câu.', ...items], ...L.secs };
     lang = s.lang; sec = name; $('warn').textContent = ''; render();
   } catch (e) { $('warn').textContent = 'Không đọc được bài: ' + (e.message || e); }
 }
