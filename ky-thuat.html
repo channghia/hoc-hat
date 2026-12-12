@@ -67,6 +67,7 @@
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--acc); margin: 0; flex: 0 0 auto; }
   .small { color: var(--dim); font-size: 12px; line-height: 1.35; }
 </style>
+<script src="lib/nhat-ky.js"></script>
 </head>
 <body>
 <div id="app">
@@ -229,6 +230,7 @@ const SECS = {
 
 // ---------- Nhật ký tập ----------
 function logResult(key, score) {
+  window.NhatKy && NhatKy.ghi('chấm', `Bài ${key}: ${Math.round(score)}%`);
   let a = []; try { a = JSON.parse(LS.get('hh.kt.log', '[]')); } catch (_) {}
   a.push({ d: Date.now(), k: key, s: Math.round(score) }); LS.set('hh.kt.log', JSON.stringify(a.slice(-300)));
 }

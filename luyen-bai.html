@@ -93,6 +93,7 @@
   #sync .row button { flex: 1; min-height: 46px; }
 </style>
 <link rel="stylesheet" href="giao-dien.css">
+<script src="lib/nhat-ky.js"></script>
 </head>
 <body>
 
@@ -465,6 +466,9 @@ async function grade() {
     const offset = mode === 'cung' && playT0 ? (playT0 - recT0) / 1000 : null;
     lastRes = ChamDiem.compare(user, ref.subarray(a, b), { units: unitCount(i), offset, rate });
     lastRes.line = i;
+    if (window.NhatKy) { const r = lastRes, w = tokens(S.lang, S.lines[i]).filter(t => !t.pn).map(t => t.s);
+      NhatKy.ghi('chấm', r.error ? `Bài "${S.title}" câu ${i + 1}: ${r.error}` : `Bài "${S.title}" câu ${i + 1}: ${r.total} (cao độ ${r.pitch ?? '–'}, nhịp ${r.rhythm}, khẩu hình ${r.diction ?? '–'})`,
+        r.error ? { cheDo: mode, tocDo: rate } : { cheDo: mode, tocDo: rate, coGiongTach: !!S.vocal, buGiong: r.warp, vaoCau: r.startLag, lechMs: r.devMs, chu: r.per.map((p, k) => `${w[k] || '?'} ${p.refNote != null ? noteName(p.refNote) + '→' + noteName(p.userNote) : '-'} cđ${p.pitch ?? '-'} kh${p.diction ?? '-'}`) }); }
     if (!lastRes.error && (S.best?.[i] ?? -1) < lastRes.total) { S.best = S.best || {}; S.best[i] = lastRes.total; dbPut(S); }
     hint('');
     showResult(lastRes);
@@ -494,7 +498,7 @@ function showResult(r) {
   openSheet(`<div class="score" style="color:${col(r.total)}">${r.total}<small>/100</small></div>
     <div class="bars">${bar('Cao độ', r.pitch)}${bar('Nhịp', r.rhythm)}${r.diction == null ? '' : bar('Khẩu hình', r.diction)}</div>${lag}
     <canvas id="pc" height="120"></canvas>
-    <div class="note">Xám: ca sĩ · màu: bạn.${S.vocal ? '' : ' Chưa có giọng ca sĩ tách riêng nên điểm chỉ để tham khảo.'} Điểm khẩu hình đang thử nghiệm.</div>
+    <div class="note">Xám: ca sĩ · màu: bạn.${S.vocal ? '' : ' Chưa có giọng ca sĩ tách riêng nên điểm chỉ để tham khảo.'} Điểm khẩu hình đang thử nghiệm${r.warp && Math.abs(r.warp - 1) >= 0.04 ? `, đã bù khác biệt giọng: âm sắc (formant) của bạn ${r.warp < 1 ? 'trầm' : 'cao'} hơn ca sĩ khoảng ${Math.round(Math.abs(1 - r.warp) * 100)}%, nên không cần cố bắt chước giọng ${r.warp < 1 ? 'nữ' : 'nam'}` : ''}.</div>
     ${tips.map(t => `<div class="note">• ${t}</div>`).join('')}
     <div class="acts"><button data-a="me">Nghe mình</button><button data-a="cmp">Xen kẽ</button><button class="pri" data-a="again">Thu lại</button></div>
     <button class="ghost" data-a="close">Đóng</button>`);

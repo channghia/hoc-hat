@@ -1,5 +1,5 @@
 // Chấm điểm giọng người học so với giọng ca sĩ cho từng câu.
-// Cao độ (YIN), khẩu hình (MFCC + DTW), nhịp (độ lệch thời gian trên đường DTW).
+// Cao độ (YIN), khẩu hình (MFCC + DTW, có bù khác biệt giọng nam/nữ), nhịp (độ lệch thời gian trên đường DTW).
 // Mọi phép tính chạy trên máy, ở 16 kHz mono.
 (function (G) {
   const HIGH = 72, SR = 16000, HOP = 160, WIN = 512, PWIN = 1024;
@@ -40,11 +40,14 @@
   }
   const HANN = Float32Array.from({ length: WIN }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (WIN - 1)));
   const NMEL = 26, NCEP = 12;
-  const MEL = (() => {
+  // Băng lọc mel. a: hệ số co giãn trục tần số của người học so với ca sĩ (bù chiều dài ống thanh quản:
+  // giọng nam có formant thấp hơn giọng nữ chừng 15 đến 20%, nên cùng một nguyên âm phổ vẫn khác nhau).
+  const melBank = a => {
     const mel = f => 2595 * Math.log10(1 + f / 700), inv = m => 700 * (10 ** (m / 2595) - 1);
-    const lo = mel(80), hi = mel(7600), pts = Array.from({ length: NMEL + 2 }, (_, i) => Math.floor((WIN + 1) * inv(lo + (hi - lo) * i / (NMEL + 1)) / SR));
+    const lo = mel(80), hi = mel(7600), pts = Array.from({ length: NMEL + 2 }, (_, i) => Math.min(WIN / 2, Math.floor((WIN + 1) * a * inv(lo + (hi - lo) * i / (NMEL + 1)) / SR)));
     return Array.from({ length: NMEL }, (_, m) => { const w = new Float32Array(WIN / 2 + 1); for (let k = pts[m]; k < pts[m + 1]; k++) w[k] = (k - pts[m]) / Math.max(1, pts[m + 1] - pts[m]); for (let k = pts[m + 1]; k < pts[m + 2]; k++) w[k] = (pts[m + 2] - k) / Math.max(1, pts[m + 2] - pts[m + 1]); return w; });
-  })();
+  };
+  const BANKS = new Map(), bank = a => { const k = a.toFixed(3); if (!BANKS.has(k)) BANKS.set(k, melBank(a)); return BANKS.get(k); };
   const DCT = Array.from({ length: NCEP }, (_, c) => Float32Array.from({ length: NMEL }, (_, m) => Math.cos(Math.PI * (c + 1) * (m + 0.5) / NMEL)));
 
   // ---- YIN ----
@@ -61,19 +64,31 @@
     return 0;
   }
 
+  // Cepstrum (chuẩn hoá trung bình trên khung có tiếng) từ phổ công suất, với băng lọc co giãn theo a
+  function cepstra(F, a = 1) {
+    const B = bank(a), cep = [];
+    for (const p of F.pow) {
+      const lm = new Float32Array(NMEL);
+      for (let m = 0; m < NMEL; m++) { let e = 0; const w = B[m]; for (let k = 0; k <= WIN / 2; k++) if (w[k]) e += w[k] * p[k]; lm[m] = Math.log(e + 1e-9); }
+      cep.push(DCT.map(row => { let c = 0; for (let m = 0; m < NMEL; m++) c += row[m] * lm[m]; return c; }));
+    }
+    const vi = []; for (let i = 0; i < F.n; i++) if (F.voiced[i]) vi.push(i);
+    if (vi.length) for (let c = 0; c < NCEP; c++) { let m = 0; for (const i of vi) m += cep[i][c]; m /= vi.length; for (let i = 0; i < F.n; i++) cep[i][c] -= m; }
+    return cep;
+  }
+
   // Trích đặc trưng từng khung 10 ms
   function features(x) {
     const n = Math.max(0, Math.floor((x.length - PWIN) / HOP));
-    const rms = new Float32Array(n), f0 = new Float32Array(n), cep = [];
+    const rms = new Float32Array(n), f0 = new Float32Array(n), pow = [];
     const re = new Float32Array(WIN), im = new Float32Array(WIN);
     for (let i = 0; i < n; i++) {
       const o = i * HOP;
       let s = 0; for (let k = 0; k < WIN; k++) { const v = x[o + k]; s += v * v; re[k] = v * HANN[k]; im[k] = 0; }
       rms[i] = Math.sqrt(s / WIN);
       fft(re, im);
-      const lm = new Float32Array(NMEL);
-      for (let m = 0; m < NMEL; m++) { let e = 0; const w = MEL[m]; for (let k = 0; k <= WIN / 2; k++) if (w[k]) e += w[k] * (re[k] * re[k] + im[k] * im[k]); lm[m] = Math.log(e + 1e-9); }
-      cep.push(DCT.map(row => { let c = 0; for (let m = 0; m < NMEL; m++) c += row[m] * lm[m]; return c; }));
+      const p = new Float32Array(WIN / 2 + 1); for (let k = 0; k <= WIN / 2; k++) p[k] = re[k] * re[k] + im[k] * im[k];
+      pow.push(p);
     }
     const sorted = Array.from(rms).sort((a, b) => a - b), p95 = sorted[Math.floor(sorted.length * 0.95)] || 0;
     const thr = Math.max(2e-3, p95 * 0.12);
@@ -82,11 +97,10 @@
     // bỏ khung nhảy quãng 8 đơn lẻ
     const st = Array.from(f0, f => f ? 12 * Math.log2(f / 440) + 69 : NaN);
     for (let i = 2; i < n - 2; i++) if (!isNaN(st[i])) { const nb = [st[i - 2], st[i - 1], st[i + 1], st[i + 2]].filter(v => !isNaN(v)); if (nb.length >= 2) { const m = nb.sort((a, b) => a - b)[nb.length >> 1]; if (Math.abs(st[i] - m) > 5) st[i] = m; } }
-    // chuẩn hoá trung bình cepstrum trên khung có tiếng
     const vi = []; for (let i = 0; i < n; i++) if (voiced[i]) vi.push(i);
-    if (vi.length) for (let c = 0; c < NCEP; c++) { let m = 0; for (const i of vi) m += cep[i][c]; m /= vi.length; for (let i = 0; i < n; i++) cep[i][c] -= m; }
-    let first = vi[0] ?? 0, last = vi[vi.length - 1] ?? n - 1;
-    return { n, rms, st, voiced, cep, first, last, nVoiced: vi.length };
+    const F = { n, rms, st, voiced, pow, first: vi[0] ?? 0, last: vi[vi.length - 1] ?? n - 1, nVoiced: vi.length };
+    F.cep = cepstra(F, 1);
+    return F;
   }
 
   // DTW giữa hai dãy (chỉ lấy đoạn có tiếng)
@@ -117,7 +131,19 @@
     if (U.nVoiced < 15) return { error: 'Không nghe rõ giọng bạn. Hát to hơn hoặc gần micro hơn.' };
     if (R.nVoiced < 15) return { error: 'Đoạn nhạc mẫu của câu này gần như không có tiếng.' };
     const pad = 5, a0 = Math.max(0, U.first - pad), a1 = Math.min(U.n - 1, U.last + pad), b0 = Math.max(0, R.first - pad), b1 = Math.min(R.n - 1, R.last + pad);
-    const fw = dtw(U.cep, R.cep, a0, a1, b0, b1), bw = dtw(U.cep, R.cep, a0, a1, b0, b1, true);
+    // Bù khác biệt giọng (nam/nữ, trẻ/lớn): thử co giãn trục tần số của người học, lấy hệ số khớp nhất.
+    // Tìm thô rồi tinh; opts.warp = 1 để tắt, hoặc một số cố định.
+    let warp = 1, fw;
+    if (opts.warp == null) {
+      const tryA = a => { const cep = a === 1 ? U.cep : cepstra(U, a); return { a, cep, r: dtw(cep, R.cep, a0, a1, b0, b1) }; };
+      let best = null; const seen = new Map();
+      const test = a => { a = Math.round(a * 100) / 100; if (seen.has(a)) return seen.get(a); const t = tryA(a); seen.set(a, t); if (!best || t.r.cost < best.r.cost) best = t; return t; };
+      [0.8, 0.88, 1, 1.12, 1.24].forEach(test);
+      const c = best.a; [c - 0.04, c + 0.04].forEach(a => { if (a >= 0.76 && a <= 1.28) test(a); });
+      const c2 = best.a; [c2 - 0.02, c2 + 0.02].forEach(a => { if (a >= 0.76 && a <= 1.28) test(a); });
+      warp = best.a; U.cep = best.cep; fw = best.r;
+    } else { warp = opts.warp; if (warp !== 1) U.cep = cepstra(U, warp); fw = dtw(U.cep, R.cep, a0, a1, b0, b1); }
+    const bw = dtw(U.cep, R.cep, a0, a1, b0, b1, true);
     // Khẩu hình: so với mức "đọc lệch hoàn toàn" (mẫu đảo ngược)
     const ratio = fw.cost / Math.max(1e-6, bw.cost);
     const globalDiction = Math.round(100 * clamp((1.02 - ratio) / 0.3));
@@ -157,7 +183,7 @@
     const diction = allHigh ? null : pd.length ? Math.round(Math.min(globalDiction, pd.reduce((s, p) => s + p.diction, 0) / pd.length)) : globalDiction;
     const parts = [[pitch, 0.45], [rhythm, 0.25], [diction, 0.30]].filter(p => p[0] != null);
     const total = Math.round(parts.reduce((s, p) => s + p[0] * p[1], 0) / parts.reduce((s, p) => s + p[1], 0));
-    return { total, pitch, rhythm, diction, highCount: per.filter(p => p.high).length, devMs: Math.round(dev), startLag, per, curve: { ref: R.st, from: R.first, to: R.last, pairs: pitchPairs } };
+    return { total, pitch, rhythm, diction, warp, highCount: per.filter(p => p.high).length, devMs: Math.round(dev), startLag, per, curve: { ref: R.st, from: R.first, to: R.last, pairs: pitchPairs } };
   }
 
   // Nốt của ca sĩ cho từng chữ trong câu: chia đoạn có tiếng đều theo số chữ, lấy trung vị cao độ

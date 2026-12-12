@@ -80,6 +80,7 @@
   #songBar button { background: transparent; color: var(--dim); min-height: 32px; padding: 0 8px; }
 </style>
 <link rel="stylesheet" href="giao-dien.css">
+<script src="lib/nhat-ky.js"></script>
 </head>
 <body>
 <div id="app">
@@ -141,7 +142,7 @@
 {
 const $ = id => document.getElementById(id);
 const T0 = performance.now(); let LOG = '';
-const log = m => { LOG += `[${((performance.now() - T0) / 1000).toFixed(1)}s] ${m}\n`; };
+const log = m => { LOG += `[${((performance.now() - T0) / 1000).toFixed(1)}s] ${m}\n`; window.NhatKy && NhatKy.ghi('phòng thu', m); };
 window.addEventListener('error', e => log('LỖI JS: ' + e.message + ' @' + (e.lineno || '?')));
 window.addEventListener('unhandledrejection', e => log('LỖI promise: ' + ((e.reason && e.reason.message) || e.reason)));
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

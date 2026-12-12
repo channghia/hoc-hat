@@ -86,6 +86,7 @@
   #warn:empty { display: none; }
 </style>
 <link rel="stylesheet" href="giao-dien.css">
+<script src="lib/nhat-ky.js"></script>
 </head>
 <body>
 <div id="app">
@@ -502,6 +503,7 @@ async function stopTest() {
   const res = await score(testing.item);
   const k = key(testing.i, testing.p);
   if (res.total != null && (best[k] == null || res.total > best[k])) { best[k] = res.total; localStorage.setItem('pa.best', JSON.stringify(best)); }
+  window.NhatKy && NhatKy.ghi('chấm', `Phát âm (${lang}) "${testing.item[0]}"${testing.p != null ? ' phần ' + (testing.p + 1) : ''}: ${res.total ?? 'chưa chấm được'}`, { nghe: res.text && res.text.heard, chu: res.text && res.text.score, thanh: res.tone && res.tone.score, tungAm: res.tone && res.tone.syl && res.tone.syl.map(s => s.ch + ':' + (s.miss ? 'thiếu' : (s.got ?? '-') + '/' + (s.exp ?? '-'))), loiNhanDang: recogErr || undefined });
   showResult(testing.item, res);
   testing = null;
     const sc = $('list').scrollTop; render(); $('list').scrollTop = sc;
