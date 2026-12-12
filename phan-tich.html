@@ -151,7 +151,7 @@ $('go').onclick = async () => {
   try {
     let blob = src.blob, sach = kind === 'sach';
     if (kind === 'tach' && !src.sach) {
-      const ten = { download: 'Tải mô hình tách giọng (một lần, khoảng 170 MB)', init: 'Khởi động mô hình', decode: 'Đọc file', separate: 'Đang tách giọng ca sĩ' };
+      const ten = { download: 'Tải mô hình tách giọng (một lần, khoảng 170 MB)', init: 'Khởi động mô hình', decode: 'Đọc file', separate: 'Đang tách giọng ca sĩ', encode: 'Lưu giọng đã tách' };
       const mod = await import('./lib/tach-giong.js');
       blob = await mod.tachGiong(src.blob, (ph, f) => prog(ten[ph] || ph, f));
       sach = true;
