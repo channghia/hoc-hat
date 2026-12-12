@@ -14,7 +14,7 @@
   #app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 10px;
     padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
   header { display: flex; align-items: center; gap: 10px; }
-  header b { font-size: 17px; flex: 1; }
+  header b { font-size: 17px; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .icon { width: 44px; height: 44px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--text); display: grid; place-items: center; padding: 0; text-decoration: none; flex: 0 0 auto; }
   .icon svg { width: 22px; height: 22px; }
   .pill { min-height: 44px; padding: 0 14px; background: var(--card); border: 1px solid var(--line); color: var(--text); font-size: 14px; font-weight: 600; border-radius: 22px; display: grid; place-items: center; text-decoration: none; }
@@ -73,6 +73,7 @@
   <header>
     <a class="icon" href="./" aria-label="Về app học hát"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
     <b>Thanh nhạc</b>
+    <a class="pill" href="./phan-tich.html">Phân tích</a>
     <button class="icon" id="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.4" fill="#1e2228"/><circle cx="15" cy="17" r="2.4" fill="#1e2228"/></svg></button>
   </header>
   <div id="secs"></div>
@@ -726,6 +727,14 @@ function drawBreath(s) {
   g.fillStyle = '#e8eaed'; g.textAlign = 'center'; g.font = '600 20px -apple-system, sans-serif';
   g.fillText(s ? s.st : 'Bấm Bắt đầu', W / 2, H / 2 - 4); if (s) { g.font = '700 34px -apple-system, sans-serif'; g.fillText(s.n, W / 2, H / 2 + 36); }
   g.textAlign = 'left';
+}
+
+// ---------- Mở thẳng một bài luyện: ky-thuat.html#ex=vibtrain (trang Phân tích dùng) ----------
+const hx = location.hash.match(/ex=(\w+)/);
+if (hx && EX[hx[1]]) {
+  const s2 = Object.keys(SECS).find(k => SECS[k].some(it => it && it.ex === hx[1]));
+  if (s2) { sec = s2; render(); }
+  openEx(hx[1]);
 }
 }
 </script>
