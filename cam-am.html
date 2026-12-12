@@ -362,6 +362,8 @@ async function yinTrack(data, sr, onProg) {
   return { f0, rms, hop: YHOP / YSR, thr };
 }
 // đoạn liên tục có giọng, rung ít nhất, ưu tiên đoạn dài (giống script Python)
+// điểm = rung + 0,5 × trôi + 4 × (0,35 ÷ độ dài) + W_VOT × |vọt lố đầu nốt| (cent); thấp là tốt
+const W_VOT = 0.1;
 // quét TOÀN BỘ bản ghi: mỗi nốt ngân cho một ứng viên tốt nhất, xếp theo độ ổn định
 function findAllStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
   const { f0, rms, hop, thr } = tr, n = f0.length;
@@ -396,8 +398,14 @@ function findAllStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
     }
     i = j;
   }
+  // phạt vọt lố đầu nốt: lệch lớn nhất trong 200 ms đầu so với cao độ ổn định của khúc
+  for (const c of all) {
+    const v = []; for (let q = c.s; q < c.s + c.L; q++) v.push(f0[q]); v.sort((x, y) => x - y);
+    c.vot = overshoot(tr, c.s * hop, v[v.length >> 1]).c;
+    c.base = c.score; c.score += W_VOT * Math.abs(c.vot);
+  }
   all.sort((p, q) => p.score - q.score);
-  return all.map(c => ({ t0: c.s * hop, t1: (c.s + c.L) * hop, sd: c.sd, drift: c.drift, score: c.score }));
+  return all.map(c => ({ t0: c.s * hop, t1: (c.s + c.L) * hop, sd: c.sd, drift: c.drift, score: c.score, base: c.base, vot: c.vot }));
 }
 const findStable = tr => findAllStable(tr)[0] || null;
 function statsIn(tr, t0, t1) {
@@ -576,8 +584,8 @@ function autoFind(next) {
     L.cands = findAllStable(L.tr);
     if (window.NhatKy) {
       const all = L.cands.map(c => measure(L.tr, c.t0, c.t1, c)).filter(Boolean);
-      NhatKy.ghi('đo', `Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
-        all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c rung ${d.rung} dài ${d.dai}s lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
+      NhatKy.ghi('đo', `Điểm = rung + 0,5×trôi + 4×(0,35÷dài) + ${W_VOT}×|vọt|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
+        all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c rung ${d.rung} vọt ${fmtCent(d.vot)}c dài ${d.dai}s điểm ${d.diem} lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
     }
   }
   if (!L.cands.length) { toast('Không thấy đoạn ngân ổn định ≥ 0.35 s trong cả bản ghi. Hãy kéo chọn tay.'); return; }
