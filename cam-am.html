@@ -106,6 +106,7 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
       <button id="btnRec">● Thu</button>
       <button id="btnAuto" disabled>Tự tìm đoạn ổn định</button>
       <span class="dim ell grow" id="fileName"></span>
+      <button id="btnMon">🎧 Nghe giọng</button>
       <input type="file" id="fileIn" accept="audio/*,.m4a,.mp3,.wav,.ogg,.flac,.aac" hidden>
     </div>
     <div id="waveBox"><canvas id="wave"></canvas><div id="waveHint">Nạp file thu âm hoặc bấm ● Thu.<br>Kéo trên sóng âm để chọn đoạn ngân.</div></div>
@@ -167,6 +168,7 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
   <div class="pane">
     <h3>Cài đặt <button id="closeSet">Xong</button></h3>
     <div class="r"><span>Mỗi nốt</span><input type="range" id="dur" min="1" max="6" step="0.5" class="grow"><b id="durV"></b></div>
+    <div class="r"><span>Nghe giọng khi thu</span><input type="range" id="monVol" min="0" max="2" step="0.05" class="grow"><b id="monV"></b></div>
     <div class="r"><span>Phím thăng (#)</span><input type="checkbox" id="showSharp"></div>
     <div class="r"><span>Mượn mẫu</span><label class="row grow" style="gap:6px"><input type="checkbox" id="fill"> <span class="dim">Khi bộ đang chọn phải dịch quá 2 bán cung, lấy mẫu gần hơn từ bộ khác</span></label></div>
     <div class="r"><span>Màu âm Piano</span><select id="timbre" class="grow"><option value="warm">Ấm áp</option><option value="bright">Trong sáng</option><option value="sine">Sine chuẩn</option></select></div>
@@ -200,7 +202,7 @@ let toastT;
 function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 
 // ---------------------------------------------------------------- cài đặt
-const ST = Object.assign({ dur: 3, sharp: false, timbre: 'warm', oct: 3, src: 'voice', pack: 'vocalset-m6', mode: 'xf', fill: true },
+const ST = Object.assign({ dur: 3, sharp: false, timbre: 'warm', oct: 3, src: 'voice', pack: 'vocalset-m6', mode: 'xf', fill: true, mon: false, monVol: 1 },
   JSON.parse(localStorage.getItem('camAm') || '{}'));
 const save = () => localStorage.setItem('camAm', JSON.stringify(ST));
 
@@ -545,32 +547,122 @@ $('fileIn').onchange = async e => {
   catch (err) { toast('Không đọc được file này trên trình duyệt: ' + (err && err.message || err)); }
 };
 
-// thu micro
+// thu micro: ghi PCM thẳng từ mic, vẽ cao độ chạy theo thời gian thực, nghe giọng qua tai nghe
 let rec = null;
+function liveYin(x, sr) {
+  const W = 1024, tmin = Math.floor(sr / FMAX), tmax = Math.min(Math.ceil(sr / FMIN), x.length - W - 2);
+  let e = 0; for (let j = 0; j < W; j++) e += x[j] * x[j];
+  if (Math.sqrt(e / W) < 0.004) return 0;
+  const d = new Float32Array(tmax + 2); let run = 0;
+  for (let t = 1; t <= tmax + 1; t++) {
+    let s2 = 0; for (let j = 0; j < W; j++) { const q = x[j] - x[j + t]; s2 += q * q; }
+    run += s2; d[t] = s2 * t / (run || 1);
+  }
+  let best = -1, bv = 1;
+  for (let t = tmin; t <= tmax; t++) {
+    if (d[t] < 0.15 && d[t] <= d[t - 1] && d[t] <= d[t + 1]) { best = t; bv = d[t]; break; }
+    if (d[t] < bv) { bv = d[t]; best = t; }
+  }
+  if (best < 1 || bv > 0.3) return 0;
+  const p = d[best - 1], q = d[best], r = d[best + 1], den = p - 2 * q + r;
+  return sr / (best + (den ? 0.5 * (p - r) / den : 0));
+}
+let monGain = null;
+function monChain(c) {
+  if (monGain) return monGain;
+  // trần an toàn cho tai bằng bão hòa mềm (không thêm độ trễ như bộ nén)
+  const soft = c.createWaveShaper(), K = 2048, cv2 = new Float32Array(K);
+  for (let i = 0; i < K; i++) { const x = i / (K - 1) * 2 - 1; cv2[i] = 0.5 * Math.tanh(2 * x); }
+  soft.curve = cv2; soft.oversample = 'none';
+  monGain = c.createGain(); monGain.gain.value = 0; monGain.connect(soft); soft.connect(c.destination);
+  return monGain;
+}
+const BUILTIN = /built-?in|macbook|imac|mac mini|internal|integrated|tích hợp|microphone array|iphone|ipad|^default$|^mặc định$/i;
+function setMon() {
+  $('btnMon').className = ST.mon ? 'on' : ''; $('btnMon').textContent = ST.mon ? '🎧 Nghe giọng: bật' : '🎧 Nghe giọng: tắt';
+  if (monGain && ctx) monGain.gain.setTargetAtTime(rec && ST.mon ? ST.monVol : 0, ctx.currentTime, 0.01);
+}
+$('btnMon').onclick = () => {
+  ST.mon = !ST.mon; save(); setMon();
+  if (ST.mon) toast('Chỉ bật khi đang đeo tai nghe. Nghe bằng loa ngoài sẽ bị hú.');
+};
+function drawLive() {
+  if (!rec) return;
+  const W = cv.width, H = cv.height, sr = rec.sr, now = rec.len / sr, span = 8, t0 = Math.max(0, now - span);
+  g2.clearRect(0, 0, W, H);
+  const X = t => (t - t0) / span * W;
+  // trục nốt: ±9 bán cung quanh nốt hát gần đây
+  const recent = rec.pts.filter(p => p.t > now - 2).map(p => p.m).sort((a, b) => a - b);
+  if (recent.length) rec.center += (recent[recent.length >> 1] - rec.center) * 0.15;
+  const c0 = Math.round(rec.center), lo = c0 - 9.5, hi = c0 + 9.5, Y = m => H - (m - lo) / (hi - lo) * H;
+  const dpr = window.devicePixelRatio || 1;
+  g2.font = `${11 * dpr}px system-ui`; g2.textBaseline = 'middle';
+  for (let m = Math.ceil(lo); m <= hi; m++) {
+    const nat = !midiName(m).includes('#');
+    g2.fillStyle = nat ? 'rgba(22,60,86,.10)' : 'rgba(22,60,86,.04)'; g2.fillRect(0, Y(m) - 0.5 * dpr, W, dpr);
+    if (nat) { g2.fillStyle = '#9AAAB6'; g2.fillText(midiName(m), 4 * dpr, Y(m)); }
+  }
+  // biên độ (mờ, ở đáy)
+  g2.fillStyle = 'rgba(127,152,171,.22)';
+  for (const e of rec.env) if (e.t >= t0) { const h = Math.min(1, e.a * 3) * H * 0.15; g2.fillRect(X(e.t), H - h, Math.max(1, W / (span * 20)), h); }
+  // cao độ: chấm theo màu độ lệch so với nốt gần nhất
+  const r = 3 * dpr;
+  for (const p of rec.pts) if (p.t >= t0) {
+    const c = (p.m - Math.round(p.m)) * 100;
+    g2.fillStyle = Math.abs(c) < 10 ? '#1E8E5A' : Math.abs(c) < 25 ? '#C98A12' : '#B42318';
+    g2.fillRect(X(p.t) - r / 2, Y(p.m) - r / 2, r, r);
+  }
+  g2.fillStyle = '#B42318'; g2.fillRect(W - 2 * dpr, 0, 2 * dpr, H);
+  const last = rec.pts[rec.pts.length - 1];
+  if (last && now - last.t < 0.15) {
+    const n = Math.round(last.m), c = (last.m - n) * 100;
+    $('rNote').textContent = midiName(n);
+    $('rInfo').innerHTML = `<b>${fmtCent(c)} cent</b> · ${midiHz(last.m).toFixed(1)} Hz · đang thu ${now.toFixed(1)} s`;
+    $('rNeedle').style.left = clamp(50 + c, 0, 100) + '%';
+  } else $('rInfo').innerHTML = `Đang thu ${now.toFixed(1)} s`;
+  $('btnRec').textContent = '■ Dừng thu ' + now.toFixed(0) + 's';
+  requestAnimationFrame(drawLive);
+}
+async function stopRec() {
+  const r = rec; rec = null; setMon();
+  r.proc.disconnect(); r.src.disconnect(); r.stream.getTracks().forEach(t => t.stop());
+  $('btnRec').className = ''; $('btnRec').textContent = '● Thu';
+  const out = new Float32Array(r.len); let o = 0; for (const c of r.chunks) { out.set(c, o); o += c.length; }
+  if (r.len < r.sr * 0.3) { toast('Bản thu quá ngắn'); return; }
+  const d = new Date(), nm = `thu-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
+  await loadAudio(out, r.sr, nm);
+}
 $('btnRec').onclick = async () => {
-  if (rec) { rec.mr.stop(); return; }
-  ac(); stopAll();
+  if (rec) { stopRec(); return; }
+  const c = ac(); stopAll();
   let stream;
   try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
-  catch (e) { toast('Không mở được micro: ' + e.name); return; }
-  const types = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', ''];
-  const type = types.find(t => !t || (window.MediaRecorder && MediaRecorder.isTypeSupported(t)));
-  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), parts = [];
-  mr.ondataavailable = e => e.data.size && parts.push(e.data);
-  mr.onstop = async () => {
-    stream.getTracks().forEach(t => t.stop()); clearInterval(rec.tm); rec = null;
-    $('btnRec').className = ''; $('btnRec').textContent = '● Thu';
-    try {
-      const blob = new Blob(parts, { type: mr.mimeType });
-      const { data, sr } = await decodeFile(blob);
-      const d = new Date(), nm = `thu-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
-      await loadAudio(data, sr, nm);
-    } catch (e) { toast('Không giải mã được bản thu: ' + (e && e.message || e)); }
+  catch (e) { toast(e.name === 'NotAllowedError' ? 'Micro bị chặn, hãy cho phép micro cho trang này.' : 'Không mở được micro: ' + e.name); return; }
+  if (c.state !== 'running') await c.resume().catch(() => {});
+  const src = c.createMediaStreamSource(stream), proc = c.createScriptProcessor(2048, 1, 1), mute = c.createGain();
+  mute.gain.value = 0; src.connect(proc); proc.connect(mute); mute.connect(c.destination);
+  src.connect(monChain(c));
+  const tail = new Float32Array(2048 + 1024);
+  rec = { stream, src, proc, sr: c.sampleRate, chunks: [], len: 0, pts: [], env: [], center: 52 };
+  const lbl = stream.getAudioTracks()[0].label || '';
+  if (ST.mon && BUILTIN.test(lbl)) toast('Đang dùng mic của máy. Nếu không đeo tai nghe, tắt Nghe giọng để khỏi hú.');
+  proc.onaudioprocess = e => {
+    if (!rec) return;
+    const x = e.inputBuffer.getChannelData(0), cp = new Float32Array(x);
+    rec.chunks.push(cp); rec.len += cp.length;
+    tail.copyWithin(0, cp.length); tail.set(cp, tail.length - cp.length);
+    let s2 = 0; for (let i = 0; i < cp.length; i++) s2 += cp[i] * cp[i];
+    const t = rec.len / rec.sr;
+    rec.env.push({ t, a: Math.sqrt(s2 / cp.length) });
+    const f = liveYin(tail, rec.sr);
+    if (f) rec.pts.push({ t, m: hzMidi(f) });
+    if (rec.env.length > 400) { rec.env.splice(0, 100); }
+    if (rec.pts.length > 400) { rec.pts.splice(0, 100); }
   };
-  mr.start(250);
-  const t0 = Date.now();
-  rec = { mr, tm: setInterval(() => $('btnRec').textContent = '■ Dừng thu ' + ((Date.now() - t0) / 1000).toFixed(0) + 's', 250) };
   $('btnRec').className = 'rec'; $('btnRec').textContent = '■ Dừng thu';
+  $('waveHint').hidden = true; L.data = null; L.s0 = L.s1 = 0;
+  ['pRaw', 'pLoop', 'pInf', 'dlWav', 'toKb', 'btnAuto'].forEach(id => $(id).disabled = true);
+  setMon(); requestAnimationFrame(drawLive);
 };
 
 // dựng vòng lặp từ vùng chọn
@@ -857,10 +949,12 @@ $('gear').onclick = openSet; $('closeSet').onclick = closeSet; $('shade').onclic
 $('dur').value = ST.dur; $('durV').textContent = ST.dur + ' s';
 $('dur').oninput = () => { ST.dur = +$('dur').value; $('durV').textContent = ST.dur + ' s'; save(); };
 $('showSharp').checked = ST.sharp; $('showSharp').onchange = () => { ST.sharp = $('showSharp').checked; save(); renderKeys(); };
+$('monVol').value = ST.monVol; $('monV').textContent = Math.round(ST.monVol * 100) + '%';
+$('monVol').oninput = () => { ST.monVol = +$('monVol').value; $('monV').textContent = Math.round(ST.monVol * 100) + '%'; save(); setMon(); };
 $('fill').checked = ST.fill; $('fill').onchange = () => { ST.fill = $('fill').checked; save(); };
 $('timbre').value = ST.timbre; $('timbre').onchange = () => { ST.timbre = $('timbre').value; save(); };
 
-buildTargets(); buildOcts(); setMode(ST.mode); renderKeys();
+buildTargets(); buildOcts(); setMode(ST.mode); setMon(); renderKeys();
 refreshMine(); loadManifest().then(() => { if (ST.src === 'voice' && ST.pack !== 'toi') ensurePack(curPack()).then(renderKeys); });
 </script>
 </body>
