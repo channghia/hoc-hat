@@ -293,7 +293,10 @@ function themNhac(lines, midi, rms, dur) {
 function traDoanKhongLoi(lines, midi) {
   const dau = lines.find(l => !laNhac(l.text));
   let out = lines.map(l => (dau && l.text === GIONG && l.end <= dau.t + 0.01 ? { ...l, text: NHAC } : l));
-  if (dau && dau.t >= 2 && !out.some(l => laNhac(l.text) && l.t < 0.5)) out.unshift({ t: 0, end: Math.max(0, dau.t - 0.2), text: NHAC });
+  if (dau && dau.t >= 2) {
+    const dd = out.find(l => l.text === NHAC && l.t < 0.5);
+    if (dd) dd.end = Math.max(dd.end, dau.t - 0.2); else out.unshift({ t: 0, end: dau.t - 0.2, text: NHAC });
+  }
   // gộp đoạn nhạc liền nhau
   const gop = [];
   for (const l of out) { const p = gop[gop.length - 1]; if (p && p.text === NHAC && l.text === NHAC && l.t - p.end < 1.2) p.end = Math.max(p.end, l.end); else gop.push({ ...l }); }
