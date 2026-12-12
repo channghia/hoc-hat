@@ -125,7 +125,7 @@
     <textarea id="ref" rows="5" placeholder="Dán lời bài hát ở đây" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;resize:vertical"></textarea>
     <div class="row">
       <label>Ngôn ngữ <select id="lang"><option value="">Tự nhận</option><option value="vi">Tiếng Việt</option><option value="zh">Tiếng Trung</option><option value="ja">Tiếng Nhật</option></select></label>
-      <label>Tách <select id="sepMode"><option value="nhanh">Nhanh (Demucs)</option><option value="ky">Kỹ (Roformer, tách cả bè)</option></select></label>
+      <label>Tách <select id="sepMode"><option value="nhanh">Nhanh (Demucs)</option><option value="ky">Kỹ (Roformer, sạch hơn, tách cả bè)</option></select></label>
       <label>Chép lời <select id="model"><option value="small">Kỹ</option><option value="base">Nhanh</option><option value="turbo">Rất kỹ (large-v3-turbo, nặng)</option></select></label>
       <button class="pri" id="go" disabled>Tách bài</button>
     </div>
@@ -287,6 +287,20 @@ function themNhac(lines, midi, rms, dur) {
   return out;
 }
 
+// Đoạn chắc chắn không có người hát: các đoạn ♪ nhạc, và cả phần dạo đầu trước câu hát đầu tiên (kể cả chỗ máy
+// tưởng là "có tiếng hát": thường là sáo, kèn, đàn dây có giai điệu giống giọng). Các đoạn này về sau được trả
+// hết tiếng về nhạc nền và bỏ cao độ, để giọng ca sĩ chỉ còn giọng người và nhạc nền giữ đủ nhạc cụ.
+function traDoanKhongLoi(lines, midi) {
+  const dau = lines.find(l => !laNhac(l.text));
+  let out = lines.map(l => (dau && l.text === GIONG && l.end <= dau.t + 0.01 ? { ...l, text: NHAC } : l));
+  if (dau && dau.t >= 2 && !out.some(l => laNhac(l.text) && l.t < 0.5)) out.unshift({ t: 0, end: Math.max(0, dau.t - 0.2), text: NHAC });
+  // gộp đoạn nhạc liền nhau
+  const gop = [];
+  for (const l of out) { const p = gop[gop.length - 1]; if (p && p.text === NHAC && l.text === NHAC && l.t - p.end < 1.2) p.end = Math.max(p.end, l.end); else gop.push({ ...l }); }
+  for (const l of gop) if (l.text === NHAC) midi.fill(NaN, Math.max(0, Math.floor(l.t * 100)), Math.min(midi.length, Math.ceil(l.end * 100)));
+  return gop;
+}
+
 // ---- Cao độ cả bài: chạy YIN theo từng đoạn 20 giây để trang không bị treo ----
 async function pitchTrack(pcm, onP) {
   const { features } = window.ChamDiem, HOP = 160, PWIN = 1024, C = 20 * 16000;
@@ -358,7 +372,7 @@ const WNAME = { base: 'base', small: 'small', turbo: 'large-v3-turbo' };
 $('go').onclick = async () => {
   if (!file) return;
   const size = $('model').value, need = [], lrc = docLrc($('ref').value);
-  if ($('sepMode').value === 'ky') { if (!(await daCoMoHinhKy())) need.push(['Tách kỹ (Mel-Band Roformer)', DUNG_LUONG_KY_MB]); }
+  if ($('sepMode').value === 'ky') { if (!(await daCoMoHinhKy())) need.push(['Tách kỹ (hai mô hình Mel-Band Roformer: tách giọng và tách bè)', DUNG_LUONG_KY_MB]); }
   else if (!(await coDemucs())) need.push(['Tách giọng (Demucs)', DUNG_LUONG_MB]);
   if (!lrc && !(await coWhisper(size))) need.push(['Chép lời (Whisper ' + WNAME[size] + ')', dungLuongMB(size)]);
   if (!need.length) return run();
@@ -402,9 +416,12 @@ async function run() {
       }
     }
     times.asr = performance.now() - t;
-    const lines = themNhac(raw.filter(l => !laNhac(l.text)).sort((a, b) => a.t - b.t).map((l, i, a) => ({ t: l.t, end: Math.min(l.end ?? l.t + 4, a[i + 1] ? a[i + 1].t : Infinity), text: l.text, nghi: !!l.nghi })), midi, sep.nhacRms, sep.duration)
+    const lines = traDoanKhongLoi(themNhac(raw.filter(l => !laNhac(l.text)).sort((a, b) => a.t - b.t).map((l, i, a) => ({ t: l.t, end: Math.min(l.end ?? l.t + 4, a[i + 1] ? a[i + 1].t : Infinity), text: l.text, nghi: !!l.nghi })), midi, sep.nhacRms, sep.duration), midi)
       .map(l => dungDong(l, lang, midi));
-    show({ file, title, lang, duration: sep.duration, giong: sep.giong, giongChinh: sep.giongChinh, be: sep.be, nhac: sep.nhac, nhacRms: sep.nhacRms, sepName: ky ? 'Roformer' : 'Demucs', midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
+    // Ghi file sau khi biết đoạn nào không có lời: tiếng trong các đoạn đó trả về nhạc nền
+    $('sepNote').textContent = '(đang ghi file)';
+    const out = sep.lamFile(lines.filter(l => l.loai === 'nhac').map(l => [l.t, l.end]));
+    show({ file, title, lang, duration: sep.duration, giong: out.giong, giongChinh: out.giongChinh, be: out.be, nhac: out.nhac, nhacRms: sep.nhacRms, sepName: ky ? 'Roformer' : 'Demucs', midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
   } catch (e) {
     console.error(e);
     $('pErr').hidden = false;
