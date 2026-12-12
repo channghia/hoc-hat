@@ -153,9 +153,9 @@
   <section id="outS" hidden>
     <h2>3. Kiểm tra đầu ra <span class="sp"></span><button id="again">Tách bài khác</button></h2>
     <div class="ask" id="toPT">
-      <b>Đưa bài vào Phòng thu</b>
-      <p class="note" style="margin:0">Lưu bài vào mục Bài hát (bài gốc, giọng ca sĩ, nhạc nền, lời và cao độ ca sĩ), rồi mở Phòng thu: nhạc nền phát khi bấm Nhạc, lời chạy theo nhạc, cao độ ca sĩ hiện trên đồ thị cạnh cao độ của bạn. Nên sửa lời xong rồi mới bấm.</p>
-      <div class="row"><button class="pri" id="ptGo">Lưu và mở Phòng thu</button><button id="ptSave">Chỉ lưu vào Bài hát</button><span class="note" id="ptMsg"></span></div>
+      <b>Lưu bài để luyện</b>
+      <p class="note" style="margin:0">Lưu bài vào mục Bài hát (bài gốc, giọng ca sĩ, nhạc nền, lời và cao độ ca sĩ), rồi mở Phòng thu (nhạc nền, lời chạy theo nhạc, cao độ ca sĩ cạnh cao độ của bạn) hoặc Phát âm (đọc theo từng câu lời và chấm). Nên sửa lời xong rồi mới bấm.</p>
+      <div class="row"><button class="pri" id="ptGo">Lưu và mở Phòng thu</button><button id="paGo" hidden>Lưu và luyện phát âm lời</button><button id="ptSave">Chỉ lưu vào Bài hát</button><span class="note" id="ptMsg"></span></div>
     </div>
     <dl class="info" id="info"></dl>
     <p class="warn" id="langWarn" hidden></p>
@@ -423,8 +423,8 @@ async function run() {
       .map(l => dungDong(l, lang, midi));
     // Ghi file sau khi biết đoạn nào không có lời: tiếng trong các đoạn đó trả về nhạc nền
     $('sepNote').textContent = '(đang ghi file)';
-    const out = sep.lamFile(lines.filter(l => l.loai === 'nhac').map(l => [l.t, l.end]));
-    show({ file, title, lang, duration: sep.duration, giong: out.giong, giongChinh: out.giongChinh, be: out.be, nhac: out.nhac, nhacRms: sep.nhacRms, sepName: ky ? 'Roformer' : 'Demucs', midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
+    const khoang = lines.filter(l => l.loai === 'nhac').map(l => [l.t, l.end]), out = sep.lamFile(khoang);
+    show({ file, lamFile: sep.lamFile, khoang, title, lang, duration: sep.duration, giong: out.giong, giongChinh: out.giongChinh, be: out.be, nhac: out.nhac, nhacRms: sep.nhacRms, sepName: ky ? 'Roformer' : 'Demucs', midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
   } catch (e) {
     console.error(e);
     $('pErr').hidden = false;
@@ -452,7 +452,8 @@ function show(r) {
   players[0].a.onended = stop;
   mute();
   makeDl(r);
-  $('ptMsg').textContent = ''; $('ptGo').disabled = $('ptSave').disabled = false;
+  $('ptMsg').textContent = ''; $('ptGo').disabled = $('ptSave').disabled = $('paGo').disabled = false;
+  $('paGo').hidden = !['zh', 'ja', 'ko', 'en'].includes(r.lang);
   const mb = b => (b.size / 1e6).toFixed(1).replace('.', ',') + ' MB', sec = ms => Math.round(ms / 1000) + ' giây';
   const voiced = r.midi.reduce((s, v) => s + !isNaN(v), 0), vs = r.midi.filter(v => !isNaN(v)).sort((a, b) => a - b);
   const range = vs.length > 20 ? noteName(vs[Math.floor(vs.length * 0.05)]) + ' đến ' + noteName(vs[Math.floor(vs.length * 0.95)]) : 'không rõ';
@@ -506,6 +507,14 @@ $('editBtn').onclick = () => {
     return dungDong({ t: r.t, end: Math.max(end, r.t + 0.1), text: r.text, nghi: false }, R.lang, R.midi);
   });
   R.edited = true; editing = false; lastCur = -1;
+  // Dòng ♪ nhạc: bỏ cao độ, và ghi lại file để mọi tiếng trong đoạn đó về nhạc nền (sáo, kèn lẫn vào giọng)
+  const khoang = R.lines.filter(l => l.loai === 'nhac').map(l => [l.t, l.end]), cu = R.khoang || [];
+  if (R.lamFile && JSON.stringify(khoang) !== JSON.stringify(cu)) {
+    for (const [a, b] of khoang) R.midi.fill(NaN, Math.max(0, Math.floor(a * 100)), Math.min(R.midi.length, Math.ceil(b * 100)));
+    const lines = R.lines, baiId = R.baiId, created = R.created;
+    show(Object.assign(R, R.lamFile(khoang), { khoang }));
+    R.lines = lines; R.edited = true; R.baiId = baiId; R.created = created; renderLyrics();
+  }
   $('editBtn').textContent = 'Sửa lời'; $('editBtn').classList.remove('pri');
   $('lyrCount').textContent = R.lines.filter(l => l.loai === 'loi').length + ' câu, đã sửa tay';
   makeDl(R); renderLyrics(); draw();
@@ -536,15 +545,16 @@ async function guiBai(mo) {
   if (!R) return;
   if (editing) $('editBtn').click();
   if (editing) return;
-  $('ptGo').disabled = $('ptSave').disabled = true; $('ptMsg').textContent = 'Đang lưu bài...';
+  $('ptGo').disabled = $('ptSave').disabled = $('paGo').disabled = true; $('ptMsg').textContent = 'Đang lưu bài...';
   try {
     const s = await luuBai();
-    if (mo) { stop(); location.href = './?bai=' + encodeURIComponent(s.id); return; }
+    if (mo) { stop(); location.href = (mo === 'pa' ? './phat-am.html' : './') + '?bai=' + encodeURIComponent(s.id); return; }
     $('ptMsg').innerHTML = 'Đã lưu. <a href="./luyen-bai.html">Mở mục Bài hát</a> hoặc <a href="./?bai=' + encodeURIComponent(s.id) + '">mở Phòng thu</a>.';
   } catch (e) { $('ptMsg').textContent = 'Không lưu được: ' + (e && e.message || e); }
-  $('ptGo').disabled = $('ptSave').disabled = false;
+  $('ptGo').disabled = $('ptSave').disabled = $('paGo').disabled = false;
 }
-$('ptGo').onclick = () => guiBai(true);
+$('ptGo').onclick = () => guiBai('pt');
+$('paGo').onclick = () => guiBai('pa');
 $('ptSave').onclick = () => guiBai(false);
 function alertRow(r) {
   const el = $('lyr').querySelector(`.ed[data-i="${r.i}"] .et`) || [...$('lyr').querySelectorAll('.et')].find(x => isNaN(parseT(x.value)));
@@ -564,7 +574,7 @@ $('lyr').addEventListener('click', e => {
 
 function renderLyrics() {
   if (editing) {
-    $('lyr').innerHTML = '<p class="note edHint">Sửa chữ và thời điểm (phút:giây). Bấm ⏱ để lấy thời điểm đang phát, ＋ thêm câu, ✕ xoá câu. Dòng bắt đầu bằng ♪ là đoạn nhạc; dòng "có tiếng hát, máy chưa nghe ra lời" thì gõ lời vào thay. Bấm Xong để tính lại nốt và cập nhật file tải về.</p>'
+    $('lyr').innerHTML = '<p class="note edHint">Sửa chữ và thời điểm (phút:giây). Bấm ⏱ để lấy thời điểm đang phát, ＋ thêm câu, ✕ xoá câu. Dòng bắt đầu bằng ♪ là đoạn nhạc; dòng "có tiếng hát, máy chưa nghe ra lời" thì gõ lời vào thay. Nghe thấy sáo, kèn lẫn trong giọng ở đoạn ca sĩ không hát: gõ ♪ vào dòng đó (hoặc thêm một dòng ♪ ở đầu đoạn), bấm Xong là cả đoạn tới dòng sau được trả về nhạc nền. Bấm Xong để tính lại nốt và cập nhật file tải về.</p>'
       + (R.lines.length ? R.lines : [{ t: 0, text: '' }]).map((l, i) => edRow(l.t, l.text, R.lines.length ? i : -1)).join('');
     return;
   }

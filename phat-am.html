@@ -642,6 +642,31 @@ $('panel').onclick = e => {
 };
 const _start = startTest; startTest = (i, p = null) => { lastItem = [i, p]; return _start(i, p); };
 render();
+
+/* ================= Lời bài hát (mở bằng ?bai=<id> từ Tách bài hoặc mục Bài hát) ================= */
+// Thêm nhóm "Bài: tên bài" vào đầu ngôn ngữ của bài, mỗi câu lời một mục để nghe máy đọc và đọc theo để chấm.
+async function napBaiPhatAm(id) {
+  try {
+    const db = await new Promise((ok, no) => { const r = indexedDB.open('hochat-luyenbai', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const s = await new Promise((ok, no) => { const q = db.transaction('songs').objectStore('songs').get(id); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
+    if (!s) { $('warn').textContent = 'Không tìm thấy bài trong máy.'; return; }
+    const L = DATA[s.lang];
+    if (!L) { $('warn').textContent = 'Phần Phát âm hiện có tiếng Trung, Anh, Nhật, Hàn. Bài "' + s.title + '" không thuộc các tiếng này.'; return; }
+    $('warn').textContent = 'Đang chuẩn bị lời bài...';
+    let ph = async () => '', chu = t => t;
+    if (s.lang === 'zh') {
+      if (!window.pinyinPro) await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'lib/pinyin-pro.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      chu = t => t.replace(/[^\u4e00-\u9fff]+/g, ' ').trim();   // chỉ giữ chữ Hán để khớp từng chữ với pinyin khi chấm thanh điệu
+      ph = async t => pinyinPro.pinyin(chu(t).replace(/ /g, ''));
+    } else if (s.lang === 'ja') ph = t => kanaOf(t);
+    const cau = (s.lines || []).map((t, i) => [t.trim(), i]).filter(([t]) => t && !/^\s*♪/.test(t) && chu(t));
+    const items = await Promise.all(cau.map(async ([t, i]) => [chu(t), await ph(t), 'Câu ' + (i + 1), s.tr && s.tr[i] ? s.tr[i] : '']));
+    const name = 'Bài: ' + s.title;
+    L.secs = { [name]: ['!Lời bài <b>' + esc(s.title) + '</b>. Bấm một câu để nghe máy đọc, bấm micro để đọc theo và chấm. Đọc đúng lời trước rồi mới hát.', ...items], ...L.secs };
+    lang = s.lang; sec = name; $('warn').textContent = ''; render();
+  } catch (e) { $('warn').textContent = 'Không đọc được bài: ' + (e.message || e); }
+}
+{ const id = new URLSearchParams(location.search).get('bai'); if (id) napBaiPhatAm(id); }
 </script>
 </body>
 </html>

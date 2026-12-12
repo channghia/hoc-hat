@@ -535,11 +535,13 @@ $('panel').onclick = async e => {
   else if (a === 'export') { $('sheet').hidden = true; exportSong(S); }
   else if (a === 'sep') separateVocals();
   else if (a === 'pt') { stopAll(); location.href = './?bai=' + encodeURIComponent(S.id); }
+  else if (a === 'pa') { stopAll(); location.href = './phat-am.html?bai=' + encodeURIComponent(S.id); }
 };
 $('menuBtn').onclick = () => openSheet(`<div class="menu">
   <button data-a="sep">Tách giọng ca sĩ trên máy này<small>${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'Nên làm trên máy tính: điện thoại có thể rất chậm hoặc hết bộ nhớ. ' : ''}Lần đầu tải mô hình 172 MB, mỗi bài mất vài phút.</small></button>
   <button data-a="voc">${S.vocal ? 'Thay' : 'Gắn'} giọng ca sĩ đã tách riêng<small>File chỉ có giọng hát, không có nhạc. Giúp chấm điểm chính xác hơn.</small></button>
   ${S.vocal ? '<button data-a="vocdel">Bỏ giọng ca sĩ tách riêng</button>' : ''}
+  ${['zh', 'ja', 'ko', 'en'].includes(S.lang) ? '<button data-a="pa">Luyện phát âm lời bài<small>Mỗi câu lời một mục: nghe máy đọc, đọc theo và chấm.</small></button>' : ''}
   <button data-a="pt">Hát trong Phòng thu<small>${S.nhacNen ? 'Phát nhạc nền đã tách' : 'Phát bài gốc'}, lời chạy theo nhạc${S.caoDo && S.caoDo.length ? ', cao độ ca sĩ hiện cạnh cao độ của bạn' : ''}.</small></button>
   <button data-a="export">Xuất bài thành file<small>Để chuyển sang iPhone qua AirDrop, Zalo hoặc iCloud Drive, rồi mở bằng Nhập bài.</small></button>
   </div><button class="ghost" data-a="close">Đóng</button>`);
