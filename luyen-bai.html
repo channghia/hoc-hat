@@ -118,7 +118,7 @@
   <div class="f"><label>File nhạc (mp3, m4a… trong máy)</label><input type="file" id="fFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac"></div>
   <div class="f"><label>Giọng ca sĩ đã tách riêng (không bắt buộc, giúp chấm điểm chính xác hơn)</label><input type="file" id="fVoc" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac"></div>
   <div class="f"><label>Tên bài</label><input id="fTitle" placeholder="Ví dụ: 月亮代表我的心"></div>
-  <div class="f grow"><label>Lời bài hát (mỗi câu một dòng; dán lời có mốc thời gian dạng LRC cũng được)</label><textarea id="fLyr"></textarea></div>
+  <div class="f grow"><label>Lời bài hát (mỗi câu một dòng; dán lời có mốc thời gian dạng LRC cũng được; ghi kèm phiên âm thì viết: văn bản gốc / phiên âm)</label><textarea id="fLyr"></textarea></div>
   <div class="f"><label>Bản dịch tiếng Việt (không bắt buộc, mỗi câu một dòng)</label><textarea id="fTr" rows="3"></textarea></div>
   <button class="primary" id="addSave">Lưu bài</button>
 </section>
@@ -243,15 +243,16 @@ const tokens = (lang, line) => lang === 'zh' ? zhTokens(line) : lang === 'ja' ? 
 
 /* ---------- Lời bài hát: tách câu, đọc LRC ---------- */
 function parseLyrics(text) {
-  const lines = [], times = [];
+  const lines = [], times = [], pa = [];
   for (const raw of text.split(/\r?\n/)) {
     const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
-    const t = raw.replace(/\[[^\]]*\]/g, '').trim();
+    const body = raw.replace(/\[[^\]]*\]/g, '').trim(), m = body.match(/^(.*?\S)\s+\/\s+(.+)$/);   // "văn bản gốc / phiên âm"
+    const t = m ? m[1].trim() : body;
     if (!t) continue;
-    lines.push(t);
+    lines.push(t); pa.push(m ? m[2].trim() : '');
     times.push(tags.length ? +tags[0][1] * 60 + +tags[0][2] : null);
   }
-  return { lines, times };
+  return { lines, times, pa };
 }
 
 /* ---------- Thư viện ---------- */
@@ -273,11 +274,11 @@ $('addBtn').onclick = () => { $('fFile').value = ''; $('fVoc').value = ''; $('fT
 $('addBack').onclick = showLib;
 $('fFile').onchange = () => { const f = $('fFile').files[0]; if (f && !$('fTitle').value) $('fTitle').value = f.name.replace(/\.[^.]+$/, ''); };
 $('addSave').onclick = async () => {
-  const f = $('fFile').files[0], { lines, times } = parseLyrics($('fLyr').value);
+  const f = $('fFile').files[0], { lines, times, pa } = parseLyrics($('fLyr').value);
   if (!f) return alertIn('add', 'Chọn file nhạc trước đã.');
   if (!lines.length) return alertIn('add', 'Dán lời bài hát vào ô Lời.');
   const tr = $('fTr').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  const song = { id: 's' + Date.now(), title: $('fTitle').value.trim() || f.name, lang: detectLang(lines.join('')), lines, times, tr, audio: f, type: f.type, vocal: $('fVoc').files[0] || null, created: Date.now() };
+  const song = { id: 's' + Date.now(), title: $('fTitle').value.trim() || f.name, lang: detectLang(lines.join('')), lines, times, pa, tr, audio: f, type: f.type, vocal: $('fVoc').files[0] || null, created: Date.now() };
   $('addSave').disabled = true; $('addSave').textContent = 'Đang lưu…';
   try { await dbPut(song); openSong(song.id); }
   catch (e) { alertIn('add', 'Không lưu được: ' + e.message); }
@@ -593,7 +594,7 @@ async function separateVocals() {
 
 /* ---------- Xuất / nhập bài (máy tính ↔ iPhone) ---------- */
 async function exportSong(s) {
-  const meta = { v: 1, title: s.title, lang: s.lang, lines: s.lines, times: s.times, tr: s.tr, type: s.type, audioLen: s.audio.size, vocalLen: s.vocal ? s.vocal.size : 0, vocalType: s.vocal ? s.vocal.type : '', nhacLen: s.nhacNen ? s.nhacNen.size : 0, nhacType: s.nhacNen ? s.nhacNen.type : '', caoDo: s.caoDo || null };
+  const meta = { v: 1, title: s.title, lang: s.lang, lines: s.lines, times: s.times, pa: s.pa || null, tr: s.tr, type: s.type, audioLen: s.audio.size, vocalLen: s.vocal ? s.vocal.size : 0, vocalType: s.vocal ? s.vocal.type : '', nhacLen: s.nhacNen ? s.nhacNen.size : 0, nhacType: s.nhacNen ? s.nhacNen.type : '', caoDo: s.caoDo || null };
   const js = new TextEncoder().encode(JSON.stringify(meta)), head = new Uint8Array(12);
   head.set(new TextEncoder().encode('HOCHAT01')); new DataView(head.buffer).setUint32(8, js.length, true);
   const parts = [head, js, s.audio]; if (s.vocal) parts.push(s.vocal); if (s.nhacNen) parts.push(s.nhacNen);
@@ -613,7 +614,7 @@ async function importSong(f) {
   const audio = new Blob([f.slice(o, o + meta.audioLen)], { type: meta.type }); o += meta.audioLen;
   const vocal = meta.vocalLen ? new Blob([f.slice(o, o + meta.vocalLen)], { type: meta.vocalType }) : null; o += meta.vocalLen || 0;
   const nhacNen = meta.nhacLen ? new Blob([f.slice(o, o + meta.nhacLen)], { type: meta.nhacType }) : null;
-  const song = { id: 's' + Date.now(), title: meta.title, lang: meta.lang, lines: meta.lines, times: meta.times, tr: meta.tr || [], audio, type: meta.type, vocal, nhacNen, caoDo: meta.caoDo || null, created: Date.now() };
+  const song = { id: 's' + Date.now(), title: meta.title, lang: meta.lang, lines: meta.lines, times: meta.times, pa: meta.pa || null, tr: meta.tr || [], audio, type: meta.type, vocal, nhacNen, caoDo: meta.caoDo || null, created: Date.now() };
   await dbPut(song); return song;
 }
 $('impFile').onchange = async () => {

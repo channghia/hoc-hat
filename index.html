@@ -548,8 +548,10 @@ function showLyric() {
   const t = mu.currentTime; let k = -1;
   for (let i = 0; i < BAI.loi.length && BAI.loi[i].t <= t; i++) k = i;
   if (k === lyrK) return; lyrK = k;
-  const L = $('lyr'); L.textContent = k >= 0 ? BAI.loi[k].text : '';
-  const nx = BAI.loi[k + 1]; if (nx) { const s = document.createElement('small'); s.textContent = nx.text; L.appendChild(s); }
+  // Hiện theo dạng "văn bản gốc / phiên âm"
+  const L = $('lyr'), cau = l => l.text + (l.pa ? ' / ' + l.pa : '');
+  L.textContent = k >= 0 ? cau(BAI.loi[k]) : '';
+  const nx = BAI.loi[k + 1]; if (nx) { const s = document.createElement('small'); s.textContent = cau(nx); L.appendChild(s); }
 }
 $('songClear').onclick = () => { mu.pause(); napBai({}); $('musicBtn').disabled = !mu.src; };
 async function napTuKho(id) {
@@ -557,7 +559,11 @@ async function napTuKho(id) {
     const d = await new Promise((ok, no) => { const r = indexedDB.open('hochat-luyenbai', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
     const s = await new Promise((ok, no) => { const q = d.transaction('songs').objectStore('songs').get(id); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
     if (!s) { say('Không tìm thấy bài trong máy.', 'bad'); return; }
-    const loi = (s.lines || []).map((text, i) => ({ t: s.times && s.times[i], text, dich: s.tr && s.tr[i] })).filter(x => x.t != null);
+    const loi = (s.lines || []).map((text, i) => ({ t: s.times && s.times[i], text, pa: s.pa && s.pa[i] || '', dich: s.tr && s.tr[i] })).filter(x => x.t != null);
+    // Bài cũ chưa lưu phiên âm: tự tạo (Trung: pinyin, Nhật: romaji)
+    if ((s.lang === 'zh' || s.lang === 'ja') && loi.some(l => !l.pa)) {
+      try { const fn = await (await import('./lib/can-loi.js')).phienAm(s.lang, './'); if (fn) loi.forEach(l => { if (!l.pa) l.pa = fn(l.text); }); } catch (e) { log('Không tạo được phiên âm: ' + e.message); }
+    }
     napBai({ id: s.id, ten: s.title, nhacNen: s.nhacNen || s.audio, loi, caoDo: s.caoDo || [] });
   } catch (e) { log('Nạp bài lỗi: ' + e.message); say('Không đọc được bài: ' + e.message, 'bad'); }
 }

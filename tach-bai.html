@@ -70,6 +70,7 @@
   .ln .mk small { color: var(--mute); margin-left: 6px; }
   .ln.giong .mk { color: var(--warn); }
   .ln.nghi .w .s { color: var(--mute); }
+  .ln .pa { align-self: end; color: var(--dim); font-size: 15px; padding-bottom: 1px; }
   .ln .tag { align-self: end; font-size: 11px; color: var(--warn); background: var(--warn-soft); border-radius: 4px; padding: 1px 6px; margin-bottom: 4px; }
   .info { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; margin: 0; }
   .info dt { color: var(--dim); }
@@ -122,7 +123,7 @@
       <input type="file" id="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov">
     </div>
     <label for="ref" style="display:block">Lời gốc (không bắt buộc, nên có): dán lời bài hát, mỗi câu một dòng. App sẽ căn thời gian lời gốc theo giọng ca sĩ thay vì dùng lời máy chép. Dán file .lrc có sẵn thời gian thì app dùng luôn, khỏi chép lời.</label>
-    <textarea id="ref" rows="5" placeholder="Dán lời bài hát ở đây" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;resize:vertical"></textarea>
+    <textarea id="ref" rows="5" placeholder="Dán lời bài hát ở đây. Muốn ghi kèm phiên âm thì viết: văn bản gốc / phiên âm, ví dụ 我爱你 / wǒ ài nǐ" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;resize:vertical"></textarea>
     <div class="row">
       <label>Ngôn ngữ <select id="lang"><option value="">Tự nhận</option><option value="vi">Tiếng Việt</option><option value="zh">Tiếng Trung</option><option value="ja">Tiếng Nhật</option></select></label>
       <label>Tách <select id="sepMode"><option value="nhanh">Nhanh (Demucs)</option><option value="ky">Kỹ (Roformer, sạch hơn, tách cả bè)</option></select></label>
@@ -176,7 +177,7 @@
 import { tachBai, backend, daCoMoHinh as coDemucs, DUNG_LUONG_MB } from './lib/tach-giong.js';
 import { tachKy, hoTroKy, daCoMoHinhKy, DUNG_LUONG_KY_MB } from './lib/tach-ky.js';
 import { chepLoi, TEN_NGON_NGU, chonNgonNgu, daCoMoHinh as coWhisper, dungLuongMB } from './lib/chep-loi.js';
-import { docLrc, dongLoi, amDoc, canLoi } from './lib/can-loi.js';
+import { docLrc, dongLoi, amDoc, canLoi, phienAm, phienAmTay, tachPhienAm } from './lib/can-loi.js';
 import { doCaoDo } from './lib/cao-do.js';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -422,10 +423,15 @@ async function run() {
     times.asr = performance.now() - t;
     const lines = traDoanKhongLoi(themNhac(raw.filter(l => !laNhac(l.text)).sort((a, b) => a.t - b.t).map((l, i, a) => ({ t: l.t, end: Math.min(l.end ?? l.t + 4, a[i + 1] ? a[i + 1].t : Infinity), text: l.text, nghi: !!l.nghi })), midi, sep.nhacRms, sep.duration), midi)
       .map(l => dungDong(l, lang, midi));
+    // Phiên âm từng câu (Trung: pinyin, Nhật: romaji): lấy theo phiên âm bạn ghi trong lời dán vào ("gốc / phiên âm"), không có thì tự tạo
+    $('asrNote').textContent = '(đang làm phiên âm)';
+    let paFn = null; try { paFn = await phienAm(lang, './'); } catch (e) { console.warn(e); }
+    const tay = phienAmTay(refText);
+    for (const l of lines) if (l.loai === 'loi') l.pa = tay.get(l.text) || (paFn ? paFn(l.text) : '');
     // Ghi file sau khi biết đoạn nào không có lời: tiếng trong các đoạn đó trả về nhạc nền
     $('sepNote').textContent = '(đang ghi file)';
     const khoang = lines.filter(l => l.loai === 'nhac').map(l => [l.t, l.end]), out = sep.lamFile(khoang);
-    show({ file, lamFile: sep.lamFile, khoang, title, lang, duration: sep.duration, giong: out.giong, giongChinh: out.giongChinh, be: out.be, nhac: out.nhac, nhacRms: sep.nhacRms, sepName: ky ? 'Roformer' : 'Demucs', midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
+    show({ file, paFn, lamFile: sep.lamFile, khoang, title, lang, duration: sep.duration, giong: out.giong, giongChinh: out.giongChinh, be: out.be, nhac: out.nhac, nhacRms: sep.nhacRms, sepName: ky ? 'Roformer' : 'Demucs', midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
   } catch (e) {
     console.error(e);
     $('pErr').hidden = false;
@@ -478,10 +484,10 @@ function show(r) {
 let dlUrls = [];
 function makeDl(r) {
   dlUrls.forEach(u => URL.revokeObjectURL(u));
-  const lrc = (r.lang ? `[la:${r.lang}]\n` : '') + `[ti:${r.title}]\n` + r.lines.map(l => `[${fmtLrc(l.t)}]${l.loai === 'loi' ? l.text : '♪'}`).join('\n') + '\n';
+  const lrc = (r.lang ? `[la:${r.lang}]\n` : '') + `[ti:${r.title}]\n` + r.lines.map(l => `[${fmtLrc(l.t)}]${l.loai === 'loi' ? l.text + (l.pa ? ' / ' + l.pa : '') : '♪'}`).join('\n') + '\n';
   const json = JSON.stringify({
     version: 1, title: r.title, lang: r.lang, duration: +r.duration.toFixed(3), edited: !!r.edited,
-    lines: r.lines.map(l => ({ t: +l.t.toFixed(2), end: +l.end.toFixed(2), type: l.loai === 'loi' ? 'lyric' : l.loai === 'giong' ? 'vocal-no-lyric' : 'music', text: l.loai === 'loi' ? l.text : '', uncertain: !!l.nghi, units: l.units, notes: l.notes })),
+    lines: r.lines.map(l => ({ t: +l.t.toFixed(2), end: +l.end.toFixed(2), type: l.loai === 'loi' ? 'lyric' : l.loai === 'giong' ? 'vocal-no-lyric' : 'music', text: l.loai === 'loi' ? l.text : '', pa: l.pa || '', uncertain: !!l.nghi, units: l.units, notes: l.notes })),
     pitch: { hop: 0.01, midi: Array.from(r.midi, v => isNaN(v) ? null : +v.toFixed(2)) },
   });
   const uL = URL.createObjectURL(new Blob([lrc], { type: 'text/plain' })), uJ = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
@@ -499,6 +505,7 @@ $('editBtn').onclick = () => {
   if (!editing) { editing = true; $('editBtn').textContent = 'Xong'; $('editBtn').classList.add('pri'); renderLyrics(); return; }
   // Lưu: đọc lại các dòng, sắp theo thời điểm, tính lại nốt từng chữ
   const rows = [...$('lyr').querySelectorAll('.ed')].map(el => ({ t: parseT(el.querySelector('.et').value), text: el.querySelector('.ex').value.trim().replace(/^[#*]+\s*$/, NHAC).replace(/^[#*]+\s*/, '♪ '), i: +el.dataset.i }));
+  rows.forEach(r => { const x = tachPhienAm(r.text); r.text = x.text; r.pa = x.pa; });
   const bad = rows.find(r => r.text && isNaN(r.t));
   if (bad) { alertRow(bad); return; }
   const kept = rows.filter(r => r.text).sort((a, b) => a.t - b.t);
@@ -507,6 +514,7 @@ $('editBtn').onclick = () => {
     const end = Math.min(next, old && Math.abs(old.t - r.t) < 0.01 ? old.end : r.t + 6);
     return dungDong({ t: r.t, end: Math.max(end, r.t + 0.1), text: r.text, nghi: false }, R.lang, R.midi);
   });
+  R.lines.forEach((l, k) => { if (l.loai === 'loi') l.pa = kept[k].pa || (R.paFn ? R.paFn(l.text) : ''); });
   R.edited = true; editing = false; lastCur = -1;
   // Dòng ♪ nhạc: bỏ cao độ, và ghi lại file để mọi tiếng trong đoạn đó về nhạc nền (sáo, kèn lẫn vào giọng)
   const khoang = R.lines.filter(l => l.loai === 'nhac').map(l => [l.t, l.end]), cu = R.khoang || [];
@@ -531,7 +539,7 @@ async function luuBai() {
   for (let i = 0; i < r.midi.length; i += 2) if (!isNaN(r.midi[i])) caoDo.push([+(i * 0.01).toFixed(2), +r.midi[i].toFixed(2)]);
   const song = {
     id: r.baiId || 's' + Date.now(), title: r.title, lang: r.lang || 'vi',
-    lines: loi.map(l => l.text.trim()), times: loi.map(l => +l.t.toFixed(2)), tr: [],
+    lines: loi.map(l => l.text.trim()), pa: loi.map(l => l.pa || ''), times: loi.map(l => +l.t.toFixed(2)), tr: [],
     audio: r.file, type: r.file.type || 'audio/mpeg',
     vocal: r.giongChinh || r.giong || null, nhacNen: r.nhac || null, caoDo,
     nguon: 'tach-bai', tach: r.sepName, created: r.created || Date.now(),
@@ -582,13 +590,13 @@ function cuonTrong(box, el) {
 function renderLyrics() {
   if (editing) {
     $('lyr').innerHTML = '<p class="note edHint">Sửa chữ và thời điểm (phút:giây). Bấm ⏱ để lấy thời điểm đang phát, ＋ thêm câu, ✕ xoá câu. Dòng bắt đầu bằng ♪ là đoạn nhạc; dòng "có tiếng hát, máy chưa nghe ra lời" thì gõ lời vào thay. Nghe thấy sáo, kèn lẫn trong giọng ở đoạn ca sĩ không hát: bấm nút ♪ Nhạc ở dòng đó (hoặc bấm ＋ thêm một dòng ở đầu đoạn rồi bấm ♪ Nhạc), bấm Xong là cả đoạn tới dòng sau được trả về nhạc nền. Gõ dấu # thay cho ♪ cũng được. Bấm Xong để tính lại nốt và cập nhật file tải về.</p>'
-      + (R.lines.length ? R.lines : [{ t: 0, text: '' }]).map((l, i) => edRow(l.t, l.text, R.lines.length ? i : -1)).join('');
+      + (R.lines.length ? R.lines : [{ t: 0, text: '' }]).map((l, i) => edRow(l.t, l.text + (l.pa ? ' / ' + l.pa : ''), R.lines.length ? i : -1)).join('');
     return;
   }
   if (!R) return;
   $('lyr').innerHTML = R.lines.length ? R.lines.map((l, i) => l.loai !== 'loi' ? `<div class="ln ${l.loai}" data-i="${i}"><span class="tm">${fmt(l.t)}</span><div class="ws"><span class="mk">${esc(l.text)} <small>${fmt(l.t)} đến ${fmt(l.end)}</small></span></div></div>` : `<div class="ln${l.nghi ? ' nghi' : ''}" data-i="${i}"${l.nghi ? ' title="Có thể là câu máy đoán bịa: chỗ này gần như không nghe thấy giọng hát"' : ''}><span class="tm">${fmt(l.t)}</span><div class="ws">${
     l.units.length ? l.units.map((u, j) => `<span class="w"><span class="n">${l.notes[j] != null ? noteName(l.notes[j]) : ''}</span><span class="s">${esc(u)}</span></span>`).join('') : `<span class="w"><span class="n"></span><span class="s">${esc(l.text)}</span></span>`
-  }${l.nghi ? '<span class="tag">có thể sai</span>' : ''}</div></div>`).join('') : '<p class="note">Không chép được lời nào. Có thể bài không lời, hoặc giọng tách ra quá nhỏ.</p>';
+  }${l.pa ? `<span class="pa">/ ${esc(l.pa)}</span>` : ''}${l.nghi ? '<span class="tag">có thể sai</span>' : ''}</div></div>`).join('') : '<p class="note">Không chép được lời nào. Có thể bài không lời, hoặc giọng tách ra quá nhỏ.</p>';
 }
 $('lyr').onclick = e => { if (editing) return; const el = e.target.closest('.ln'); if (el) seekTo(R.lines[+el.dataset.i].t); };
 
