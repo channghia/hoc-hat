@@ -530,8 +530,8 @@ function draw(playT) {
   const dur = L.data.length / L.sr, X = t => (t - L.v0) / (L.v1 - L.v0) * W;
   // vùng chọn
   if (L.s1 > L.s0) { g2.fillStyle = 'rgba(7,87,132,.12)'; g2.fillRect(X(L.s0), 0, X(L.s1) - X(L.s0), H); }
-  // sóng âm min/max
-  g2.fillStyle = '#7F98AB';
+  // sóng âm min/max (mờ, làm nền cho đồ thị cao độ)
+  g2.fillStyle = L.tr ? 'rgba(127,152,171,.35)' : '#7F98AB';
   const a = Math.floor(L.v0 * L.sr), b = Math.ceil(L.v1 * L.sr), spp = (b - a) / W;
   for (let x = 0; x < W; x++) {
     const i0 = a + Math.floor(x * spp), i1 = Math.min(L.data.length, a + Math.floor((x + 1) * spp) + 1);
@@ -539,21 +539,35 @@ function draw(playT) {
     for (let i = i0; i < i1; i += step) { const v = L.data[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
     g2.fillRect(x, H / 2 - mx * H * 0.45, 1, Math.max(1, (mx - mn) * H * 0.45));
   }
-  // đường cao độ: lệch cent so với nốt đích (±50 cent = cả chiều cao)
+  // đồ thị cao độ: MỌI điểm dò được, trục dọc theo nốt (bộ lọc ±15 cent chỉ áp dụng cho danh sách đoạn)
   if (L.tr) {
-    const tgt = targetMidi(); if (tgt != null) {
-      const fr = midiHz(tgt), { f0, hop } = L.tr;
-      const k0 = Math.max(0, Math.floor(L.v0 / hop)), k1 = Math.min(f0.length, Math.ceil(L.v1 / hop));
-      g2.strokeStyle = 'rgba(22,60,86,.25)'; g2.lineWidth = 1; g2.beginPath(); g2.moveTo(0, H / 2); g2.lineTo(W, H / 2); g2.stroke();
-      const r = Math.max(1.5, (window.devicePixelRatio || 1) * 1.3);
+    const { f0, hop } = L.tr, dpr = window.devicePixelRatio || 1;
+    const k0 = Math.max(0, Math.floor(L.v0 / hop)), k1 = Math.min(f0.length, Math.ceil(L.v1 / hop));
+    const ms = []; for (let k = k0; k < k1; k++) if (f0[k] > 0) ms.push(hzMidi(f0[k]));
+    if (ms.length) {
+      const so = ms.slice().sort((x, y) => x - y);
+      let lo = so[Math.floor(so.length * 0.02)] - 1.5, hi = so[Math.floor(so.length * 0.98)] + 1.5;
+      if (hi - lo < 7) { const c = (hi + lo) / 2; lo = c - 3.5; hi = c + 3.5; }
+      const Y = m => H - (m - lo) / (hi - lo) * H, tgt = $('target').value === 'auto' ? null : +$('target').value;
+      g2.font = `${10 * dpr}px system-ui`; g2.textBaseline = 'middle';
+      const step = hi - lo > 18 ? 2 : 1;
+      for (let m = Math.ceil(lo); m <= hi; m++) {
+        const nat = !midiName(m).includes('#');
+        g2.fillStyle = m === tgt ? 'rgba(7,87,132,.45)' : nat ? 'rgba(22,60,86,.12)' : 'rgba(22,60,86,.05)';
+        g2.fillRect(0, Y(m) - (m === tgt ? dpr : dpr / 2), W, m === tgt ? 2 * dpr : dpr);
+        if (m === tgt) { g2.fillStyle = 'rgba(7,87,132,.08)'; g2.fillRect(0, Y(m + BAND / 100), W, Y(m - BAND / 100) - Y(m + BAND / 100)); }
+        if (nat && (step === 1 || m % 2 === 0 || m === tgt)) { g2.fillStyle = m === tgt ? '#075784' : '#9AAAB6'; g2.fillText(midiName(m), 3 * dpr, Y(m)); }
+      }
+      const r = Math.max(2, dpr * 1.6);
       for (let k = k0; k < k1; k++) {
         if (!(f0[k] > 0)) continue;
-        const c = 1200 * Math.log2(f0[k] / fr); if (Math.abs(c) > 60) continue;
-        g2.fillStyle = Math.abs(c) < 10 ? '#1E8E5A' : Math.abs(c) < 25 ? '#C98A12' : '#B42318';
-        g2.fillRect(X(k * hop) - r / 2, H / 2 - c / 50 * H / 2 - r / 2, r, r);
+        const m = hzMidi(f0[k]), c = Math.abs(m - Math.round(m)) * 100;
+        g2.fillStyle = c <= BAND ? '#1E8E5A' : c <= 25 ? '#C98A12' : '#B42318';
+        g2.fillRect(X(k * hop) - r / 2, Y(m) - r / 2, r, r);
       }
     }
   }
+  if (L.cands && L.cands.loai) { g2.fillStyle = 'rgba(180,35,24,.45)'; const hh = Math.round(6 * (window.devicePixelRatio || 1)); for (const c of L.cands.loai) g2.fillRect(X(c.t0), 0, Math.max(2, X(c.t1) - X(c.t0)), hh); }
   if (L.cands) { g2.fillStyle = 'rgba(30,142,90,.55)'; const hh = Math.round(6 * (window.devicePixelRatio || 1)); for (const c of L.cands) g2.fillRect(X(c.t0), 0, Math.max(2, X(c.t1) - X(c.t0)), hh); }
   if (L.s1 > L.s0) { g2.fillStyle = '#075784'; g2.fillRect(X(L.s0) - 1, 0, 2, H); g2.fillRect(X(L.s1) - 1, 0, 2, H); }
   if (playT != null) { g2.fillStyle = '#B42318'; g2.fillRect(X(playT), 0, 2, H); }
