@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#FFFFFF">
+<title>Luyện cảm âm · Voice Looper</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --bg:#F7F9FB; --card:#FFFFFF; --line:#D5DEE7; --panel:#EDF1F5; --text:#163C56; --dim:#556D7E; --mute:#9AAAB6;
+  --acc:#075784; --acc-soft:#E6F0F6; --ok:#1E8E5A; --warn:#C98A12; --bad:#B42318; --r:6px; color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; }
+body { background: var(--bg); color: var(--text); font: 15px/1.35 'Segoe UI', -apple-system, system-ui, 'Noto Sans', sans-serif; -webkit-text-size-adjust: 100%; -webkit-user-select: none; user-select: none; }
+#app { height: 100vh; height: 100dvh; display: flex; flex-direction: column; gap: 8px;
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+header { display: flex; align-items: center; gap: 10px; }
+header b { flex: 1; font-size: 17px; font-weight: 600; }
+a.icon, button.icon { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: var(--text); text-decoration: none; padding: 0; font-size: 20px; }
+button { font: inherit; font-weight: 600; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: var(--text); cursor: pointer; touch-action: manipulation; min-height: 38px; padding: 0 12px; }
+button:disabled { opacity: .4; cursor: default; }
+button.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+button.on { background: var(--acc-soft); border-color: var(--acc); color: var(--acc); }
+button.rec { background: var(--bad); border-color: var(--bad); color: #fff; }
+select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); min-height: 38px; padding: 0 6px; }
+input[type=range] { accent-color: var(--acc); }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acc); margin: 0; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--panel); padding: 3px; border-radius: var(--r); }
+.tabs button { border: 0; background: transparent; color: var(--dim); min-height: 36px; }
+.tabs button[aria-selected=true] { background: var(--card); color: var(--acc); box-shadow: 0 1px 2px rgba(22,60,86,.15); }
+.view { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.view[hidden] { display: none; }
+.row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.row.g { display: grid; gap: 6px; }
+.dim { color: var(--dim); font-size: 13px; }
+.grow { flex: 1; }
+.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Cắt & Lặp */
+#waveBox { flex: 1; min-height: 110px; position: relative; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; touch-action: none; }
+#wave { position: absolute; inset: 0; width: 100%; height: 100%; }
+#waveHint[hidden] { display: none; }
+#waveHint { position: absolute; inset: 0; display: grid; place-items: center; color: var(--mute); font-size: 14px; text-align: center; padding: 10px; pointer-events: none; }
+#readout { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; }
+#rNote { font-size: 34px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; min-width: 2.4em; }
+#rInfo { font-size: 13px; color: var(--dim); font-variant-numeric: tabular-nums; }
+#rInfo b { color: var(--text); font-size: 16px; }
+.meter { position: relative; height: 10px; border-radius: 5px; background: linear-gradient(90deg, var(--bad) 0 20%, var(--warn) 20% 40%, var(--ok) 40% 60%, var(--warn) 60% 80%, var(--bad) 80%); opacity: .75; grid-column: 1 / -1; }
+.meter i { position: absolute; top: -4px; width: 4px; height: 18px; margin-left: -2px; left: 50%; background: var(--text); border-radius: 2px; transition: left .1s; }
+.meter span { position: absolute; top: 12px; font-size: 10px; color: var(--mute); transform: translateX(-50%); }
+#readout .scale { grid-column: 1 / -1; height: 12px; position: relative; }
+/* Bàn phím */
+#kbTop { display: flex; flex-direction: column; gap: 6px; }
+#octs { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: 6px; align-items: center; }
+#keysWrap { flex: 1; min-height: 120px; display: flex; flex-direction: column; gap: 6px; }
+#sharps { display: grid; grid-template-columns: repeat(14, 1fr); gap: 0; height: 36%; min-height: 44px; }
+#sharps[hidden] { display: none; }
+#sharps button { grid-column: span 2; margin: 0 3px; background: var(--text); color: #fff; border-color: var(--text); font-size: 13px; position: relative; padding: 0; }
+#sharps .gap { grid-column: span 2; }
+#sharps .half { grid-column: span 1; }
+#naturals { flex: 1; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+#naturals button, #sharps button { position: relative; font-size: clamp(18px, 5vw, 28px); }
+#naturals button { padding: 0; }
+#naturals button small, #sharps button small { display: block; font-size: 11px; font-weight: 400; color: var(--mute); }
+.dot { position: absolute; top: 6px; width: 9px; height: 9px; border-radius: 50%; }
+.dot.y { background: #E6B800; left: 6px; } .dot.g { background: var(--ok); right: 6px; }
+button.playing { background: var(--acc) !important; color: #fff !important; border-color: var(--acc) !important; }
+#nowBox { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 10px; }
+#nowNote { font-size: 30px; font-weight: 700; min-width: 2.6em; }
+#nowTime { font-size: 22px; font-variant-numeric: tabular-nums; color: var(--acc); min-width: 3.2em; }
+#nowSrc { order: 9; flex: 1 0 100%; font-size: 12px; color: var(--dim); }
+#nowTime + #nowSrc + button { margin-left: auto; }
+/* Cài đặt */
+#drawer { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
+#drawer .shade { position: absolute; inset: 0; background: rgba(22,60,86,.3); opacity: 0; transition: opacity .2s; }
+#drawer .pane { position: absolute; top: 0; right: 0; bottom: 0; width: min(380px, 92vw); background: var(--card); box-shadow: -4px 0 20px rgba(22,60,86,.15); transform: translateX(105%); transition: transform .22s ease; display: flex; flex-direction: column; padding: max(10px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom)); gap: 10px; overflow: auto; }
+#drawer.open { pointer-events: auto; } #drawer.open .shade { opacity: 1; } #drawer.open .pane { transform: none; }
+.pane h3 { margin: 0; display: flex; align-items: center; justify-content: space-between; font-size: 17px; }
+.pane h4 { margin: 6px 0 0; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
+.pane .r { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.pane .r > span:first-child { flex: 0 0 110px; color: var(--dim); font-size: 14px; }
+#mList { display: flex; flex-direction: column; gap: 4px; }
+.it { display: flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--r); padding: 4px 6px; font-size: 13px; }
+.it .nm { flex: 1; } .it button { min-height: 32px; padding: 0 8px; } .it select { min-height: 32px; }
+.it .del { color: var(--bad); border-color: transparent; }
+#toast { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--text); color: #fff; padding: 8px 14px; border-radius: var(--r); font-size: 14px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; max-width: 90vw; }
+#toast.show { opacity: 1; }
+@media (max-height: 640px) { #rNote { font-size: 26px; } button { min-height: 34px; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a class="icon" href="./" aria-label="Về Phòng thu">‹</a>
+    <b>Luyện cảm âm</b>
+    <button class="icon" id="gear" aria-label="Cài đặt">⚙</button>
+  </header>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tabLoop" aria-selected="true">Cắt &amp; Lặp</button>
+    <button role="tab" id="tabKb" aria-selected="false">Bàn phím</button>
+  </div>
+
+  <!-- ===================== Cắt & Lặp ===================== -->
+  <section class="view" id="vLoop">
+    <div class="row">
+      <button id="btnFile">Nạp file</button>
+      <button id="btnRec">● Thu</button>
+      <button id="btnAuto" disabled>Tự tìm đoạn ổn định</button>
+      <span class="dim ell grow" id="fileName"></span>
+      <input type="file" id="fileIn" accept="audio/*,.m4a,.mp3,.wav,.ogg,.flac,.aac" hidden>
+    </div>
+    <div id="waveBox"><canvas id="wave"></canvas><div id="waveHint">Nạp file thu âm hoặc bấm ● Thu.<br>Kéo trên sóng âm để chọn đoạn ngân.</div></div>
+    <div class="row">
+      <button id="zOut" aria-label="Thu nhỏ">−</button><button id="zIn" aria-label="Phóng to">+</button>
+      <button id="zSel">Vừa đoạn</button><button id="zAll">Toàn bộ</button>
+      <span class="dim grow" id="selInfo" style="text-align:right"></span>
+    </div>
+    <div id="readout">
+      <div id="rNote">–</div>
+      <div id="rInfo">Chưa có đoạn chọn</div>
+      <div class="meter"><i id="rNeedle"></i></div>
+      <div class="scale"><span style="position:absolute;left:0" class="dim">−50</span><span style="position:absolute;left:50%;transform:translateX(-50%)" class="dim">0 cent</span><span style="position:absolute;right:0" class="dim">+50</span></div>
+    </div>
+    <div class="row">
+      <span class="dim">Nốt đích</span><select id="target"></select>
+      <label class="row" style="gap:6px"><input type="checkbox" id="lock0" checked> Khóa 0 cent</label>
+    </div>
+    <div class="row">
+      <span class="dim">Nối vòng</span>
+      <button id="mXf" class="on">Crossfade</button><button id="mPp">Ping-Pong</button>
+    </div>
+    <div class="row g" style="grid-template-columns: repeat(4, 1fr)">
+      <button id="pRaw" disabled>Nghe gốc</button>
+      <button id="pLoop" class="pri" disabled>Phát vòng</button>
+      <button id="pInf" disabled>∞</button>
+      <button id="pStop">Dừng</button>
+    </div>
+    <div class="row g" style="grid-template-columns: 1fr 1fr">
+      <button id="dlWav" disabled>Tải .WAV</button>
+      <button id="toKb" disabled>Lưu vào bàn phím</button>
+    </div>
+  </section>
+
+  <!-- ===================== Bàn phím ===================== -->
+  <section class="view" id="vKb" hidden>
+    <div id="kbTop">
+      <div class="row">
+        <button id="srcVoice" class="on">Giọng</button><button id="srcPiano">Piano</button>
+        <select id="pack" class="grow"></select>
+      </div>
+      <div id="octs"><span class="dim">Quãng</span></div>
+    </div>
+    <div id="keysWrap">
+      <div id="sharps"></div>
+      <div id="naturals"></div>
+    </div>
+    <div id="nowBox">
+      <div id="nowNote">–</div><div id="nowTime">0.0s</div>
+      <div id="nowSrc">Bấm một phím</div>
+      <button id="again" disabled>Phát lại</button><button id="stopKb">Dừng</button>
+    </div>
+  </section>
+</div>
+
+<!-- ===================== Cài đặt ===================== -->
+<div id="drawer" aria-hidden="true">
+  <div class="shade" id="shade"></div>
+  <div class="pane">
+    <h3>Cài đặt <button id="closeSet">Xong</button></h3>
+    <div class="r"><span>Mỗi nốt</span><input type="range" id="dur" min="1" max="6" step="0.5" class="grow"><b id="durV"></b></div>
+    <div class="r"><span>Phím thăng (#)</span><input type="checkbox" id="showSharp"></div>
+    <div class="r"><span>Mượn mẫu</span><label class="row grow" style="gap:6px"><input type="checkbox" id="fill"> <span class="dim">Khi bộ đang chọn phải dịch quá 2 bán cung, lấy mẫu gần hơn từ bộ khác</span></label></div>
+    <div class="r"><span>Màu âm Piano</span><select id="timbre" class="grow"><option value="warm">Ấm áp</option><option value="bright">Trong sáng</option><option value="sine">Sine chuẩn</option></select></div>
+    <h4>Phát và xuất cả quãng</h4>
+    <div class="dim">Theo nguồn âm đang chọn (Giọng hoặc Piano), nghỉ 1 s giữa các nốt.</div>
+    <div class="row"><button id="seqPlay">Phát nối tiếp quãng hiện tại</button></div>
+    <div class="row"><button id="expOct">Xuất .WAV quãng hiện tại</button><button id="exp35">Xuất .WAV Quãng 3 → 5</button></div>
+    <h4>Mẫu giọng của tôi</h4>
+    <div class="dim">Tên file có nốt (C3.wav, male_A2.mp3, Cs3.wav) thì tự nhận nốt gốc; không có thì app tự dò cao độ.</div>
+    <div class="row"><button id="addSmp">Nạp mẫu từ file…</button><input type="file" id="smpIn" accept="audio/*,.m4a,.mp3,.wav,.ogg,.flac" multiple hidden></div>
+    <div id="mList"></div>
+    <h4>Bộ giọng có sẵn</h4>
+    <div class="dim" id="packInfo">Giọng nam phòng thu VocalSet (Wilkins và cộng sự, ISMIR 2018, CC BY 4.0), đã cắt, chỉnh về 0 cent và nối vòng. Chỉ tải được khi mở app từ GitHub Pages.</div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const NAT = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
+const A4 = 440, FLOOR = 'A2';
+const midiHz = m => A4 * Math.pow(2, (m - 69) / 12);
+const hzMidi = f => 69 + 12 * Math.log2(f / A4);
+const midiName = m => NAMES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+const nameMidi = n => { const r = /^([A-G])(#?)(-?\d)$/.exec(n); return r ? 12 * (+r[3] + 1) + NAMES.indexOf(r[1] + r[2]) : null; };
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const fmtCent = c => (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(0);
+let toastT;
+function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+
+// ---------------------------------------------------------------- cài đặt
+const ST = Object.assign({ dur: 3, sharp: false, timbre: 'warm', oct: 3, src: 'voice', pack: 'vocalset-m6', mode: 'xf', fill: true },
+  JSON.parse(localStorage.getItem('camAm') || '{}'));
+const save = () => localStorage.setItem('camAm', JSON.stringify(ST));
+
+// ---------------------------------------------------------------- âm thanh
+let ctx = null;
+function ac() {
+  if (!ctx) {
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}
+  }
+  if (ctx.state !== 'running') ctx.resume();
+  return ctx;
+}
+let cur = null; // { src, gain }
+function stopAll(fade = 0.06) {
+  if (!cur) return;
+  const { src, gain } = cur; cur = null;
+  try { const t = ctx.currentTime; gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(gain.gain.value, t); gain.gain.linearRampToValueAtTime(0, t + fade); src.stop(t + fade + 0.02); } catch (_) {}
+}
+function playData(data, sr, { loop = false, fadeIn = 0 } = {}) {
+  const c = ac(); stopAll(0.03);
+  const b = c.createBuffer(1, data.length, sr); b.getChannelData(0).set(data);
+  const src = c.createBufferSource(); src.buffer = b; src.loop = loop;
+  const gain = c.createGain(); src.connect(gain).connect(c.destination);
+  const t = c.currentTime + 0.01;
+  if (fadeIn) { gain.gain.setValueAtTime(0, t); gain.gain.linearRampToValueAtTime(1, t + fadeIn); }
+  src.start(t); cur = { src, gain };
+  src.onended = () => { if (cur && cur.src === src) cur = null; };
+  return { src, start: t, dur: data.length / sr };
+}
+async function decodeFile(file) {
+  const buf = await file.arrayBuffer();
+  const ab = await new Promise((ok, no) => { const p = ac().decodeAudioData(buf, ok, no); if (p && p.catch) p.catch(no); });
+  const n = ab.length, out = new Float32Array(n);
+  for (let ch = 0; ch < ab.numberOfChannels; ch++) { const d = ab.getChannelData(ch); for (let i = 0; i < n; i++) out[i] += d[i] / ab.numberOfChannels; }
+  return { data: out, sr: ab.sampleRate };
+}
+
+// --------------------------------------------- nội suy bậc 3 (Cubic Hermite)
+function hermiteResample(x, step, outLen) {
+  // đọc x với bước `step` mẫu nguồn cho mỗi mẫu đích; step > 1 = cao lên
+  const n = x.length, y = new Float32Array(outLen);
+  let pos = 0;
+  for (let k = 0; k < outLen; k++, pos += step) {
+    const i = Math.floor(pos), f = pos - i;
+    if (i >= n - 1) { y[k] = 0; continue; }
+    const xm1 = x[i > 0 ? i - 1 : 0], x0 = x[i], x1 = x[i + 1], x2 = x[i + 2 < n ? i + 2 : n - 1];
+    const c1 = 0.5 * (x1 - xm1), c2 = xm1 - 2.5 * x0 + 2 * x1 - 0.5 * x2, c3 = 0.5 * (x2 - xm1) + 1.5 * (x0 - x1);
+    y[k] = ((c3 * f + c2) * f + c1) * f + x0;
+  }
+  return y;
+}
+const shiftBy = (x, ratio) => hermiteResample(x, ratio, Math.floor((x.length - 2) / ratio));
+
+// --------------------------------------------------------- nối vòng
+// Trả về một chu kỳ phát lặp liền mạch (AudioBufferSource.loop không có tiếng tách).
+function makeCycle(seg, sr, hz, mode) {
+  const L = seg.length;
+  if (mode === 'pp') {             // xuôi rồi ngược, hai đầu nối liền mẫu
+    const c = new Float32Array(2 * L - 2);
+    c.set(seg); for (let i = 1; i < L - 1; i++) c[L - 1 + i] = seg[L - 1 - i];
+    return c;
+  }
+  const per = hz ? sr / hz : sr / 150;
+  let xf = Math.round(clamp(0.25 * L, 0.03 * sr, 0.12 * sr));
+  xf = Math.min(xf, Math.floor(L / 3));
+  // chọn độ dài chu kỳ Lc để đoạn seg[Lc..Lc+xf] cùng pha với seg[0..xf]
+  let best = -Infinity, Lc = L - xf;
+  const lo = Math.max(xf + 1, Math.floor(L - xf - per * 1.5));
+  for (let c = L - xf; c >= lo; c--) {
+    let r = 0; for (let j = 0; j < xf; j += 2) r += seg[j] * seg[c + j];
+    if (r > best) { best = r; Lc = c; }
+  }
+  const cyc = seg.slice(0, Lc);
+  for (let j = 0; j < xf; j++) {   // equal-power: sin² + cos² = 1
+    const t = (j / xf) * Math.PI / 2;
+    cyc[j] = seg[j] * Math.sin(t) + seg[Lc + j] * Math.cos(t);
+  }
+  return cyc;
+}
+function tile(cyc, n, sr, fi = 0.012, fo = 0.06, off = 0) {
+  const out = new Float32Array(n), L = cyc.length;
+  for (let i = 0; i < n; i++) out[i] = cyc[(i + off) % L];
+  const a = Math.min(n, Math.round(fi * sr)), b = Math.min(n, Math.round(fo * sr));
+  for (let i = 0; i < a; i++) out[i] *= Math.sin((i / a) * Math.PI / 2) ** 2;
+  for (let i = 0; i < b; i++) out[n - 1 - i] *= Math.sin((i / b) * Math.PI / 2) ** 2;
+  return out;
+}
+function rmsNorm(x, target = 0.12) {
+  let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i];
+  const r = Math.sqrt(s / Math.max(1, x.length)) || 1;
+  let g = target / r, pk = 0;
+  for (let i = 0; i < x.length; i++) pk = Math.max(pk, Math.abs(x[i]));
+  g = Math.min(g, 0.95 / (pk || 1));
+  for (let i = 0; i < x.length; i++) x[i] *= g;
+  return x;
+}
+
+// --------------------------------------------------------- WAV 16-bit
+function wavBlob(data, sr) {
+  const n = data.length, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, clamp(Math.round(data[i] * 32767), -32768, 32767), true);
+  return new Blob([b], { type: 'audio/wav' });
+}
+function download(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+
+// ------------------------------------------------- dò cao độ YIN (65–950 Hz)
+const YSR = 16000, YW = 640, YHOP = 160, FMIN = 65, FMAX = 950;
+async function to16k(data, sr) {
+  if (sr === YSR) return data;
+  const n = Math.ceil(data.length * YSR / sr);
+  try {
+    const oc = new OfflineAudioContext(1, n, YSR);
+    const b = oc.createBuffer(1, data.length, sr); b.getChannelData(0).set(data);
+    const s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start();
+    return (await oc.startRendering()).getChannelData(0);
+  } catch (_) { return hermiteResample(data, sr / YSR, n); }
+}
+function yinFrame(x, o, tmin, tmax, d) {
+  for (let t = tmin - 1; t <= tmax + 1; t++) {
+    let s = 0; for (let j = 0; j < YW; j++) { const q = x[o + j] - x[o + j + t]; s += q * q; } d[t] = s;
+  }
+  // chuẩn hóa tích lũy (CMNDF)
+  let run = 0; for (let t = 1; t < tmin - 1; t++) { let s = 0; for (let j = 0; j < YW; j += 4) { const q = x[o + j] - x[o + j + t]; s += q * q; } run += 4 * s; }
+  let best = -1, bestV = 1;
+  for (let t = tmin - 1; t <= tmax + 1; t++) { run += d[t]; d[t] = d[t] * t / (run || 1); }
+  for (let t = tmin; t <= tmax; t++) {
+    if (d[t] < 0.15 && d[t] <= d[t - 1] && d[t] <= d[t + 1]) { best = t; bestV = d[t]; break; }
+    if (d[t] < bestV) { bestV = d[t]; best = t; }
+  }
+  if (best < 0 || bestV > 0.35) return [0, bestV];
+  const a = d[best - 1], b = d[best], c = d[best + 1], den = a - 2 * b + c;
+  const tt = best + (den ? 0.5 * (a - c) / den : 0);
+  return [YSR / tt, bestV];
+}
+async function yinTrack(data, sr, onProg) {
+  const x = await to16k(data, sr);
+  const tmin = Math.floor(YSR / FMAX), tmax = Math.ceil(YSR / FMIN);
+  const nF = Math.max(0, Math.floor((x.length - YW - tmax - 2) / YHOP));
+  const f0 = new Float32Array(nF), rms = new Float32Array(nF), d = new Float32Array(tmax + 3);
+  let pk = 0;
+  for (let k = 0; k < nF; k++) { let s = 0; const o = k * YHOP; for (let j = 0; j < YW; j++) s += x[o + j] * x[o + j]; rms[k] = Math.sqrt(s / YW); pk = Math.max(pk, rms[k]); }
+  const thr = pk * 0.01; // −40 dB so với đỉnh
+  let t0 = performance.now();
+  for (let k = 0; k < nF; k++) {
+    if (rms[k] > thr) f0[k] = yinFrame(x, k * YHOP, tmin, tmax, d)[0];
+    if (performance.now() - t0 > 40) { onProg && onProg(k / nF); await new Promise(r => setTimeout(r)); t0 = performance.now(); }
+  }
+  return { f0, rms, hop: YHOP / YSR, thr };
+}
+// đoạn liên tục có giọng, rung ít nhất, ưu tiên đoạn dài (giống script Python)
+function findStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
+  const { f0, rms, hop, thr } = tr, n = f0.length;
+  const ok = new Uint8Array(n);
+  for (let i = 0; i < n; i++) ok[i] = f0[i] > 0 && rms[i] > thr * 3 ? 1 : 0;
+  const mn = Math.ceil(minLen / hop), mx = Math.round(maxLen / hop), cut = Math.round(trim / hop);
+  let best = null;
+  for (let i = 0; i < n;) {
+    if (!ok[i]) { i++; continue; }
+    let j = i; while (j < n && ok[j]) j++;
+    // cắt tiếp chỗ nhảy nốt (lệch > 60 cent so với khung trước)
+    let a = i;
+    for (let k = i + 1; k <= j; k++) {
+      if (k === j || Math.abs(1200 * Math.log2(f0[k] / f0[k - 1])) > 60) {
+        const s0 = a + cut, s1 = k - cut;
+        if (s1 - s0 >= mn) {
+          const lens = [...new Set([mn, Math.floor((mn + Math.min(mx, s1 - s0)) / 2), Math.min(mx, s1 - s0)])];
+          for (const L of lens) for (let s = s0; s + L <= s1; s += 2) {
+            const c = []; for (let q = s; q < s + L; q++) c.push(1200 * Math.log2(f0[q] / A4));
+            const m = c.reduce((p, v) => p + v, 0) / L;
+            const sd = Math.sqrt(c.reduce((p, v) => p + (v - m) ** 2, 0) / L);
+            const h = L >> 1; let m1 = 0, m2 = 0; for (let q = 0; q < h; q++) m1 += c[q]; for (let q = h; q < L; q++) m2 += c[q];
+            const drift = Math.abs(m1 / h - m2 / (L - h));
+            const score = sd + 0.5 * drift + 4 * (mn / L);
+            if (!best || score < best.score) best = { score, s, L, sd, drift };
+          }
+        }
+        a = k;
+      }
+    }
+    i = j;
+  }
+  if (!best) return null;
+  return { t0: best.s * hop, t1: (best.s + best.L) * hop };
+}
+function statsIn(tr, t0, t1) {
+  const { f0, hop } = tr, a = Math.max(0, Math.floor(t0 / hop)), b = Math.min(f0.length, Math.ceil(t1 / hop));
+  const v = []; for (let i = a; i < b; i++) if (f0[i] > 0) v.push(f0[i]);
+  if (v.length < 3) return null;
+  v.sort((p, q) => p - q);
+  const hz = v[v.length >> 1], m = hzMidi(hz);
+  const cs = v.map(f => 1200 * Math.log2(f / hz));
+  const sd = Math.sqrt(cs.reduce((p, c) => p + c * c, 0) / cs.length);
+  return { hz, midi: Math.round(m), cent: (m - Math.round(m)) * 100, sd };
+}
+// vọt lố đầu nốt: đỉnh lệch trong 200 ms đầu của đoạn có giọng chứa vùng chọn, so với thân nốt
+function overshoot(tr, t0, hz) {
+  const { f0, hop } = tr; let k = Math.floor(t0 / hop);
+  while (k > 0 && f0[k - 1] > 0 && Math.abs(1200 * Math.log2(f0[k - 1] / hz)) < 250) k--;
+  const e = Math.min(f0.length, k + Math.round(0.2 / hop)); let worst = 0;
+  for (let i = k; i < e; i++) if (f0[i] > 0) { const c = 1200 * Math.log2(f0[i] / hz); if (Math.abs(c) > Math.abs(worst)) worst = c; }
+  return { c: worst, at: k * hop };
+}
+
+// ================================================================ Cắt & Lặp
+const L = { data: null, sr: 44100, name: '', tr: null, v0: 0, v1: 0, s0: 0, s1: 0, st: null };
+const cv = $('wave'), g2 = cv.getContext('2d');
+let peaks = null;
+function fit() {
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.max(1, Math.round(r.width * dpr)); cv.height = Math.max(1, Math.round(r.height * dpr)); draw();
+}
+function draw(playT) {
+  const W = cv.width, H = cv.height; g2.clearRect(0, 0, W, H);
+  if (!L.data) return;
+  const dur = L.data.length / L.sr, X = t => (t - L.v0) / (L.v1 - L.v0) * W;
+  // vùng chọn
+  if (L.s1 > L.s0) { g2.fillStyle = 'rgba(7,87,132,.12)'; g2.fillRect(X(L.s0), 0, X(L.s1) - X(L.s0), H); }
+  // sóng âm min/max
+  g2.fillStyle = '#7F98AB';
+  const a = Math.floor(L.v0 * L.sr), b = Math.ceil(L.v1 * L.sr), spp = (b - a) / W;
+  for (let x = 0; x < W; x++) {
+    const i0 = a + Math.floor(x * spp), i1 = Math.min(L.data.length, a + Math.floor((x + 1) * spp) + 1);
+    let mn = 0, mx = 0, step = Math.max(1, Math.floor((i1 - i0) / 64));
+    for (let i = i0; i < i1; i += step) { const v = L.data[i]; if (v < mn) mn = v; if (v > mx) mx = v; }
+    g2.fillRect(x, H / 2 - mx * H * 0.45, 1, Math.max(1, (mx - mn) * H * 0.45));
+  }
+  // đường cao độ: lệch cent so với nốt đích (±50 cent = cả chiều cao)
+  if (L.tr) {
+    const tgt = targetMidi(); if (tgt != null) {
+      const fr = midiHz(tgt), { f0, hop } = L.tr;
+      const k0 = Math.max(0, Math.floor(L.v0 / hop)), k1 = Math.min(f0.length, Math.ceil(L.v1 / hop));
+      g2.strokeStyle = 'rgba(22,60,86,.25)'; g2.lineWidth = 1; g2.beginPath(); g2.moveTo(0, H / 2); g2.lineTo(W, H / 2); g2.stroke();
+      const r = Math.max(1.5, (window.devicePixelRatio || 1) * 1.3);
+      for (let k = k0; k < k1; k++) {
+        if (!(f0[k] > 0)) continue;
+        const c = 1200 * Math.log2(f0[k] / fr); if (Math.abs(c) > 60) continue;
+        g2.fillStyle = Math.abs(c) < 10 ? '#1E8E5A' : Math.abs(c) < 25 ? '#C98A12' : '#B42318';
+        g2.fillRect(X(k * hop) - r / 2, H / 2 - c / 50 * H / 2 - r / 2, r, r);
+      }
+    }
+  }
+  if (L.s1 > L.s0) { g2.fillStyle = '#075784'; g2.fillRect(X(L.s0) - 1, 0, 2, H); g2.fillRect(X(L.s1) - 1, 0, 2, H); }
+  if (playT != null) { g2.fillStyle = '#B42318'; g2.fillRect(X(playT), 0, 2, H); }
+}
+new ResizeObserver(fit).observe($('waveBox'));
+
+function setView(v0, v1) {
+  const dur = L.data ? L.data.length / L.sr : 1, w = clamp(v1 - v0, 0.05, dur);
+  v0 = clamp(v0, 0, dur - w); L.v0 = v0; L.v1 = v0 + w; draw();
+}
+$('zIn').onclick = () => { const c = (L.v0 + L.v1) / 2, w = (L.v1 - L.v0) / 2.5; setView(c - w / 2, c + w / 2); };
+$('zOut').onclick = () => { const c = (L.v0 + L.v1) / 2, w = (L.v1 - L.v0) * 2.5; setView(c - w / 2, c + w / 2); };
+$('zAll').onclick = () => L.data && setView(0, L.data.length / L.sr);
+$('zSel').onclick = () => { if (L.s1 > L.s0) { const w = L.s1 - L.s0; setView(L.s0 - w * 1.5, L.s1 + w * 1.5); } };
+
+// kéo chọn đoạn (kéo mép để chỉnh, kéo chỗ khác để chọn mới)
+let drag = null;
+cv.addEventListener('pointerdown', e => {
+  if (!L.data) return; cv.setPointerCapture(e.pointerId);
+  const r = cv.getBoundingClientRect(), t = L.v0 + (e.clientX - r.left) / r.width * (L.v1 - L.v0), tol = 10 / r.width * (L.v1 - L.v0);
+  if (L.s1 > L.s0 && Math.abs(t - L.s0) < tol) drag = { edge: 0 };
+  else if (L.s1 > L.s0 && Math.abs(t - L.s1) < tol) drag = { edge: 1 };
+  else { drag = { a: t }; L.s0 = L.s1 = t; }
+});
+cv.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const r = cv.getBoundingClientRect(), t = clamp(L.v0 + (e.clientX - r.left) / r.width * (L.v1 - L.v0), 0, L.data.length / L.sr);
+  if (drag.edge === 0) L.s0 = Math.min(t, L.s1 - 0.02); else if (drag.edge === 1) L.s1 = Math.max(t, L.s0 + 0.02);
+  else { L.s0 = Math.min(drag.a, t); L.s1 = Math.max(drag.a, t); }
+  draw();
+});
+cv.addEventListener('pointerup', () => { if (!drag) return; drag = null; if (L.s1 - L.s0 < 0.03) L.s0 = L.s1 = 0; onSel(); });
+
+function targetMidi() {
+  const v = $('target').value;
+  if (v !== 'auto') return +v;
+  return L.st ? L.st.midi : null;
+}
+function buildTargets() {
+  const s = $('target'); s.innerHTML = '<option value="auto">Tự động (gần nhất)</option>';
+  for (let m = nameMidi('C2'); m <= nameMidi('B5'); m++) s.add(new Option(midiName(m) + (midiName(m) === FLOOR ? ' (nốt đáy)' : ''), m));
+}
+function onSel() {
+  const has = L.s1 - L.s0 >= 0.03;
+  ['pRaw', 'pLoop', 'pInf', 'dlWav', 'toKb'].forEach(id => $(id).disabled = !has);
+  if (!has) { $('selInfo').textContent = ''; $('rNote').textContent = '–'; $('rInfo').textContent = 'Chưa có đoạn chọn'; $('rNeedle').style.left = '50%'; L.st = null; draw(); return; }
+  $('selInfo').textContent = `${L.s0.toFixed(2)}–${L.s1.toFixed(2)} s (${(L.s1 - L.s0).toFixed(2)} s)`;
+  L.st = L.tr ? statsIn(L.tr, L.s0, L.s1) : null;
+  if (!L.st) { $('rNote').textContent = '?'; $('rInfo').textContent = L.tr ? 'Đoạn này không dò được cao độ' : 'Đang dò cao độ…'; draw(); return; }
+  const tm = targetMidi(), c = 1200 * Math.log2(L.st.hz / midiHz(tm));
+  $('rNote').textContent = midiName(L.st.midi);
+  const os = overshoot(L.tr, L.s0, L.st.hz);
+  let txt = `<b>${fmtCent(c)} cent</b> so với ${midiName(tm)} · ${L.st.hz.toFixed(2)} Hz · rung ${L.st.sd.toFixed(1)} cent`;
+  if (Math.abs(os.c) >= 15) txt += `<br>Đầu nốt ${os.c > 0 ? 'vọt lố' : 'hụt'} ${fmtCent(os.c)} cent (lúc ${os.at.toFixed(2)} s)`;
+  if (Math.abs(tm - L.st.midi) > 3) txt += '<br>Dịch xa hơn 3 bán cung, giọng sẽ méo';
+  $('rInfo').innerHTML = txt;
+  $('rNeedle').style.left = clamp(50 + c, 0, 100) + '%';
+  draw();
+}
+$('target').onchange = onSel;
+
+async function loadAudio(data, sr, name) {
+  stopAll();
+  Object.assign(L, { data, sr, name, tr: null, s0: 0, s1: 0, st: null });
+  $('fileName').textContent = name; $('waveHint').hidden = true; $('btnAuto').disabled = true;
+  setView(0, data.length / sr); onSel();
+  $('rInfo').textContent = 'Đang dò cao độ…';
+  L.tr = await yinTrack(data, sr, p => $('rInfo').textContent = `Đang dò cao độ… ${Math.round(p * 100)}%`);
+  $('btnAuto').disabled = false; $('rInfo').textContent = 'Kéo chọn đoạn hoặc bấm Tự tìm';
+  autoFind();
+}
+function autoFind() {
+  if (!L.tr) return;
+  const r = findStable(L.tr);
+  if (!r) { toast('Không thấy đoạn ngân ổn định ≥ 0.35 s. Hãy kéo chọn tay.'); return; }
+  L.s0 = r.t0; L.s1 = r.t1; $('target').value = 'auto';
+  const w = r.t1 - r.t0; setView(r.t0 - w * 2, r.t1 + w * 2); onSel();
+}
+$('btnAuto').onclick = autoFind;
+$('btnFile').onclick = () => { ac(); $('fileIn').click(); };
+$('fileIn').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const { data, sr } = await decodeFile(f); await loadAudio(data, sr, f.name); }
+  catch (err) { toast('Không đọc được file này trên trình duyệt: ' + (err && err.message || err)); }
+};
+
+// thu micro
+let rec = null;
+$('btnRec').onclick = async () => {
+  if (rec) { rec.mr.stop(); return; }
+  ac(); stopAll();
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch (e) { toast('Không mở được micro: ' + e.name); return; }
+  const types = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', ''];
+  const type = types.find(t => !t || (window.MediaRecorder && MediaRecorder.isTypeSupported(t)));
+  const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined), parts = [];
+  mr.ondataavailable = e => e.data.size && parts.push(e.data);
+  mr.onstop = async () => {
+    stream.getTracks().forEach(t => t.stop()); clearInterval(rec.tm); rec = null;
+    $('btnRec').className = ''; $('btnRec').textContent = '● Thu';
+    try {
+      const blob = new Blob(parts, { type: mr.mimeType });
+      const { data, sr } = await decodeFile(blob);
+      const d = new Date(), nm = `thu-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
+      await loadAudio(data, sr, nm);
+    } catch (e) { toast('Không giải mã được bản thu: ' + (e && e.message || e)); }
+  };
+  mr.start(250);
+  const t0 = Date.now();
+  rec = { mr, tm: setInterval(() => $('btnRec').textContent = '■ Dừng thu ' + ((Date.now() - t0) / 1000).toFixed(0) + 's', 250) };
+  $('btnRec').className = 'rec'; $('btnRec').textContent = '■ Dừng thu';
+};
+
+// dựng vòng lặp từ vùng chọn
+function selSeg() {
+  const a = Math.floor(L.s0 * L.sr), b = Math.floor(L.s1 * L.sr);
+  let seg = L.data.slice(a, b), hz = L.st ? L.st.hz : null;
+  const tm = targetMidi();
+  if ($('lock0').checked && L.st && tm != null) { const ratio = midiHz(tm) / L.st.hz; seg = shiftBy(seg, ratio); hz = midiHz(tm); }
+  return { seg, hz };
+}
+function loopCycle() { const { seg, hz } = selSeg(); return { cyc: makeCycle(seg, L.sr, hz, ST.mode), hz }; }
+function renderLoop(dur) { const { cyc } = loopCycle(); return rmsNorm(tile(cyc, Math.round(dur * L.sr), L.sr, 0.012, 0.06)); }
+
+let anim = 0;
+function animate(p, from, len, loop) {
+  cancelAnimationFrame(anim);
+  const tick = () => {
+    if (!cur || cur.src !== p.src) { draw(); return; }
+    const el = ctx.currentTime - p.start; if (el < 0) { anim = requestAnimationFrame(tick); return; }
+    if (!loop && el > len) { draw(); return; }
+    draw(from + (loop ? el % len : el)); anim = requestAnimationFrame(tick);
+  };
+  anim = requestAnimationFrame(tick);
+}
+$('pRaw').onclick = () => { const a = Math.floor(L.s0 * L.sr), b = Math.floor(L.s1 * L.sr); const p = playData(tile(L.data.slice(a, b), b - a, L.sr, 0.005, 0.01), L.sr); animate(p, L.s0, (b - a) / L.sr, false); };
+$('pLoop').onclick = () => { playData(renderLoop(ST.dur), L.sr); };
+$('pInf').onclick = () => {
+  const { cyc } = loopCycle(); const c = rmsNorm(cyc.slice());
+  playData(c, L.sr, { loop: true, fadeIn: 0.02 }); toast('Đang lặp vô hạn, bấm Dừng để tắt');
+};
+$('pStop').onclick = () => { stopAll(); cancelAnimationFrame(anim); draw(); };
+function setMode(m) { ST.mode = m; save(); $('mXf').className = m === 'xf' ? 'on' : ''; $('mPp').className = m === 'pp' ? 'on' : ''; }
+$('mXf').onclick = () => setMode('xf'); $('mPp').onclick = () => setMode('pp');
+function loopName() { const tm = targetMidi(); return (tm != null && $('lock0').checked ? midiName(tm) : (L.st ? midiName(L.st.midi) : 'doan')).replace('#', 's'); }
+$('dlWav').onclick = () => download(wavBlob(renderLoop(ST.dur), L.sr), `${loopName()}_${ST.dur}s_${ST.mode === 'pp' ? 'pingpong' : 'crossfade'}.wav`);
+$('toKb').onclick = async () => {
+  if (!L.st) { toast('Đoạn này không có cao độ rõ, không lưu được'); return; }
+  const tm = $('lock0').checked ? targetMidi() : L.st.midi;
+  const data = renderLoop(5);
+  await dbPut({ name: `${midiName(tm)} · ${L.name}`, note: midiName(tm), sr: L.sr, data });
+  await refreshMine(); toast(`Đã lưu ${midiName(tm)} vào bàn phím (Giọng tôi)`);
+};
+
+// ================================================================ mẫu giọng
+let db = null;
+function dbOpen() {
+  if (db) return Promise.resolve(db);
+  return new Promise((ok, no) => {
+    const r = indexedDB.open('cam-am', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('mau', { keyPath: 'id', autoIncrement: true });
+    r.onsuccess = () => ok(db = r.result); r.onerror = () => no(r.error);
+  });
+}
+const dbTx = async (mode, fn) => { const d = await dbOpen(); return new Promise((ok, no) => { const t = d.transaction('mau', mode), s = t.objectStore('mau'), r = fn(s); t.oncomplete = () => ok(r && r.result); t.onerror = () => no(t.error); }); };
+const dbPut = o => dbTx('readwrite', s => s.put(o));
+const dbAll = () => dbTx('readonly', s => s.getAll());
+const dbDel = id => dbTx('readwrite', s => s.delete(id));
+
+// gói giọng: { id, ten, samples: [{ note, midi, sr, data, id? }] }
+const PACKS = [{ id: 'toi', ten: 'Giọng tôi (đã lưu / nạp)', samples: [] }];
+let manifest = null;
+async function refreshMine() {
+  let rows = []; try { rows = await dbAll(); } catch (_) {}
+  PACKS[0].samples = rows.map(r => ({ id: r.id, name: r.name, note: r.note, midi: nameMidi(r.note), sr: r.sr, data: r.data }));
+  renderList(); renderKeys();
+}
+function parseNote(fname) {
+  const base = fname.replace(/\.[^.]+$/, '');
+  const re = /(?:^|[^A-Za-z])([A-Ga-g])(#|♯|s|b|♭)?(\d)(?!\d)/g; let m, last = null;
+  while ((m = re.exec(base))) last = m;
+  if (!last) return null;
+  let i = NAMES.indexOf(last[1].toUpperCase()), acc = last[2] || '';
+  if (/[#♯s]/.test(acc)) i++; else if (/[b♭]/.test(acc)) i--;
+  return 12 * (+last[3] + 1) + i;
+}
+$('addSmp').onclick = () => { ac(); $('smpIn').click(); };
+$('smpIn').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  for (const f of files) {
+    try {
+      const { data, sr } = await decodeFile(f);
+      let midi = parseNote(f.name), how = 'theo tên file';
+      if (midi == null) {
+        const tr = await yinTrack(data, sr), r = findStable(tr), st = r && statsIn(tr, r.t0, r.t1);
+        if (!st) { toast(`${f.name}: không nhận ra nốt`); continue; }
+        midi = st.midi; how = `dò được ${st.hz.toFixed(1)} Hz`;
+      }
+      await dbPut({ name: f.name, note: midiName(midi), sr, data });
+      toast(`${f.name} → ${midiName(midi)} (${how})`);
+    } catch (err) { toast(`${f.name}: không đọc được`); }
+  }
+  await refreshMine();
+};
+function renderList() {
+  const box = $('mList'); box.innerHTML = '';
+  if (!PACKS[0].samples.length) { box.innerHTML = '<div class="dim">Chưa có mẫu. Lưu từ tab Cắt &amp; Lặp hoặc nạp file.</div>'; return; }
+  for (const s of PACKS[0].samples.slice().sort((a, b) => a.midi - b.midi)) {
+    const it = document.createElement('div'); it.className = 'it';
+    const sel = document.createElement('select');
+    for (let m = nameMidi('C2'); m <= nameMidi('B5'); m++) sel.add(new Option(midiName(m), midiName(m)));
+    sel.value = s.note;
+    sel.onchange = async () => { const rows = await dbAll(); const r = rows.find(x => x.id === s.id); r.note = sel.value; await dbPut(r); refreshMine(); };
+    const nm = document.createElement('span'); nm.className = 'nm ell'; nm.textContent = s.name; nm.title = s.name;
+    const pl = document.createElement('button'); pl.textContent = '▶'; pl.onclick = () => playData(s.data, s.sr);
+    const dl = document.createElement('button'); dl.textContent = '✕'; dl.className = 'del'; dl.setAttribute('aria-label', 'Xóa');
+    dl.onclick = async () => { await dbDel(s.id); refreshMine(); };
+    it.append(sel, nm, pl, dl); box.append(it);
+  }
+}
+async function loadManifest() {
+  try {
+    const r = await fetch('mau-giong/manifest.json', { cache: 'no-cache' }); if (!r.ok) throw 0;
+    manifest = await r.json();
+    for (const p of manifest.packs) PACKS.push({ id: p.id, ten: p.ten, files: p.notes, samples: null });
+  } catch (_) { $('packInfo').textContent += ' (Hiện chưa tải được: mở file trực tiếp trên máy thì dùng mục Nạp mẫu.)'; }
+  renderPacks();
+}
+async function ensurePack(p) {
+  if (p.samples) return p;
+  p.samples = [];
+  const c = ac();
+  await Promise.all(Object.entries(p.files).map(async ([note, path]) => {
+    try {
+      const buf = await (await fetch('mau-giong/' + path)).arrayBuffer();
+      const ab = await new Promise((ok, no) => { const q = c.decodeAudioData(buf, ok, no); if (q && q.catch) q.catch(no); });
+      p.samples.push({ note, midi: nameMidi(note), sr: ab.sampleRate, data: ab.getChannelData(0).slice() });
+    } catch (_) {}
+  }));
+  return p;
+}
+function renderPacks() {
+  const s = $('pack'); s.innerHTML = '';
+  for (const p of PACKS) s.add(new Option(p.ten, p.id));
+  s.value = PACKS.find(p => p.id === ST.pack) ? ST.pack : 'toi';
+}
+async function voiceReady() { if (ST.src !== 'voice') return; await ensurePack(curPack()); if (ST.fill) await Promise.all(PACKS.map(ensurePack)); }
+const curPack = () => PACKS.find(p => p.id === ST.pack) || PACKS[0];
+$('pack').onchange = async () => { ST.pack = $('pack').value; save(); const p = curPack(); if (!p.samples) { $('nowSrc').textContent = 'Đang tải bộ giọng…'; await ensurePack(p); $('nowSrc').textContent = `Đã tải ${p.samples.length} mẫu`; } renderKeys(); };
+
+// ================================================================ âm nguồn
+// Piano sạch: cộng họa âm, cân bằng âm lượng theo quãng tám
+const TIMBRE = {
+  warm: [1, 0.45, 0.22, 0.12, 0.07, 0.04, 0.025],
+  bright: [1, 0.7, 0.5, 0.36, 0.26, 0.19, 0.13, 0.09, 0.06],
+  sine: [1],
+};
+function renderPiano(midi, dur, sr) {
+  const n = Math.round(dur * sr), out = new Float32Array(n), f = midiHz(midi), oct = Math.floor(midi / 12) - 1;
+  const H = TIMBRE[ST.timbre] || TIMBRE.warm;
+  // equal-loudness: nốt trầm to hơn và thêm họa âm bậc 2; nốt cao dịu bớt họa âm cao
+  const lvl = { 2: 1.55, 3: 1.2, 4: 1.0, 5: 0.82 }[oct] || 1;
+  for (let h = 0; h < H.length; h++) {
+    const fh = f * (h + 1); if (fh > Math.min(9000, sr * 0.45)) break;
+    let a = H[h];
+    if (h === 1 && oct <= 2) a *= 1.8;
+    if (h >= 2 && oct === 4) a *= 0.7;
+    if (h >= 2 && oct >= 5) a *= 0.45;
+    if (ST.timbre === 'sine') a = 1;
+    const k = 0.9 + 0.55 * h, w = 2 * Math.PI * fh / sr, ph = h * 0.7;
+    for (let i = 0; i < n; i++) { const t = i / sr; out[i] += a * (0.42 + 0.58 * Math.exp(-t * k)) * Math.sin(w * i + ph); }
+  }
+  const fi = Math.round(0.012 * sr), fo = Math.round(0.06 * sr);
+  let pk = 0; for (let i = 0; i < n; i++) pk = Math.max(pk, Math.abs(out[i]));
+  const g = 0.32 * lvl / Math.max(1, pk);
+  for (let i = 0; i < n; i++) { let e = 1; if (i < fi) e = i / fi; if (i > n - fo) e = (n - i) / fo; out[i] *= g * e; }
+  return out;
+}
+// Sampler: chọn mẫu gần nhất, dịch cao độ bằng Hermite, lặp phần thân mẫu
+const cycCache = new WeakMap();
+function renderVoice(midi, dur, sr) {
+  const p = curPack(); if (!p.samples || !p.samples.length) return null;
+  let s = p.samples[0], borrowed = null;
+  for (const q of p.samples) if (Math.abs(q.midi - midi) < Math.abs(s.midi - midi)) s = q;
+  if (ST.fill && Math.abs(s.midi - midi) > 2) {          // mượn mẫu gần hơn từ bộ khác
+    for (const o of PACKS) if (o !== p && o.samples) for (const q of o.samples)
+      if (Math.abs(q.midi - midi) + 1 < Math.abs(s.midi - midi)) { s = q; borrowed = o.ten; }
+  }
+  const ratio = Math.pow(2, (midi - s.midi) / 12) * (s.sr / sr);
+  let base = cycCache.get(s);
+  if (!base) {
+    const pad = Math.round(0.1 * s.sr), body = s.data.length > 4 * pad ? s.data.slice(pad, s.data.length - pad) : s.data;
+    base = makeCycle(body, s.sr, midiHz(s.midi), 'xf'); cycCache.set(s, base);
+  }
+  // nối 2 vòng để nội suy không hụt ở mép rồi lấy một chu kỳ đã dịch
+  const n = Math.round(dur * sr), need = Math.ceil(n * ratio) + 4;
+  const src = new Float32Array(need); for (let i = 0; i < need; i++) src[i] = base[i % base.length];
+  const y = hermiteResample(src, ratio, n);
+  return { data: rmsNorm(tile(y, n, sr, 0.012, 0.06)), from: s.note, shift: midi - s.midi, borrowed };
+}
+function renderNote(midi, dur, sr) {
+  if (ST.src === 'piano') return { data: renderPiano(midi, dur, sr), label: 'Piano · ' + ({ warm: 'Ấm áp', bright: 'Trong sáng', sine: 'Sine chuẩn' })[ST.timbre] };
+  const v = renderVoice(midi, dur, sr);
+  if (!v) return null;
+  const lb = v.shift ? `Mẫu ${v.from}, dịch ${v.shift > 0 ? '+' : ''}${v.shift} bán cung` : `Mẫu gốc ${v.from}, khớp chính xác`;
+  return { data: v.data, label: v.borrowed ? lb + ' · mượn từ ' + v.borrowed : lb };
+}
+
+// ================================================================ Bàn phím
+let lastMidi = null, cdT = 0;
+function buildOcts() {
+  const box = $('octs');
+  for (const o of [2, 3, 4, 5]) { const b = document.createElement('button'); b.textContent = o; b.dataset.o = o; b.onclick = () => { ST.oct = o; save(); renderKeys(); }; box.append(b); }
+}
+function renderKeys() {
+  document.querySelectorAll('#octs button').forEach(b => b.className = +b.dataset.o === ST.oct ? 'on' : '');
+  const p = curPack(), have = new Set(ST.src === 'voice' && p.samples ? p.samples.map(s => s.midi) : []);
+  const mk = (name) => {
+    const m = nameMidi(name + ST.oct), b = document.createElement('button'); b.dataset.m = m;
+    b.innerHTML = `${name}<small>${name}${ST.oct}</small>`;
+    if (name + ST.oct === FLOOR) b.innerHTML += '<i class="dot y" title="Nốt đáy A2"></i>';
+    if (have.has(m)) b.innerHTML += '<i class="dot g" title="Có mẫu giọng gốc"></i>';
+    b.onclick = () => playNote(m);
+    return b;
+  };
+  const nat = $('naturals'); nat.innerHTML = ''; NAT.forEach(n => nat.append(mk(n)));
+  const sh = $('sharps'); sh.innerHTML = ''; sh.hidden = !ST.sharp;
+  if (ST.sharp) {
+    const half = () => { const d = document.createElement('i'); d.className = 'half'; return d; };
+    const gap = () => { const d = document.createElement('i'); d.className = 'gap'; return d; };
+    sh.append(half(), mk('C#'), mk('D#'), gap(), mk('F#'), mk('G#'), mk('A#'), half());
+  }
+  $('srcVoice').className = ST.src === 'voice' ? 'on' : ''; $('srcPiano').className = ST.src === 'piano' ? 'on' : '';
+  $('pack').hidden = ST.src !== 'voice';
+}
+function mark(m) { document.querySelectorAll('#keysWrap button').forEach(b => b.classList.toggle('playing', +b.dataset.m === m)); }
+async function playNote(m, fromSeq) {
+  if (!fromSeq) seqRun = null;
+  const c = ac(); await voiceReady();
+  const dur = ST.dur, r = renderNote(m, dur, c.sampleRate);
+  if (!r) { toast('Bộ giọng này chưa có mẫu. Chọn bộ khác, nạp mẫu trong ⚙ hoặc chuyển sang Piano.'); return; }
+  lastMidi = m; $('again').disabled = false;
+  const p = playData(r.data, c.sampleRate);
+  $('nowNote').textContent = midiName(m); $('nowSrc').textContent = r.label; mark(m);
+  countdown(p, dur);
+  return p;
+}
+function countdown(p, dur) {
+  cancelAnimationFrame(cdT);
+  const tick = () => {
+    const left = cur && cur.src === p.src ? Math.max(0, dur - (ctx.currentTime - p.start)) : 0;
+    $('nowTime').textContent = left.toFixed(1) + 's';
+    if (left > 0) cdT = requestAnimationFrame(tick); else mark(null);
+  };
+  tick();
+}
+$('again').onclick = () => lastMidi != null && playNote(lastMidi);
+$('stopKb').onclick = () => { seqRun = null; stopAll(); };
+$('srcVoice').onclick = () => { ST.src = 'voice'; save(); renderKeys(); $('pack').onchange(); };
+$('srcPiano').onclick = () => { ST.src = 'piano'; save(); renderKeys(); };
+
+function octNotes(o) { const names = ST.sharp ? NAMES : NAT; return names.map(n => nameMidi(n + o)); }
+let seqRun = null;
+$('seqPlay').onclick = async () => {
+  closeSet(); showTab('kb');
+  const run = seqRun = Symbol();
+  for (const m of octNotes(ST.oct)) {
+    if (seqRun !== run) return;
+    await playNote(m, true);
+    await new Promise(r => setTimeout(r, (ST.dur + 1) * 1000));
+  }
+  if (seqRun === run) seqRun = null;
+};
+async function exportSeq(octs) {
+  const c = ac(); await voiceReady();
+  const sr = c.sampleRate, gap = Math.round(sr), parts = [];
+  for (const o of octs) for (const m of octNotes(o)) { const r = renderNote(m, ST.dur, sr); if (!r) { toast('Bộ giọng này chưa có mẫu'); return; } parts.push(r.data, new Float32Array(gap)); }
+  const out = new Float32Array(parts.reduce((s, p) => s + p.length, 0)); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+  const src = ST.src === 'piano' ? 'piano-' + ST.timbre : 'giong-' + ST.pack;
+  download(wavBlob(out, sr), `${src}_quang${octs.join('-')}_${ST.dur}s.wav`);
+}
+$('expOct').onclick = () => exportSeq([ST.oct]);
+$('exp35').onclick = () => exportSeq([3, 4, 5]);
+
+// ================================================================ tab & cài đặt
+function showTab(t) {
+  $('tabLoop').setAttribute('aria-selected', t === 'loop'); $('tabKb').setAttribute('aria-selected', t === 'kb');
+  $('vLoop').hidden = t !== 'loop'; $('vKb').hidden = t !== 'kb';
+  if (t === 'loop') requestAnimationFrame(fit);
+}
+$('tabLoop').onclick = () => showTab('loop'); $('tabKb').onclick = () => showTab('kb');
+const openSet = () => { $('drawer').classList.add('open'); $('drawer').setAttribute('aria-hidden', 'false'); };
+const closeSet = () => { $('drawer').classList.remove('open'); $('drawer').setAttribute('aria-hidden', 'true'); };
+$('gear').onclick = openSet; $('closeSet').onclick = closeSet; $('shade').onclick = closeSet;
+$('dur').value = ST.dur; $('durV').textContent = ST.dur + ' s';
+$('dur').oninput = () => { ST.dur = +$('dur').value; $('durV').textContent = ST.dur + ' s'; save(); };
+$('showSharp').checked = ST.sharp; $('showSharp').onchange = () => { ST.sharp = $('showSharp').checked; save(); renderKeys(); };
+$('fill').checked = ST.fill; $('fill').onchange = () => { ST.fill = $('fill').checked; save(); };
+$('timbre').value = ST.timbre; $('timbre').onchange = () => { ST.timbre = $('timbre').value; save(); };
+
+buildTargets(); buildOcts(); setMode(ST.mode); renderKeys();
+refreshMine(); loadManifest().then(() => { if (ST.src === 'voice' && ST.pack !== 'toi') ensurePack(curPack()).then(renderKeys); });
+</script>
+</body>
+</html>

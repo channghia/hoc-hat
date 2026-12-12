@@ -1,0 +1,60 @@
+{
+ "a4": 440,
+ "packs": [
+  {
+   "id": "vocalset-m6",
+   "ten": "VocalSet m6 · baritone",
+   "notes": {
+    "C3": "vocalset-m6/C3.wav",
+    "C4": "vocalset-m6/C4.wav",
+    "F4": "vocalset-m6/F4.wav"
+   }
+  },
+  {
+   "id": "vocalset-m5",
+   "ten": "VocalSet m5 · baritone",
+   "notes": {
+    "C3": "vocalset-m5/C3.wav",
+    "C4": "vocalset-m5/C4.wav",
+    "F4": "vocalset-m5/F4.wav"
+   }
+  },
+  {
+   "id": "vocalset-m1",
+   "ten": "VocalSet m1 · baritone",
+   "notes": {
+    "C3": "vocalset-m1/C3.wav",
+    "C4": "vocalset-m1/C4.wav",
+    "E4": "vocalset-m1/E4.wav",
+    "F4": "vocalset-m1/F4.wav"
+   }
+  },
+  {
+   "id": "vocalset-m10",
+   "ten": "VocalSet m10 · bass-baritone",
+   "notes": {
+    "C4": "vocalset-m10/C4.wav",
+    "F4": "vocalset-m10/F4.wav"
+   }
+  },
+  {
+   "id": "vocalset-m4",
+   "ten": "VocalSet m4 · bass",
+   "notes": {
+    "C3": "vocalset-m4/C3.wav",
+    "C4": "vocalset-m4/C4.wav",
+    "F4": "vocalset-m4/F4.wav"
+   }
+  },
+  {
+   "id": "vocalset-m8",
+   "ten": "VocalSet m8 · bass",
+   "notes": {
+    "C3": "vocalset-m8/C3.wav",
+    "C4": "vocalset-m8/C4.wav",
+    "F4": "vocalset-m8/F4.wav"
+   }
+  }
+ ],
+ "nguon": "VocalSet (Wilkins và cộng sự, ISMIR 2018), CC BY 4.0, https://zenodo.org/records/1442513 — đã cắt, chỉnh về 0 cent, nối vòng 5 s."
+}
