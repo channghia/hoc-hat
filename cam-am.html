@@ -378,10 +378,11 @@ async function yinTrack(data, sr, onProg) {
   return { f0, rms, hop: YHOP / YSR, thr };
 }
 // đoạn liên tục có giọng, rung ít nhất, ưu tiên đoạn dài (giống script Python)
-// điểm = rung + 0,5 × trôi + 4 × (0,35 ÷ độ dài) + W_VOT × |vọt lố đầu nốt| (cent); thấp là tốt
+// điểm = lệch TB tuyệt đối so với nốt chuẩn + rung + 0,5 × trôi + 4 × (0,35 ÷ độ dài) + W_VOT × |vọt lố đầu nốt| (cent); thấp là tốt
+// lệch TB tuyệt đối = trung bình |cent của từng điểm − nốt chuẩn|; nốt chuẩn = Nốt đích nếu đã chọn, không thì nốt gần nhất
 const W_VOT = 0.1;
 // quét TOÀN BỘ bản ghi: mỗi nốt ngân cho một ứng viên tốt nhất, xếp theo độ ổn định
-function findAllStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
+function findAllStable(tr, refMidi = null, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
   const { f0, rms, hop, thr } = tr, n = f0.length;
   const ok = new Uint8Array(n);
   for (let i = 0; i < n; i++) ok[i] = f0[i] > 0 && rms[i] > thr * 3 ? 1 : 0;
@@ -404,8 +405,10 @@ function findAllStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
             const sd = Math.sqrt(c.reduce((p, v) => p + (v - m) ** 2, 0) / L);
             const h = L >> 1; let m1 = 0, m2 = 0; for (let q = 0; q < h; q++) m1 += c[q]; for (let q = h; q < L; q++) m2 += c[q];
             const drift = Math.abs(m1 / h - m2 / (L - h));
-            const score = sd + 0.5 * drift + 4 * (mn / L);
-            if (!best || score < best.score) best = { score, s, L, sd, drift };
+            const ref = refMidi != null ? (refMidi - 69) * 100 : Math.round(m / 100) * 100;
+            let lech = 0; for (const x of c) lech += Math.abs(x - ref); lech /= L;
+            const score = lech + sd + 0.5 * drift + 4 * (mn / L);
+            if (!best || score < best.score) best = { score, s, L, sd, drift, lech };
           }
           if (best) all.push(best);
         }
@@ -421,7 +424,7 @@ function findAllStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
     c.base = c.score; c.score += W_VOT * Math.abs(c.vot);
   }
   all.sort((p, q) => p.score - q.score);
-  return all.map(c => ({ t0: c.s * hop, t1: (c.s + c.L) * hop, sd: c.sd, drift: c.drift, score: c.score, base: c.base, vot: c.vot }));
+  return all.map(c => ({ t0: c.s * hop, t1: (c.s + c.L) * hop, sd: c.sd, drift: c.drift, score: c.score, base: c.base, vot: c.vot, lech: c.lech }));
 }
 const findStable = tr => findAllStable(tr)[0] || null;
 // Cao độ đại diện: bỏ phiếu theo nốt. Mỗi điểm cao độ thuộc về nốt chuẩn gần nó nhất (±50 cent).
@@ -445,6 +448,12 @@ function statsIn(tr, t0, t1) {
   const sd = Math.sqrt(cs.reduce((p, c) => p + c * c, 0) / cs.length);
   return { hz, midi: vt.midi, cent: vt.cent, sd, hzMed, nGan: vt.n, n: v.length, phieu: vt.phieu };
 }
+// lệch TB tuyệt đối: trung bình |cent từng điểm so với nốt chuẩn| (không bù trừ cao/thấp)
+function lechTB(tr, t0, t1, midi) {
+  const { f0, hop } = tr, a = Math.max(0, Math.floor(t0 / hop)), b = Math.min(f0.length, Math.ceil(t1 / hop)), r = midiHz(midi);
+  let s = 0, n = 0; for (let i = a; i < b; i++) if (f0[i] > 0) { s += Math.abs(1200 * Math.log2(f0[i] / r)); n++; }
+  return n ? s / n : null;
+}
 // vọt lố đầu nốt: đỉnh lệch trong 200 ms đầu của đoạn có giọng chứa vùng chọn, so với thân nốt
 function overshoot(tr, t0, hz) {
   const { f0, hop } = tr; let k = Math.floor(t0 / hop);
@@ -456,8 +465,9 @@ function overshoot(tr, t0, hz) {
 
 // Số đo một khúc (để ghi nhật ký, so với VocalSet)
 // vào nốt: từ lúc bắt đầu có giọng tới khi 5 khung liền (50 ms) nằm trong ±10 cent
-function measure(tr, t0, t1, cand) {
+function measure(tr, t0, t1, cand, refMidi) {
   const st = statsIn(tr, t0, t1); if (!st) return null;
+  const rm = refMidi != null ? refMidi : st.midi;
   const { f0, hop } = tr, a = Math.floor(t0 / hop), b = Math.ceil(t1 / hop);
   const cs = []; for (let i = a; i < b; i++) if (f0[i] > 0) cs.push(1200 * Math.log2(f0[i] / st.hz));
   const h = cs.length >> 1; let m1 = 0, m2 = 0; for (let i = 0; i < h; i++) m1 += cs[i]; for (let i = h; i < cs.length; i++) m2 += cs[i];
@@ -466,13 +476,13 @@ function measure(tr, t0, t1, cand) {
   const ref = midiHz(st.midi);
   const enter = hz => { for (let k = k0; k + 5 <= f0.length; k++) { let ok = true; for (let q = k; q < k + 5; q++) if (!(f0[q] > 0) || Math.abs(1200 * Math.log2(f0[q] / hz)) > 10) { ok = false; break; } if (ok) return Math.round((k - k0) * hop * 1000); if (k > b) break; } return null; };
   const os = overshoot(tr, t0, st.hz);
-  return { not: midiName(st.midi), hz: +st.hz.toFixed(2), cent: +st.cent.toFixed(1), cent_trung_vi: +(1200 * Math.log2(st.hzMed / midiHz(st.midi))).toFixed(1), diem_thuoc_not: `${st.nGan}/${st.n}`, phieu: st.phieu.join(', '), rung: +st.sd.toFixed(1), troi: +drift.toFixed(1),
+  return { not: midiName(st.midi), hz: +st.hz.toFixed(2), cent: +st.cent.toFixed(1), not_chuan: midiName(rm), lech_tb: +lechTB(tr, t0, t1, rm).toFixed(1), cent_trung_vi: +(1200 * Math.log2(st.hzMed / midiHz(st.midi))).toFixed(1), diem_thuoc_not: `${st.nGan}/${st.n}`, phieu: st.phieu.join(', '), rung: +st.sd.toFixed(1), troi: +drift.toFixed(1),
     dai: +(t1 - t0).toFixed(2), diem: cand ? +cand.score.toFixed(2) : null, bat_dau_giong_s: +(k0 * hop).toFixed(2),
     vao_on_dinh_ms: enter(st.hz), vao_10cent_not_chuan_ms: Math.abs(st.cent) <= 10 ? enter(ref) : null, vot: Math.round(os.c) };
 }
 const ms = v => v == null ? 'không đạt' : v + ' ms';
 function tomTat(d) {
-  return `${d.not} ${fmtCent(d.cent)} cent, rung ${d.rung} cent, trôi ${d.troi >= 0 ? '+' : ''}${d.troi} cent, dài ${d.dai} s` +
+  return `${d.not} ${fmtCent(d.cent)} cent, lệch TB |${d.lech_tb}| cent so với ${d.not_chuan}, rung ${d.rung} cent, trôi ${d.troi >= 0 ? '+' : ''}${d.troi} cent, dài ${d.dai} s` +
     (d.diem != null ? `, điểm ${d.diem}` : '') + `, ổn định sau ${ms(d.vao_on_dinh_ms)}, vào ±10 cent nốt chuẩn sau ${ms(d.vao_10cent_not_chuan_ms)}, vọt đầu nốt ${fmtCent(d.vot)} cent`;
 }
 // so với mẫu VocalSet cùng nốt (hoặc gần nhất) từ manifest
@@ -585,14 +595,14 @@ function onSel() {
   const tm = targetMidi(), c = 1200 * Math.log2(L.st.hz / midiHz(tm));
   $('rNote').textContent = midiName(L.st.midi);
   const os = overshoot(L.tr, L.s0, L.st.hz);
-  let txt = `<b>${fmtCent(c)} cent</b> so với ${midiName(tm)} · ${L.st.hz.toFixed(2)} Hz · rung ${L.st.sd.toFixed(1)} cent<br>${Math.round(100 * L.st.nGan / L.st.n)}% điểm thuộc ${midiName(L.st.midi)} (${L.st.phieu.join(' · ')})`;
+  let txt = `<b>${fmtCent(c)} cent</b> so với ${midiName(tm)} · lệch TB |${lechTB(L.tr, L.s0, L.s1, tm).toFixed(0)}| cent · ${L.st.hz.toFixed(2)} Hz · rung ${L.st.sd.toFixed(1)} cent<br>${Math.round(100 * L.st.nGan / L.st.n)}% điểm thuộc ${midiName(L.st.midi)} (${L.st.phieu.join(' · ')})`;
   if (Math.abs(os.c) >= 15) txt += `<br>Đầu nốt ${os.c > 0 ? 'vọt lố' : 'hụt'} ${fmtCent(os.c)} cent (lúc ${os.at.toFixed(2)} s)`;
   if (Math.abs(tm - L.st.midi) > 3) txt += '<br>Dịch xa hơn 3 bán cung, giọng sẽ méo';
   $('rInfo').innerHTML = txt;
   $('rNeedle').style.left = clamp(50 + c, 0, 100) + '%';
   draw();
 }
-$('target').onchange = onSel;
+$('target').onchange = () => { if (L.cands) { L.cands = null; $('btnAuto').textContent = 'Tự tìm theo nốt đích'; } onSel(); };
 
 async function loadAudio(data, sr, name) {
   stopAll();
@@ -608,20 +618,21 @@ async function loadAudio(data, sr, name) {
 function autoFind(next) {
   if (!L.tr) return;
   if (!L.cands) {
-    L.cands = findAllStable(L.tr);
+    const tv = $('target').value; L.refMidi = tv === 'auto' ? null : +tv;
+    L.cands = findAllStable(L.tr, L.refMidi);
     if (window.NhatKy) {
-      const all = L.cands.map(c => measure(L.tr, c.t0, c.t1, c)).filter(Boolean);
-      NhatKy.ghi('đo', `Cao độ đoạn = nốt có nhiều điểm (±50 cent) nhất, cent = trung vị các điểm thuộc nốt đó. Điểm = rung + 0,5×trôi + 4×(0,35÷dài) + ${W_VOT}×|vọt|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
-        all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c rung ${d.rung} vọt ${fmtCent(d.vot)}c dài ${d.dai}s điểm ${d.diem} lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
+      const all = L.cands.map(c => measure(L.tr, c.t0, c.t1, c, L.refMidi)).filter(Boolean);
+      NhatKy.ghi('đo', `Cao độ đoạn = nốt có nhiều điểm (±50 cent) nhất, cent = trung vị các điểm thuộc nốt đó. Nốt chuẩn = ${L.refMidi == null ? 'nốt gần nhất' : midiName(L.refMidi) + ' (nốt đích)'}. Điểm = lệch TB tuyệt đối + rung + 0,5×trôi + 4×(0,35÷dài) + ${W_VOT}×|vọt|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
+        all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c lệch TB ${d.lech_tb} rung ${d.rung} vọt ${fmtCent(d.vot)}c dài ${d.dai}s điểm ${d.diem} lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
     }
   }
   if (!L.cands.length) { toast('Không thấy đoạn ngân ổn định ≥ 0.35 s trong cả bản ghi. Hãy kéo chọn tay.'); return; }
   L.ci = next ? (L.ci + 1) % L.cands.length : 0;
   const r = L.cands[L.ci];
-  L.s0 = r.t0; L.s1 = r.t1; $('target').value = 'auto';
+  L.s0 = r.t0; L.s1 = r.t1;
   setView(0, L.data.length / L.sr); onSel();       // giữ nguyên toàn bộ bản ghi trên màn hình
   $('btnAuto').textContent = `Đoạn ổn định ${L.ci + 1}/${L.cands.length} ›`;
-  ghiDo('đo', `Xem đoạn ${L.ci + 1}/${L.cands.length} (${r.t0.toFixed(2)}–${r.t1.toFixed(2)} s)`, measure(L.tr, r.t0, r.t1, r));
+  ghiDo('đo', `Xem đoạn ${L.ci + 1}/${L.cands.length} (${r.t0.toFixed(2)}–${r.t1.toFixed(2)} s)`, measure(L.tr, r.t0, r.t1, r, L.refMidi));
   toast(`Quét cả ${(L.data.length / L.sr).toFixed(1)} s: ${L.cands.length} nốt ngân. Bấm tiếp để xem đoạn kế.`);
 }
 $('btnAuto').onclick = () => autoFind(L.cands && L.cands.length > 0);
@@ -789,7 +800,7 @@ $('toKb').onclick = async () => {
   const tm = $('lock0').checked ? targetMidi() : L.st.midi;
   const data = renderLoop(5);
   const cand = L.cands && L.cands.find(c => Math.abs(c.t0 - L.s0) < 1e-6 && Math.abs(c.t1 - L.s1) < 1e-6);
-  const d = measure(L.tr, L.s0, L.s1, cand);
+  const d = measure(L.tr, L.s0, L.s1, cand, targetMidi());
   await dbPut({ name: `${midiName(tm)} · ${L.name}`, note: midiName(tm), sr: L.sr, data, do: d, luc: Date.now() });
   ghiDo('đo', `Lưu ${midiName(tm)} vào bàn phím (${L.s0.toFixed(2)}–${L.s1.toFixed(2)} s, ${$('lock0').checked ? 'khóa 0 cent' : 'giữ cao độ gốc'})`, d);
   await refreshMine(); toast(`Đã lưu ${midiName(tm)} vào bàn phím (Giọng tôi)`);
