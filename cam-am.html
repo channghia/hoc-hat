@@ -380,7 +380,7 @@ async function yinTrack(data, sr, onProg) {
 // đoạn liên tục có giọng, rung ít nhất, ưu tiên đoạn dài (giống script Python)
 // điểm = lệch TB tuyệt đối so với nốt chuẩn + rung + 0,5 × trôi + 4 × (0,35 ÷ độ dài) + W_VOT × |vọt lố đầu nốt| (cent); thấp là tốt
 // lệch TB tuyệt đối = trung bình |cent của từng điểm − nốt chuẩn|; nốt chuẩn = Nốt đích nếu đã chọn, không thì nốt gần nhất
-const W_VOT = 0.1;
+const W_VOT = 0.5;   // trọng số độ chênh lớn nhất trong đoạn
 // Quét TOÀN BỘ bản ghi, lấy TRỌN từng vùng ổn định (không cắt mẩu nhỏ):
 // vùng = chuỗi khung liền nhau cùng một nốt chuẩn, cao độ trong ±BAND cent quanh nốt đó
 // (nốt đích nếu đã chọn, không thì nốt gần nhất). Cho phép lọt tối đa GAP khung (30 ms) lệch/mất tiếng
@@ -442,7 +442,7 @@ function findAllStable(tr, refMidi = null, band = BAND, minLen = 0.35) {
     }
     i = j;
   }
-  // phạt vọt lố ở đầu vùng (100 ms đầu) so với cao độ của vùng
+  // phạt độ chênh lớn nhất trong vùng so với cao độ của vùng
   for (const c of all) {
     const v = []; for (let q = c.s; q < c.s + c.L; q++) if (f0[q] > 0) v.push(f0[q]); v.sort((x, y) => x - y);
     c.vot = headOver(tr, c.s * hop, (c.s + c.L) * hop, v[v.length >> 1]);
@@ -481,11 +481,9 @@ function lechTB(tr, t0, t1, midi) {
   let s = 0, n = 0; for (let i = a; i < b; i++) if (f0[i] > 0) { s += Math.abs(1200 * Math.log2(f0[i] / r)); n++; }
   return n ? s / n : null;
 }
-// vọt lố ở ĐẦU ĐOẠN được cắt ra: lệch lớn nhất (có dấu) trong 100 ms đầu của đoạn
-// (đoạn ngắn thì 1/3 đầu), so với cao độ của chính đoạn đó
-const HEAD_S = 0.1;
+// ĐỘ CHÊNH LỚN NHẤT trong cả đoạn được cắt: điểm lệch xa nhất (có dấu) so với cao độ của chính đoạn
 function headOver(tr, t0, t1, hz) {
-  const { f0, hop } = tr, a = Math.max(0, Math.floor(t0 / hop)), e = Math.min(f0.length, a + Math.max(2, Math.round(Math.min(HEAD_S, (t1 - t0) / 3) / hop)));
+  const { f0, hop } = tr, a = Math.max(0, Math.floor(t0 / hop)), e = Math.min(f0.length, Math.ceil(t1 / hop));
   let worst = 0; for (let i = a; i < e; i++) if (f0[i] > 0) { const c = 1200 * Math.log2(f0[i] / hz); if (Math.abs(c) > Math.abs(worst)) worst = c; }
   return worst;
 }
@@ -518,7 +516,7 @@ function measure(tr, t0, t1, cand, refMidi) {
 const ms = v => v == null ? 'không đạt' : v + ' ms';
 function tomTat(d) {
   return `${d.not} ${fmtCent(d.cent)} cent, lệch TB |${d.lech_tb}| cent so với ${d.not_chuan}, rung ${d.rung} cent, đạo hàm TB ${d.dao_ham_tb} cent/10 ms (lớn nhất ${d.dao_ham_max}), trôi ${d.troi >= 0 ? '+' : ''}${d.troi} cent, dài ${d.dai} s` +
-    (d.diem != null ? `, điểm ${d.diem}` : '') + `, ổn định sau ${ms(d.vao_on_dinh_ms)}, vào ±10 cent nốt chuẩn sau ${ms(d.vao_10cent_not_chuan_ms)}, vọt đầu đoạn ${fmtCent(d.vot)} cent (đầu nốt ${fmtCent(d.vot_dau_not || 0)})`;
+    (d.diem != null ? `, điểm ${d.diem}` : '') + `, ổn định sau ${ms(d.vao_on_dinh_ms)}, vào ±10 cent nốt chuẩn sau ${ms(d.vao_10cent_not_chuan_ms)}, chênh lớn nhất ${fmtCent(d.vot)} cent (đầu nốt ${fmtCent(d.vot_dau_not || 0)})`;
 }
 // so với mẫu VocalSet cùng nốt (hoặc gần nhất) từ manifest
 function soVocalSet(note) {
@@ -645,7 +643,7 @@ function onSel() {
   $('rNote').textContent = midiName(L.st.midi);
   const hv = headOver(L.tr, L.s0, L.s1, L.st.hz);
   let txt = `<b>${fmtCent(c)} cent</b> so với ${midiName(tm)} · lệch TB |${lechTB(L.tr, L.s0, L.s1, tm).toFixed(0)}| cent · ${L.st.hz.toFixed(2)} Hz · rung ${L.st.sd.toFixed(1)} cent · đạo hàm TB ${daoHam(L.tr.f0, Math.floor(L.s0 / L.tr.hop), Math.ceil(L.s1 / L.tr.hop)).tb.toFixed(1)} cent/10 ms<br>${Math.round(100 * L.st.nGan / L.st.n)}% điểm thuộc ${midiName(L.st.midi)} (${L.st.phieu.join(' · ')})`;
-  txt += `<br>Đầu đoạn (${Math.round(Math.min(HEAD_S, (L.s1 - L.s0) / 3) * 1000)} ms đầu, từ ${L.s0.toFixed(2)} s): ${Math.abs(hv) < 15 ? 'không vọt' : hv > 0 ? 'vọt lố' : 'hụt'} ${fmtCent(hv)} cent`;
+  txt += `<br>Chênh lớn nhất trong đoạn: ${fmtCent(hv)} cent so với cao độ đoạn`;
   if (Math.abs(tm - L.st.midi) > 3) txt += '<br>Dịch xa hơn 3 bán cung, giọng sẽ méo';
   $('rInfo').innerHTML = txt;
   $('rNeedle').style.left = clamp(50 + c, 0, 100) + '%';
@@ -671,8 +669,8 @@ function autoFind(next) {
     L.cands = findAllStable(L.tr, L.refMidi);
     if (window.NhatKy) {
       const all = L.cands.map(c => measure(L.tr, c.t0, c.t1, c, L.refMidi)).filter(Boolean);
-      NhatKy.ghi('đo', `Cao độ đoạn = nốt có nhiều điểm (±50 cent) nhất, cent = trung vị các điểm thuộc nốt đó. Lấy trọn vùng liền nhau nằm trong ±${BAND} cent quanh nốt chuẩn (lọt tối đa ${GAP * 10} ms, ≥${BAND_PCT * 100}% khung trong dải, dài ≥ 0,35 s). Nốt chuẩn = ${L.refMidi == null ? 'nốt gần nhất' : midiName(L.refMidi) + ' (nốt đích)'}. Điểm = lệch TB tuyệt đối + rung + 0,5×trôi + ${W_DAO}×đạo hàm TB (|Δcent|/10 ms) + 4×(0,35÷dài) + ${W_VOT}×|vọt đầu đoạn (100 ms đầu)|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
-        all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c lệch TB ${d.lech_tb} rung ${d.rung} đạo hàm ${d.dao_ham_tb} vọt ${fmtCent(d.vot)}c dài ${d.dai}s điểm ${d.diem} lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
+      NhatKy.ghi('đo', `Cao độ đoạn = nốt có nhiều điểm (±50 cent) nhất, cent = trung vị các điểm thuộc nốt đó. Lấy trọn vùng liền nhau nằm trong ±${BAND} cent quanh nốt chuẩn (lọt tối đa ${GAP * 10} ms, ≥${BAND_PCT * 100}% khung trong dải, dài ≥ 0,35 s). Nốt chuẩn = ${L.refMidi == null ? 'nốt gần nhất' : midiName(L.refMidi) + ' (nốt đích)'}. Điểm = lệch TB tuyệt đối + rung + 0,5×trôi + ${W_DAO}×đạo hàm TB (|Δcent|/10 ms) + 4×(0,35÷dài) + ${W_VOT}×|chênh lớn nhất trong đoạn|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
+        all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c lệch TB ${d.lech_tb} rung ${d.rung} đạo hàm ${d.dao_ham_tb} chênh max ${fmtCent(d.vot)}c dài ${d.dai}s điểm ${d.diem} lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
       const lo = L.cands.loai || [];
       if (lo.length) NhatKy.ghi('đo', `Loại ${lo.length} nốt ngân không có khúc ≥ 0,35 s nằm trong ±${BAND} cent: ` + lo.map(x => `${x.t0.toFixed(1)}s ${x.not} ${fmtCent(x.cent)}c (so với ${x.so_voi}: ${fmtCent(x.cent_so_voi)}c, ${Math.abs(x.cent_so_voi) > BAND ? 'lệch quá ' + BAND + ' cent' : 'giữa nốt đúng nhưng dao động, không đủ 0,35 s liền trong ±' + BAND})`).join('; '), { loai: lo });
     }
