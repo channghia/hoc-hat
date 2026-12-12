@@ -397,7 +397,7 @@ function findAllStable(tr, minLen = 0.35, maxLen = 1.5, trim = 0.08) {
     i = j;
   }
   all.sort((p, q) => p.score - q.score);
-  return all.map(c => ({ t0: c.s * hop, t1: (c.s + c.L) * hop, sd: c.sd }));
+  return all.map(c => ({ t0: c.s * hop, t1: (c.s + c.L) * hop, sd: c.sd, drift: c.drift, score: c.score }));
 }
 const findStable = tr => findAllStable(tr)[0] || null;
 function statsIn(tr, t0, t1) {
@@ -417,6 +417,47 @@ function overshoot(tr, t0, hz) {
   const e = Math.min(f0.length, k + Math.round(0.2 / hop)); let worst = 0;
   for (let i = k; i < e; i++) if (f0[i] > 0) { const c = 1200 * Math.log2(f0[i] / hz); if (Math.abs(c) > Math.abs(worst)) worst = c; }
   return { c: worst, at: k * hop };
+}
+
+// Số đo một khúc (để ghi nhật ký, so với VocalSet)
+// vào nốt: từ lúc bắt đầu có giọng tới khi 5 khung liền (50 ms) nằm trong ±10 cent
+function measure(tr, t0, t1, cand) {
+  const st = statsIn(tr, t0, t1); if (!st) return null;
+  const { f0, hop } = tr, a = Math.floor(t0 / hop), b = Math.ceil(t1 / hop);
+  const cs = []; for (let i = a; i < b; i++) if (f0[i] > 0) cs.push(1200 * Math.log2(f0[i] / st.hz));
+  const h = cs.length >> 1; let m1 = 0, m2 = 0; for (let i = 0; i < h; i++) m1 += cs[i]; for (let i = h; i < cs.length; i++) m2 += cs[i];
+  const drift = cs.length > 3 ? (m2 / (cs.length - h) - m1 / h) : 0;
+  let k0 = a; while (k0 > 0 && f0[k0 - 1] > 0 && Math.abs(1200 * Math.log2(f0[k0 - 1] / st.hz)) < 300) k0--;
+  const ref = midiHz(st.midi);
+  const enter = hz => { for (let k = k0; k + 5 <= f0.length; k++) { let ok = true; for (let q = k; q < k + 5; q++) if (!(f0[q] > 0) || Math.abs(1200 * Math.log2(f0[q] / hz)) > 10) { ok = false; break; } if (ok) return Math.round((k - k0) * hop * 1000); if (k > b) break; } return null; };
+  const os = overshoot(tr, t0, st.hz);
+  return { not: midiName(st.midi), hz: +st.hz.toFixed(2), cent: +st.cent.toFixed(1), rung: +st.sd.toFixed(1), troi: +drift.toFixed(1),
+    dai: +(t1 - t0).toFixed(2), diem: cand ? +cand.score.toFixed(2) : null, bat_dau_giong_s: +(k0 * hop).toFixed(2),
+    vao_on_dinh_ms: enter(st.hz), vao_10cent_not_chuan_ms: Math.abs(st.cent) <= 10 ? enter(ref) : null, vot: Math.round(os.c) };
+}
+const ms = v => v == null ? 'không đạt' : v + ' ms';
+function tomTat(d) {
+  return `${d.not} ${fmtCent(d.cent)} cent, rung ${d.rung} cent, trôi ${d.troi >= 0 ? '+' : ''}${d.troi} cent, dài ${d.dai} s` +
+    (d.diem != null ? `, điểm ${d.diem}` : '') + `, ổn định sau ${ms(d.vao_on_dinh_ms)}, vào ±10 cent nốt chuẩn sau ${ms(d.vao_10cent_not_chuan_ms)}, vọt đầu nốt ${fmtCent(d.vot)} cent`;
+}
+// so với mẫu VocalSet cùng nốt (hoặc gần nhất) từ manifest
+function soVocalSet(note) {
+  if (!manifest) return null;
+  const m = nameMidi(note); let best = null;
+  for (const p of manifest.packs) for (const [n, d] of Object.entries(p.do || {})) {
+    const k = Math.abs(nameMidi(n) - m);
+    if (!best || k < best.k) best = { k, list: [] };
+    if (k === best.k) best.list.push({ bo: p.id.replace('vocalset-', ''), not: n, ...d });
+  }
+  if (!best) return null;
+  const avg = f => +(best.list.reduce((s, x) => s + (x[f] || 0), 0) / best.list.length).toFixed(1);
+  return { not: best.list[0].not, cach: best.k, so_giong: best.list.length, rung_tb: avg('rung'), troi_tb: avg('troi'), vao_ms_tb: Math.round(avg('vao_ms')), chi_tiet: best.list };
+}
+function ghiDo(loai, nhan, d) {
+  if (!d || !window.NhatKy) return;
+  const v = soVocalSet(d.not);
+  const so = v ? ` | VocalSet ${v.not}${v.cach ? ` (cách ${v.cach} bán cung)` : ''}, ${v.so_giong} giọng: rung TB ${v.rung_tb} cent, trôi TB ${v.troi_tb} cent, ổn định sau TB ${v.vao_ms_tb} ms` : '';
+  NhatKy.ghi(loai, nhan + ': ' + tomTat(d) + so, { do: d, vocalset: v });
 }
 
 // ================================================================ Cắt & Lặp
@@ -531,13 +572,21 @@ async function loadAudio(data, sr, name) {
 }
 function autoFind(next) {
   if (!L.tr) return;
-  if (!L.cands) L.cands = findAllStable(L.tr);
+  if (!L.cands) {
+    L.cands = findAllStable(L.tr);
+    if (window.NhatKy) {
+      const all = L.cands.map(c => measure(L.tr, c.t0, c.t1, c)).filter(Boolean);
+      NhatKy.ghi('đo', `Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
+        all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c rung ${d.rung} dài ${d.dai}s lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
+    }
+  }
   if (!L.cands.length) { toast('Không thấy đoạn ngân ổn định ≥ 0.35 s trong cả bản ghi. Hãy kéo chọn tay.'); return; }
   L.ci = next ? (L.ci + 1) % L.cands.length : 0;
   const r = L.cands[L.ci];
   L.s0 = r.t0; L.s1 = r.t1; $('target').value = 'auto';
   setView(0, L.data.length / L.sr); onSel();       // giữ nguyên toàn bộ bản ghi trên màn hình
   $('btnAuto').textContent = `Đoạn ổn định ${L.ci + 1}/${L.cands.length} ›`;
+  ghiDo('đo', `Xem đoạn ${L.ci + 1}/${L.cands.length} (${r.t0.toFixed(2)}–${r.t1.toFixed(2)} s)`, measure(L.tr, r.t0, r.t1, r));
   toast(`Quét cả ${(L.data.length / L.sr).toFixed(1)} s: ${L.cands.length} nốt ngân. Bấm tiếp để xem đoạn kế.`);
 }
 $('btnAuto').onclick = () => autoFind(L.cands && L.cands.length > 0);
@@ -703,7 +752,10 @@ $('toKb').onclick = async () => {
   if (!L.st) { toast('Đoạn này không có cao độ rõ, không lưu được'); return; }
   const tm = $('lock0').checked ? targetMidi() : L.st.midi;
   const data = renderLoop(5);
-  await dbPut({ name: `${midiName(tm)} · ${L.name}`, note: midiName(tm), sr: L.sr, data });
+  const cand = L.cands && L.cands.find(c => Math.abs(c.t0 - L.s0) < 1e-6 && Math.abs(c.t1 - L.s1) < 1e-6);
+  const d = measure(L.tr, L.s0, L.s1, cand);
+  await dbPut({ name: `${midiName(tm)} · ${L.name}`, note: midiName(tm), sr: L.sr, data, do: d, luc: Date.now() });
+  ghiDo('đo', `Lưu ${midiName(tm)} vào bàn phím (${L.s0.toFixed(2)}–${L.s1.toFixed(2)} s, ${$('lock0').checked ? 'khóa 0 cent' : 'giữ cao độ gốc'})`, d);
   await refreshMine(); toast(`Đã lưu ${midiName(tm)} vào bàn phím (Giọng tôi)`);
 };
 
@@ -727,7 +779,7 @@ const PACKS = [{ id: 'toi', ten: 'Giọng tôi (đã lưu / nạp)', samples: []
 let manifest = null;
 async function refreshMine() {
   let rows = []; try { rows = await dbAll(); } catch (_) {}
-  PACKS[0].samples = rows.map(r => ({ id: r.id, name: r.name, note: r.note, midi: nameMidi(r.note), sr: r.sr, data: r.data }));
+  PACKS[0].samples = rows.map(r => ({ id: r.id, name: r.name, note: r.note, midi: nameMidi(r.note), sr: r.sr, data: r.data, do: r.do }));
   renderList(); renderKeys();
 }
 function parseNote(fname) {
@@ -757,6 +809,20 @@ $('smpIn').onchange = async e => {
   }
   await refreshMine();
 };
+// mở trang: ghi số đo các mẫu đã lưu. Mẫu lưu trước bản này chưa có số đo gốc, nên đo lại trên file đã lưu
+// (đã khóa 0 cent và nối vòng: cent ≈ 0, độ rung còn đúng, không đo được lúc vào nốt).
+async function logSaved() {
+  if (!window.NhatKy) return;
+  for (const s of PACKS[0].samples) {
+    if (s.do) { ghiDo('đo', `Mẫu đã lưu "${s.name}" (số đo lúc lưu)`, s.do); continue; }
+    try {
+      const tr = await yinTrack(s.data, s.sr), dur = s.data.length / s.sr, d = measure(tr, 0.3, dur - 0.3, null);
+      if (!d) continue;
+      d.vao_on_dinh_ms = d.vao_10cent_not_chuan_ms = null; d.vot = 0; d.ghi_chu = 'đo lại trên mẫu đã khóa 0 cent, không có lúc vào nốt';
+      ghiDo('đo', `Mẫu đã lưu "${s.name}" (đo lại, lưu ở nốt ${s.note})`, d);
+    } catch (_) {}
+  }
+}
 function renderList() {
   const box = $('mList'); box.innerHTML = '';
   if (!PACKS[0].samples.length) { box.innerHTML = '<div class="dim">Chưa có mẫu. Lưu từ tab Cắt &amp; Lặp hoặc nạp file.</div>'; return; }
@@ -956,7 +1022,7 @@ $('fill').checked = ST.fill; $('fill').onchange = () => { ST.fill = $('fill').ch
 $('timbre').value = ST.timbre; $('timbre').onchange = () => { ST.timbre = $('timbre').value; save(); };
 
 buildTargets(); buildOcts(); setMode(ST.mode); setMon(); renderKeys();
-refreshMine(); loadManifest().then(() => { if (ST.src === 'voice' && ST.pack !== 'toi') ensurePack(curPack()).then(renderKeys); });
+refreshMine().then(() => loadManifest()).then(() => { logSaved(); if (ST.src === 'voice' && ST.pack !== 'toi') ensurePack(curPack()).then(renderKeys); });
 </script>
 </body>
 </html>

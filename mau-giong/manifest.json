@@ -8,6 +8,32 @@
     "C3": "vocalset-m6/C3.wav",
     "C4": "vocalset-m6/C4.wav",
     "F4": "vocalset-m6/F4.wav"
+   },
+   "do": {
+    "C3": {
+     "rung": 4.2,
+     "troi": 1.4,
+     "dai": 1.18,
+     "lech_goc": 36.2,
+     "vao_ms": 1091,
+     "vot": -74
+    },
+    "C4": {
+     "rung": 2.5,
+     "troi": 0.6,
+     "dai": 0.92,
+     "lech_goc": 14.2,
+     "vao_ms": 192,
+     "vot": -52
+    },
+    "F4": {
+     "rung": 3.6,
+     "troi": 0.1,
+     "dai": 1.5,
+     "lech_goc": 24.1,
+     "vao_ms": 296,
+     "vot": 299
+    }
    }
   },
   {
@@ -17,6 +43,32 @@
     "C3": "vocalset-m5/C3.wav",
     "C4": "vocalset-m5/C4.wav",
     "F4": "vocalset-m5/F4.wav"
+   },
+   "do": {
+    "C3": {
+     "rung": 7.1,
+     "troi": 2.3,
+     "dai": 0.92,
+     "lech_goc": -25.2,
+     "vao_ms": 81,
+     "vot": -42
+    },
+    "C4": {
+     "rung": 8.6,
+     "troi": 0.3,
+     "dai": 0.92,
+     "lech_goc": 16.8,
+     "vao_ms": 250,
+     "vot": -294
+    },
+    "F4": {
+     "rung": 5.7,
+     "troi": 0.0,
+     "dai": 1.5,
+     "lech_goc": 25.5,
+     "vao_ms": 267,
+     "vot": -293
+    }
    }
   },
   {
@@ -27,6 +79,40 @@
     "C4": "vocalset-m1/C4.wav",
     "E4": "vocalset-m1/E4.wav",
     "F4": "vocalset-m1/F4.wav"
+   },
+   "do": {
+    "C3": {
+     "rung": 3.2,
+     "troi": 0.5,
+     "dai": 0.35,
+     "lech_goc": -38.3,
+     "vao_ms": 75,
+     "vot": 71
+    },
+    "C4": {
+     "rung": 4.6,
+     "troi": 1.3,
+     "dai": 0.45,
+     "lech_goc": -37.7,
+     "vao_ms": 23,
+     "vot": 10
+    },
+    "E4": {
+     "rung": 2.8,
+     "troi": 1.8,
+     "dai": 0.63,
+     "lech_goc": 38.8,
+     "vao_ms": 261,
+     "vot": 54
+    },
+    "F4": {
+     "rung": 5.7,
+     "troi": 0.7,
+     "dai": 0.92,
+     "lech_goc": -10.7,
+     "vao_ms": 499,
+     "vot": -117
+    }
    }
   },
   {
@@ -35,6 +121,24 @@
    "notes": {
     "C4": "vocalset-m10/C4.wav",
     "F4": "vocalset-m10/F4.wav"
+   },
+   "do": {
+    "C4": {
+     "rung": 3.5,
+     "troi": 0.1,
+     "dai": 0.92,
+     "lech_goc": 13.6,
+     "vao_ms": 203,
+     "vot": -241
+    },
+    "F4": {
+     "rung": 9.8,
+     "troi": 0.1,
+     "dai": 0.35,
+     "lech_goc": 21.5,
+     "vao_ms": 255,
+     "vot": 51
+    }
    }
   },
   {
@@ -44,6 +148,32 @@
     "C3": "vocalset-m4/C3.wav",
     "C4": "vocalset-m4/C4.wav",
     "F4": "vocalset-m4/F4.wav"
+   },
+   "do": {
+    "C3": {
+     "rung": 3.6,
+     "troi": 0.5,
+     "dai": 0.35,
+     "lech_goc": 24.5,
+     "vao_ms": 917,
+     "vot": -92
+    },
+    "C4": {
+     "rung": 2.4,
+     "troi": 0.0,
+     "dai": 1.5,
+     "lech_goc": 10.2,
+     "vao_ms": 279,
+     "vot": -98
+    },
+    "F4": {
+     "rung": 2.9,
+     "troi": 1.3,
+     "dai": 0.35,
+     "lech_goc": 4.4,
+     "vao_ms": 441,
+     "vot": -82
+    }
    }
   },
   {
@@ -53,8 +183,35 @@
     "C3": "vocalset-m8/C3.wav",
     "C4": "vocalset-m8/C4.wav",
     "F4": "vocalset-m8/F4.wav"
+   },
+   "do": {
+    "C3": {
+     "rung": 6.9,
+     "troi": 0.3,
+     "dai": 0.92,
+     "lech_goc": -20.0,
+     "vao_ms": 284,
+     "vot": -127
+    },
+    "C4": {
+     "rung": 5.8,
+     "troi": 0.0,
+     "dai": 1.5,
+     "lech_goc": -12.2,
+     "vao_ms": 151,
+     "vot": -55
+    },
+    "F4": {
+     "rung": 3.6,
+     "troi": 1.1,
+     "dai": 1.5,
+     "lech_goc": -13.9,
+     "vao_ms": 319,
+     "vot": 216
+    }
    }
   }
  ],
- "nguon": "VocalSet (Wilkins và cộng sự, ISMIR 2018), CC BY 4.0, https://zenodo.org/records/1442513 — đã cắt, chỉnh về 0 cent, nối vòng 5 s."
+ "nguon": "VocalSet (Wilkins và cộng sự, ISMIR 2018), CC BY 4.0, https://zenodo.org/records/1442513 — đã cắt, chỉnh về 0 cent, nối vòng 5 s.",
+ "do_giai_thich": "Số đo trên bản gốc VocalSet (trước khi chỉnh 0 cent): rung = SD cent của khúc chọn, troi = chênh TB nửa đầu/nửa sau (cent), dai = độ dài khúc (s), lech_goc = cent lệch so với A4=440, vao_ms = từ lúc có giọng tới khi 5 khung liền nằm trong ±10 cent quanh cao độ ổn định của chính nốt, vot = lệch lớn nhất trong 200 ms đầu (cent)."
 }
