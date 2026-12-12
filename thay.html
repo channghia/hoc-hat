@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Thầy dạy hát</title>
+<style>
+  :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; color-scheme: dark; }
+  * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; }
+  #app { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(20px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; gap: 10px; }
+  header b { font-size: 17px; flex: 1; }
+  .icon { width: 44px; height: 44px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); color: var(--text); display: grid; place-items: center; text-decoration: none; flex: 0 0 auto; }
+  .icon svg { width: 22px; height: 22px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 15px; }
+  .card h4 { margin: 0 0 6px; font-size: 16px; }
+  .card p { margin: 6px 0; }
+  .dim, .small { color: var(--dim); } .small { font-size: 13px; }
+  button, .btn { font: inherit; font-weight: 600; border: 0; border-radius: 12px; cursor: pointer; color: var(--text); background: #2a3038; min-height: 44px; padding: 0 16px; text-decoration: none; display: inline-grid; place-items: center; }
+  button.main { background: var(--acc); color: #0c1512; width: 100%; font-size: 17px; }
+  button:disabled { opacity: .5; }
+  .r { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+  .r > span:first-child { flex: 0 0 110px; color: var(--dim); font-size: 14px; }
+  select, input[type=file] { flex: 1; font-size: 15px; color: var(--text); background: #14161a; border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-height: 42px; width: 100%; }
+  #bar { height: 8px; background: #101215; border-radius: 4px; overflow: hidden; } #bar i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .2s; }
+  #player { width: 100%; max-height: 220px; background: #000; border-radius: 10px; }
+  #tl { width: 100%; height: 190px; display: block; background: #101215; border-radius: 10px; touch-action: pan-y; cursor: pointer; }
+  .stat { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .stat div { background: #14161a; border-radius: 8px; padding: 8px 10px; font-size: 13px; color: var(--dim); } .stat b { display: block; color: var(--text); font-size: 16px; }
+  .tech { border-left: 4px solid var(--c, var(--acc)); }
+  .tech h4 { display: flex; gap: 8px; align-items: baseline; } .tech h4 span { flex: 1; }
+  .tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 10px; background: #14161a; color: var(--dim); white-space: nowrap; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+  .chips button { min-height: 32px; padding: 0 10px; font-size: 13px; border-radius: 16px; background: #14161a; border: 1px solid var(--line); }
+  .exs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .exs a { font-size: 14px; color: #0c1512; background: var(--acc); padding: 6px 12px; border-radius: 16px; text-decoration: none; font-weight: 600; }
+  .warn { border-left: 3px solid var(--warn); background: #101215; color: var(--dim); font-size: 14px; border-radius: 8px; padding: 8px 10px; }
+  ol.plan { margin: 6px 0; padding-left: 22px; } ol.plan li { margin: 6px 0; } ol.plan a { color: var(--acc); font-weight: 600; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--dim); } .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+  [hidden] { display: none !important; }
+  .ds { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 8px; }
+  .ds li { display: flex; gap: 10px; align-items: center; background: #14161a; border-radius: 10px; padding: 8px 10px; }
+  .ds li .d { flex: 1; } .ds li .d b { display: block; font-size: 15px; } .ds li .d span { font-size: 13px; color: var(--dim); }
+  .ds li .tick { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; flex: 0 0 26px; font-size: 14px; }
+  .ds li.xong .tick { background: var(--acc); border-color: var(--acc); color: #0c1512; }
+  .ds li a { font-size: 14px; color: #0c1512; background: var(--acc); padding: 6px 12px; border-radius: 16px; text-decoration: none; font-weight: 600; }
+  .ds li.xong a { background: #2a3038; color: var(--text); }
+  .phan { font-size: 12px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
+  .loi { border-left: 4px solid var(--warn); } .tot { border-left: 4px solid var(--acc); }
+  .giang { margin: 6px 0; padding-left: 20px; } .giang li { margin: 4px 0; }
+  .bang { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+  .bang button { min-height: 32px; padding: 0 10px; font-size: 13px; border-radius: 16px; background: #14161a; border: 1px solid var(--line); font-weight: 500; }
+  .kq-het, .kq-tot { color: var(--acc); } .kq-lui { color: var(--bad); } .kq-nhu { color: var(--warn); }
+  .ls { width: 100%; border-collapse: collapse; font-size: 14px; } .ls td { border-bottom: 1px solid var(--line); padding: 6px 4px; vertical-align: top; }
+  #meter { height: 8px; background: #101215; border-radius: 4px; overflow: hidden; margin-top: 8px; } #meter i { display: block; height: 100%; width: 0; background: var(--acc); }
+  .hang { display: flex; gap: 8px; flex-wrap: wrap; } .hang > * { flex: 1; }
+  button.rec { background: var(--bad); color: #fff; width: 100%; font-size: 17px; }
+  a.nho, button.nho { background: none; color: var(--dim); font-weight: 500; font-size: 14px; min-height: 36px; padding: 0 4px; text-decoration: underline; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <a class="icon" href="./ky-thuat.html" aria-label="Về bài học thanh nhạc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
+    <b>Thầy dạy hát</b>
+  </header>
+
+  <div id="buoi" style="display:flex;flex-direction:column;gap:12px"></div>
+
+  <div class="card" id="ghiCard">
+    <h4 id="ghiTieu"></h4>
+    <p id="ghiHuong" class="small"></p>
+    <div class="r"><span>Giọng</span><select id="giong"><option value="nam">Nam</option><option value="nu">Nữ</option></select></div>
+    <div class="hang"><button class="rec" id="ghi">● Bắt đầu hát</button></div>
+    <div id="meter"><i></i></div>
+    <div class="small" id="trangThai" style="margin-top:6px"></div>
+    <div class="r small" style="margin-top:10px"><span>Hoặc chọn file</span><input type="file" id="tep" accept="audio/*,video/*,.m4a,.mp3,.wav"></div>
+    <label class="small"><input type="checkbox" id="sach" checked> File chỉ có giọng hát (không nhạc nền)</label>
+  </div>
+
+  <div class="card" id="lichSu"></div>
+  <div class="warn small">Thầy ở đây là máy: nghe cao độ, độ ổn định và tiếng hơi, chưa nghe được chữ, cảm xúc hay tư thế. Không có giai điệu gốc nên thầy chỉ biết bạn có hát chuẩn nốt hay không, chưa biết bạn có hát đúng bài không. Đau, rát hay khàn thì dừng tập.</div>
+</div>
+
+<script type="module">
+import { phanTich, veMau16k } from './lib/nhan-dien-ky-thuat.js';
+import { chanDoan, keHoach, tienDoBai, soSanh, banGhi, LOI } from './lib/thay-day.js';
+const $ = id => document.getElementById(id);
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } },
+             set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) {} } };
+const raw = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (_) { return d; } };
+const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], doremi: ['Đô', 'Đô#', 'Rê', 'Rê#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'] };
+const names = raw('hh.notenames', 'doremi');
+const nm = m => { m = Math.round(m); return NN[names][((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1); };
+const sec = t => t.toFixed(1).replace('.', ',') + ' s';
+const ngay = d => { const x = new Date(d); return `${x.getDate()}/${x.getMonth() + 1}`; };
+// Tên bài luyện trong trang Thanh nhạc (ky-thuat.html#ex=...)
+const EXN = { breath: 'Nhịp thở 4 – 4 – 8', hiss: 'Xì "sss" thật đều', staccato: '"Ha" ngắt tiếng', hum: 'Ngân "mmm"', vowels: 'Mi – me – ma – mo – mu',
+  lip: 'Rung môi 5 nốt', scale5: 'Thang 5 nốt "a"', arp: 'Rải hợp âm "nây"', siren: 'Trượt còi quãng 8', octave: 'Nhảy quãng 8 rồi đi xuống', rossini: 'Thang 9 nốt',
+  straw: 'Thổi qua ống hút', cool: 'Hạ giọng: 5 nốt đi xuống', coolglide: 'Hạ giọng: trượt xuống',
+  hold: 'Giữ nốt thẳng', messa: 'Nhỏ – to – nhỏ trên một nốt', run: 'Luyến nhanh 5 nốt', turn: 'Láy quanh nốt chính', vibtrain: 'Rung có chủ ý: chậm rồi nhanh', vibcheck: 'Đo độ rung' };
+const KQ = { het: 'Hết lỗi', tot: 'Đỡ hơn', nhu: 'Như cũ', lui: 'Nặng hơn' };
+
+// Giọng mặc định theo cài đặt trang Thanh nhạc
+const vt = raw('hh.kt.voice', 'auto');
+$('giong').value = raw('hh.thay.giong', vt === 'mezzo' || vt === 'sop' || vt === 'nu' ? 'nu' : vt === 'auto' && +raw('hh.kt.lo', 45) > 50 ? 'nu' : 'nam');
+$('giong').onchange = e => { try { localStorage.setItem('hh.thay.giong', e.target.value); } catch (_) {} };
+
+let lichSu = LS.get('hh.thay.ls', []), cur = LS.get('hh.thay.cur', null);
+// Bản thu đầu buổi (16 kHz) để nghe lại chỗ lỗi; giữ trong sessionStorage để còn khi đi tập rồi quay lại
+let banThu = null;
+function giuBanThu(x, sr) {
+  const y = veMau16k(x, sr); banThu = { x: y, sr: 16000 };
+  try { const a = new Int16Array(y.length); for (let i = 0; i < y.length; i++) a[i] = Math.max(-1, Math.min(1, y[i])) * 32767;
+    let s = ''; const u = new Uint8Array(a.buffer); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000));
+    sessionStorage.setItem('hh.thay.am', btoa(s)); } catch (_) {}
+}
+function docBanThu() {
+  try { const s = atob(sessionStorage.getItem('hh.thay.am') || ''); if (!s) return; const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    const a = new Int16Array(u.buffer), y = new Float32Array(a.length); for (let i = 0; i < a.length; i++) y[i] = a[i] / 32767; banThu = { x: y, sr: 16000 }; } catch (_) {}
+}
+function boBanThu() { banThu = null; try { sessionStorage.removeItem('hh.thay.am'); } catch (_) {} }
+const luu = () => { LS.set('hh.thay.ls', lichSu.slice(-100)); LS.set('hh.thay.cur', cur); };
+
+// ---------- Nghe lại một đoạn của bản thu ----------
+function wav(x, sr) {
+  const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b), w = (o, s) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  w(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, x.length * 2, true);
+  for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true);
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+const loa = new Audio(); let dungLuc = 0;
+loa.ontimeupdate = () => { if (dungLuc && loa.currentTime >= dungLuc) { loa.pause(); dungLuc = 0; } };
+function nghe(t0, t1) { if (!banThu) return; if (!banThu.url) banThu.url = wav(banThu.x, banThu.sr); loa.src = banThu.url; loa.currentTime = Math.max(0, t0 - 0.4); dungLuc = t1 + 0.4; loa.play().catch(() => {}); }
+
+// ---------- Hiển thị buổi học ----------
+function veBuoi() {
+  const B = $('buoi');
+  if (!cur) {
+    B.innerHTML = lichSu.length ? '' : `<div class="card tot"><h4>Học với thầy</h4><p>Mỗi buổi: bạn hát cho thầy nghe, thầy chỉ ra <b>một lỗi chính</b>, giảng ngắn cách sửa, giao vài bài luyện đúng lỗi đó. Tập xong, bạn hát lại để thầy chấm xem đã đỡ chưa. Thầy nhớ các buổi trước để biết bạn đang tiến bộ ở đâu.</p></div>`;
+    $('ghiTieu').textContent = lichSu.length ? `Buổi ${lichSu.length + 1}: hát cho thầy nghe` : 'Bước 1: hát cho thầy nghe';
+    $('ghiHuong').innerHTML = 'Chọn một bài <b>chậm</b> bạn thuộc. Hát chay (không nhạc nền) <b>20–40 giây</b>, như bình thường, đừng cố hát cho hay. Để máy cách miệng khoảng một gang tay, phòng yên tĩnh.';
+    return;
+  }
+  const kh = cur.kh, L = kh.loiChinh, td = tienDoBai(kh, LS.get('hh.kt.log', []) || [], cur.tu);
+  let h = '';
+  if (L) {
+    const bang = (L.bang || []).filter(b => b.t0 != null);
+    h += `<div class="card loi"><div class="phan">Lỗi chính hôm nay</div><h4>${L.ten}</h4><p>${L.nhanXet}</p>
+      ${bang.length && banThu ? `<div class="small">Nghe lại chỗ đó:</div><div class="bang">${bang.map(b => `<button data-t0="${b.t0}" data-t1="${b.t1}">▶ ${sec(b.t0)}${b.not ? ' · ' + nm(b.not) : ''}${b.c != null ? ` · ${b.c > 0 ? '+' : ''}${b.c} cent` : ''}</button>`).join('')}</div>` : ''}
+      ${kh.ghiChu ? `<p><b>${kh.ghiChu}</b></p>` : ''}
+      <div class="phan">Thầy giảng</div><ul class="giang">${L.giang.map(g => `<li>${g}</li>`).join('')}</ul>
+      <p class="small"><b>Tự kiểm tra:</b> ${L.tuKiem}</p>${kh.loiNhan ? `<p class="small">${kh.loiNhan}</p>` : ''}</div>`;
+  } else {
+    h += `<div class="card tot"><div class="phan">Thầy nhận xét</div><h4>${kh.nangCao.ten}</h4><p>${kh.nangCao.nhanXet}</p></div>`;
+  }
+  const xong = td.filter(b => b.xong).length;
+  h += `<div class="card"><div class="phan">Bài tập hôm nay · xong ${xong}/${td.length}</div><ul class="ds">${td.map(b => {
+    const mt = b.ex === 'cool' ? 'Một lượt nhẹ nhàng' : b.donVi === 'giây' ? `Xì đều được ${b.can} giây` : b.ex === 'breath' ? 'Đủ 6 vòng thở' : `${b.luot} lượt đạt ${b.can}% trở lên`;
+    const tt = b.lam ? ` · đã làm ${b.lam} lượt${b.ex !== 'cool' && b.ex !== 'breath' ? `, đạt ${Math.min(b.dat, b.luot)}/${b.luot}, tốt nhất ${b.tot}${b.donVi === 'giây' ? ' giây' : '%'}` : ''}` : '';
+    return `<li class="${b.xong ? 'xong' : ''}"><span class="tick">${b.xong ? '✓' : ''}</span><div class="d"><b>${EXN[b.ex] || b.ex}</b><span>${b.phan} · ${mt}${tt}</span></div><a href="./ky-thuat.html#ex=${b.ex}&thay=1">${b.xong ? 'Tập thêm' : 'Tập'}</a></li>`;
+  }).join('')}</ul><div class="small">Bấm Tập để mở bài. Tập xong bấm "Về thầy", thầy tự đánh dấu bài đã đạt.</div></div>`;
+  if (cur.lai) {
+    const s = cur.lai;
+    h += `<div class="card ${s.kq === 'lui' || s.kq === 'nhu' ? 'loi' : 'tot'}"><div class="phan">Thầy chấm lại</div>${s.kq && KQ[s.kq] ? `<h4 class="kq-${s.kq}">${KQ[s.kq]}</h4>` : ''}<p>${s.loi}</p>
+      ${s.moi && s.moi.length ? `<p class="small">Thầy cũng nghe thấy: ${s.moi.join(', ')}. Để buổi sau.</p>` : ''}
+      <div class="hang"><button class="main" id="ketThuc">Kết thúc buổi học</button></div></div>`;
+  }
+  h += `<div class="small" style="text-align:center"><button class="nho" id="boBuoi">Bỏ buổi này, hát lại từ đầu</button></div>`;
+  B.innerHTML = h;
+  $('ghiTieu').textContent = cur.lai ? 'Hát lại lần nữa' : 'Bước cuối: hát lại cho thầy nghe';
+  $('ghiHuong').innerHTML = xong < td.length - 1 && !cur.lai
+    ? `Bạn mới xong ${xong}/${td.length} bài. Nên tập xong các bài trên rồi hát lại <b>đúng đoạn lúc nãy</b>, thầy sẽ so với lần đầu.`
+    : 'Hát lại <b>đúng đoạn lúc nãy</b>, cùng tông. Thầy sẽ so với lần đầu.';
+  const cu = Date.now() - cur.tu > 18 * 3600e3;
+  if (cu) $('ghiHuong').innerHTML += ' <br>Buổi này bắt đầu từ hôm trước. Nếu giọng đã khác, bấm "Bỏ buổi này" để thầy nghe lại từ đầu.';
+}
+$('buoi').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.t0) nghe(+b.dataset.t0, +b.dataset.t1);
+  else if (b.id === 'ketThuc') { ketThuc(); }
+  else if (b.id === 'boBuoi') { cur = null; boBanThu(); luu(); ve(); }
+};
+function ketThuc() {
+  const td = tienDoBai(cur.kh, LS.get('hh.kt.log', []) || [], cur.tu);
+  const r = banGhi(cur.cd, cur.kh, cur.lai ? { kq: cur.lai.kq, truoc: cur.lai.truoc, sau: cur.lai.sau } : null);
+  r.d = cur.tu; r.baiXong = td.filter(b => b.xong).length; r.baiTong = td.length;
+  lichSu.push(r); cur = null; boBanThu(); luu(); ve(); scrollTo(0, 0);
+}
+
+// ---------- Lịch sử, tiến bộ ----------
+function veLichSu() {
+  const C = $('lichSu');
+  if (!lichSu.length) { C.innerHTML = '<h4>Tiến bộ của bạn</h4><p class="small">Chưa có buổi nào. Sau mỗi buổi, thầy ghi lại lỗi đã sửa và con số đo được ở đây.</p>'; return; }
+  const loiDaHoc = [...new Set(lichSu.map(b => b.loiChinh).filter(Boolean))];
+  const xuHuong = loiDaHoc.map(k => {
+    const ds = lichSu.filter(b => b.chiSo && b.chiSo[k] != null).slice(-6).map(b => b.chiSo[k]);
+    return `<li><b>${LOI[k].ten}</b>: ${ds.join(' → ')} <span class="small">${LOI[k].donVi}</span></li>`;
+  }).join('');
+  const ngayTap = new Set(lichSu.filter(b => Date.now() - b.d < 7 * 864e5).map(b => new Date(b.d).toDateString())).size;
+  C.innerHTML = `<h4>Tiến bộ của bạn</h4><p>${lichSu.length} buổi với thầy, ${ngayTap} ngày học trong 7 ngày qua.</p>
+    ${xuHuong ? `<div class="phan">Lỗi đã học, đo ở đầu mỗi buổi (càng nhỏ càng tốt)</div><ul class="giang">${xuHuong}</ul>` : ''}
+    <table class="ls">${lichSu.slice(-10).reverse().map((b, i) => `<tr><td>${ngay(b.d)}</td><td>${b.loiChinh ? LOI[b.loiChinh].ten : 'Nâng cao'}${b.baiTong ? `<div class="small">xong ${b.baiXong}/${b.baiTong} bài</div>` : ''}</td>
+      <td>${b.ketQua && b.ketQua.kq && KQ[b.ketQua.kq] ? `<span class="kq-${b.ketQua.kq}">${KQ[b.ketQua.kq]}</span><div class="small">${b.ketQua.truoc} → ${b.ketQua.sau}</div>` : '<span class="small">chưa hát lại</span>'}</td></tr>`).join('')}</table>
+    <div style="text-align:right"><button class="nho" id="xoaLS">Xoá lịch sử</button></div>`;
+  $('xoaLS').onclick = () => { if (confirm('Xoá toàn bộ lịch sử học với thầy?')) { lichSu = []; luu(); ve(); } };
+}
+function ve() { veBuoi(); veLichSu(); }
+
+// ---------- Ghi âm và chấm ----------
+let dungGhi = null;
+$('ghi').onclick = async () => {
+  if (dungGhi) { dungGhi(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(); await ctx.resume();
+    const src = ctx.createMediaStreamSource(stream), sp = ctx.createScriptProcessor(4096, 1, 1), parts = [], t0 = ctx.currentTime;
+    sp.onaudioprocess = e => { const d = e.inputBuffer.getChannelData(0); parts.push(new Float32Array(d)); let p = 0; for (const v of d) p = Math.max(p, Math.abs(v)); $('meter').firstChild.style.width = Math.min(100, p * 140) + '%'; };
+    src.connect(sp); sp.connect(ctx.destination);
+    $('ghi').textContent = '■ Hát xong'; $('tep').disabled = true;
+    await new Promise(r => { dungGhi = r; const tick = () => { if (!dungGhi) return; const t = ctx.currentTime - t0; $('trangThai').textContent = `Thầy đang nghe… ${Math.floor(t)} giây${t < 20 ? ' (hát ít nhất 20 giây)' : ''}`; if (t >= 60) r(); else setTimeout(tick, 250); }; tick(); });
+    dungGhi = null; $('ghi').textContent = '● Bắt đầu hát'; $('tep').disabled = false;
+    sp.disconnect(); src.disconnect(); stream.getTracks().forEach(t => t.stop());
+    const n = parts.reduce((a, p) => a + p.length, 0), x = new Float32Array(n); let o = 0; for (const p of parts) { x.set(p, o); o += p.length; }
+    const sr = ctx.sampleRate; ctx.close(); $('meter').firstChild.style.width = '0';
+    await cham(x, sr, true);
+  } catch (e) { dungGhi = null; $('ghi').textContent = '● Bắt đầu hát'; $('tep').disabled = false; $('trangThai').textContent = 'Không ghi được: ' + (e.message || e.name || e) + '. Kiểm tra quyền micro.'; }
+};
+$('tep').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return; $('trangThai').textContent = 'Đọc file…';
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext, ctx = new AC(), ab = await f.arrayBuffer();
+    const b = await new Promise((ok, no) => { const p = ctx.decodeAudioData(ab, ok, no); if (p && p.then) p.then(ok, () => {}); }); ctx.close();
+    const x = new Float32Array(b.length); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < d.length; i++) x[i] += d[i] / b.numberOfChannels; }
+    await cham(x, b.sampleRate, $('sach').checked);
+  } catch (err) { $('trangThai').textContent = 'Không đọc được file: ' + (err.message || err); }
+  e.target.value = '';
+};
+
+async function cham(x, sr, sach) {
+  $('ghi').disabled = true; $('trangThai').textContent = 'Thầy đang nghe lại…';
+  try {
+    const kq = await phanTich(x, sr, { sach, voice: $('giong').value, onProgress: p => { $('trangThai').textContent = `Thầy đang nghe lại… ${Math.round(p * 100)}%`; } });
+    const cd = chanDoan(kq, { sach });
+    if (!cd.du) { $('trangThai').textContent = cd.lyDo; return; }
+    $('trangThai').textContent = '';
+    const nho = { du: cd.du, S: cd.S, loi: cd.loi, co: cd.co, nangCao: cd.nangCao };
+    if (!cur) {
+      const kh = keHoach(cd, lichSu, { hiss: +raw('hh.kt.hissBest', 0) || 0 });
+      cur = { tu: Date.now(), sach, cd: nho, kh, lai: null }; giuBanThu(x, sr);
+    } else if (cur.kh.loiChinh) {
+      const s = soSanh(cur.cd, cd, cur.kh.loiChinh.k);
+      cur.lai = { kq: s.kq, loi: s.loi, truoc: s.truoc, sau: s.sau, moi: s.moi };
+    } else {
+      const moi = (cd.co || []).map(l => l.ten);
+      cur.lai = { kq: null, loi: moi.length ? 'Thầy đã nghe. Bản này có dấu hiệu: ' + moi.join(', ') + '. Buổi sau thầy sẽ sửa cái đó.' : 'Thầy đã nghe. Bản này vẫn vững, không có lỗi rõ. Tốt lắm!', moi: [] };
+    }
+    luu(); ve(); $('buoi').scrollIntoView({ behavior: 'smooth' });
+  } catch (e) { $('trangThai').textContent = 'Lỗi khi phân tích: ' + (e.message || e); }
+  finally { $('ghi').disabled = false; }
+}
+
+if (cur) docBanThu();
+ve();
+</script>
+</body>
+</html>
