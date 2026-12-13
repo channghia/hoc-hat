@@ -734,7 +734,8 @@ async function ggTra(t, from) {
   const r = await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&dj=1&dt=t&dt=at&tl=vi&sl=' + (GG_LANG[from] || from) + '&q=' + encodeURIComponent(t));
   if (!r.ok) throw new Error('Google Dịch trả lỗi ' + r.status);
   const j = await r.json(), dich = (j.sentences || []).map(x => x.trans || '').join('').trim();
-  const goi = [...new Set((j.alternative_translations || []).length === 1 ? j.alternative_translations[0].alternative.map(a => a.word_postproc.trim()) : [])].filter(v => v && v.toLowerCase() !== dich.toLowerCase()).slice(0, 3);
+  // nghĩa gợi ý chỉ lấy cho một chữ/từ đơn; với cụm nhiều chữ Google hay gợi ý lệch (vd 我的 → "mỏ" vì hiểu là "mine")
+  const goi = [...new Set((j.alternative_translations || []).length === 1 && (from !== 'zh' || [...t].length === 1) && !/\s/.test(t.trim()) ? j.alternative_translations[0].alternative.map(a => a.word_postproc.trim()) : [])].filter(v => v && v.toLowerCase() !== dich.toLowerCase()).slice(0, 3);
   return NGHIA[k] = { dich, goi };
 }
 const WK_MUC = { zh: ['Tiếng Trung Quốc', 'Tiếng Quan Thoại'], ja: ['Tiếng Nhật'], ko: ['Tiếng Triều Tiên'], en: ['Tiếng Anh'] };
