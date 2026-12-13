@@ -56,6 +56,7 @@
   .it.cau .ng[hidden] { display: none; }
   .it.cau .ng .ch { display: flex; flex-wrap: wrap; gap: 4px 14px; }
   .it.cau .ng .ch span b { font-size: 18px; } .it.cau .ng .ch span small { color: var(--warn); margin: 0 3px; }
+  .it.cau .ng .gg { font-size: 12px; font-weight: 600; margin-left: 5px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 8px; color: var(--acc); text-decoration: none; white-space: nowrap; }
   .it.cau .ng .cauNg { font-weight: 600; } .it.cau .ng .note { color: var(--dim); font-size: 13px; }
   .it.multi.cau .pw { flex-direction: row; flex-wrap: wrap; gap: 6px 12px; }
   .it.multi.cau .pp { border: 1px solid var(--line); border-radius: var(--r, 6px); padding: 4px 4px 4px 10px; }
@@ -718,6 +719,8 @@ function hanViet(ch, pyNum) {
   const k = String(pyNum || '').replace(/ü|v/g, 'u:').replace(/0$/, '5');
   return e[k] || e['*'] || Object.values(e)[0] || '';
 }
+// Liên kết Google Dịch (mở tab mới, đích tiếng Việt) để người học tự đối chiếu nghĩa
+const ggDich = (t, from) => 'https://translate.google.com/?sl=' + ({ zh: 'zh-CN' }[from] || from || 'auto') + '&tl=vi&op=translate&text=' + encodeURIComponent(t);
 // Nghĩa tiếng Việt: dịch ngay trên máy bằng trình dịch có sẵn của Chrome (Chrome 138 trở lên trên máy tính), không gửi lời đi đâu
 const NGHIA = JSON.parse(localStorage.getItem('pa.nghia') || '{}');
 const trinhDich = {};
@@ -747,10 +750,11 @@ async function xemNghia(i, el) {
   // từ ghép (theo từ điển của trình duyệt) để có nghĩa theo ngữ cảnh
   const seg = window.Intl && Intl.Segmenter ? [...new Intl.Segmenter(lang, { granularity: 'word' }).segment(x.goc)].filter(w => w.isWordLike).map(w => w.segment) : [];
   const ghep = lang === 'zh' ? seg.filter(w => [...w].length > 1) : [];
-  const ve = (ngChu, ngGhep, ngCau, note) => `<div class="ch">${cac.map((c, j) => `<span><b lang="${DATA[lang].voice}">${esc(c)}</b>${x.hv && x.hv[j] ? `<small>${esc(x.hv[j])}</small>` : ' '}${ngChu[j] ? '· ' + esc(ngChu[j]) : ''}</span>`).join('')}</div>`
-    + (ghep.length && ngGhep.length ? `<div class="ch">${ghep.map((w, j) => `<span><b lang="${DATA[lang].voice}">${esc(w)}</b> · ${esc(ngGhep[j] || '')}</span>`).join('')}</div>` : '')
-    + (ngCau ? `<div class="cauNg">Cả câu: ${esc(ngCau)}</div>` : '')
-    + `<div class="note">${esc(note)}</div>`;
+  const gg = t => `<a class="gg" href="${ggDich(t, lang)}" target="_blank" rel="noopener" title="Mở Google Dịch để kiểm tra">G↗</a>`;
+  const ve = (ngChu, ngGhep, ngCau, note) => `<div class="ch">${cac.map((c, j) => `<span><b lang="${DATA[lang].voice}">${esc(c)}</b>${x.hv && x.hv[j] ? `<small>${esc(x.hv[j])}</small>` : ' '}${ngChu[j] ? '· ' + esc(ngChu[j]) : ''}${gg(c)}</span>`).join('')}</div>`
+    + (ghep.length ? `<div class="ch">${ghep.map((w, j) => `<span><b lang="${DATA[lang].voice}">${esc(w)}</b>${ngGhep[j] ? ' · ' + esc(ngGhep[j]) : ''}${gg(w)}</span>`).join('')}</div>` : '')
+    + `<div class="cauNg">Cả câu: ${ngCau ? esc(ngCau) : ''}${gg(x.goc || x[0])}</div>`
+    + `<div class="note">${esc(note)} Bấm G↗ để mở Google Dịch đối chiếu.</div>`;
   // hiện ngay âm Hán Việt, nghĩa điền vào khi dịch xong
   box.innerHTML = ve([], [], x[3] || '', 'Đang dịch...');
   const cham = setTimeout(() => { if (!x.ngHtml) box.innerHTML = ve([], [], x[3] || '', 'Vẫn đang tải bộ dịch vào máy. Lần đầu có thể mất vài phút; Chrome cần máy đủ mạnh và còn khoảng 22 GB trống mới tải được.'); }, 25000);
