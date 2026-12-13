@@ -773,7 +773,7 @@ async function wkTra(words, from) {
 //  +2 nếu một cụm trong nghĩa có mặt trong lời dịch cả câu (hợp ngữ cảnh)
 //  +1 nếu từ điển và Google cùng nói một nghĩa (hai nguồn khớp nhau)
 const chuanVi = v => ' ' + v.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
-const cumNghia = v => v.toLowerCase().normalize('NFC').replace(/\(.*?\)/g, '').split(/[,;/]|\s+hoặc\s+/).map(t => t.replace(/[^\p{L}\p{N} ]+/gu, ' ').trim()).filter(t => t.length > 1);
+const cumNghia = v => v.toLowerCase().normalize('NFC').replace(/\(.*?\)/g, '').split(/[,;:/]|\s+hoặc\s+/).map(t => t.replace(/[^\p{L}\p{N} ]+/gu, ' ').trim()).filter(t => t.length > 1);
 function chonNghia(w, g, ctx) {
   if (!(w && w.length) && !(g && g.dich)) return null;
   const C = chuanVi(ctx || ''), ung = [];
