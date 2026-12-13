@@ -70,6 +70,14 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
 #nowSrc { order: 9; flex: 1 0 100%; font-size: 12px; color: var(--dim); }
 #nowTime + #nowSrc + button { margin-left: auto; }
 /* Cài đặt */
+#cmp { position: fixed; inset: 0; z-index: 12; background: rgba(22,60,86,.35); display: grid; place-items: center; padding: 12px; }
+#cmp[hidden] { display: none; }
+#cmp .box { background: var(--card); border-radius: var(--r); box-shadow: 0 6px 24px rgba(22,60,86,.25); width: min(560px, 100%); max-height: 100%; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+#cmp table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+#cmp th, #cmp td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: right; white-space: nowrap; }
+#cmp th:first-child, #cmp td:first-child { text-align: left; color: var(--dim); font-weight: 400; }
+#cmp td.best { color: var(--ok); font-weight: 700; }
+#cmp .btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 #drawer { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
 #drawer .shade { position: absolute; inset: 0; background: rgba(22,60,86,.3); opacity: 0; transition: opacity .2s; }
 #drawer .pane { position: absolute; top: 0; right: 0; bottom: 0; width: min(380px, 92vw); background: var(--card); box-shadow: -4px 0 20px rgba(22,60,86,.15); transform: translateX(105%); transition: transform .22s ease; display: flex; flex-direction: column; padding: max(10px, env(safe-area-inset-top)) 14px max(10px, env(safe-area-inset-bottom)); gap: 10px; overflow: auto; }
@@ -185,6 +193,12 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
     <div class="dim" id="packInfo">Giọng nam phòng thu VocalSet (Wilkins và cộng sự, ISMIR 2018, CC BY 4.0), đã cắt, chỉnh về 0 cent và nối vòng. Chỉ tải được khi mở app từ GitHub Pages.</div>
   </div>
 </div>
+<div id="cmp" hidden role="dialog" aria-modal="true" aria-labelledby="cmpT"><div class="box">
+  <b id="cmpT"></b>
+  <div style="overflow-x:auto"><table id="cmpTb"></table></div>
+  <div class="dim" id="cmpNote"></div>
+  <div class="btns" id="cmpBtns"></div>
+</div></div>
 <div id="toast"></div>
 
 <script>
@@ -375,7 +389,7 @@ async function yinTrack(data, sr, onProg) {
     if (performance.now() - t0 > 40) { onProg && onProg(k / nF); await new Promise(r => setTimeout(r)); t0 = performance.now(); }
   }
   cleanTrack(f0);
-  return { f0, rms, hop: YHOP / YSR, thr };
+  return { f0, rms, hop: YHOP / YSR, thr, x: data, sr };
 }
 // đoạn liên tục có giọng, rung ít nhất, ưu tiên đoạn dài (giống script Python)
 // điểm = lệch TB tuyệt đối so với nốt chuẩn + rung + 0,5 × trôi + 4 × (0,35 ÷ độ dài) + W_VOT × |vọt lố đầu nốt| (cent); thấp là tốt
@@ -497,6 +511,32 @@ function overshoot(tr, t0, hz) {
 }
 
 // Số đo một khúc (để ghi nhật ký, so với VocalSet)
+// JITTER (local, %): độ dao động độ dài CHU KỲ dây thanh giữa hai chu kỳ liền nhau.
+// Tìm từng chu kỳ bằng tương quan chéo: lấy 1 chu kỳ sóng tại p, tìm độ trễ τ (0,8–1,25 T) khớp nhất với chu kỳ kế tiếp,
+// nội suy parabol để lấy τ lẻ mẫu. Chu kỳ tương quan < 0,8 coi là không rõ → ngắt chuỗi.
+// jitter local = TB |T(i) − T(i−1)| ÷ TB T × 100 (giống định nghĩa Praat, bỏ cặp chênh nhau > 1,3 lần).
+function jitterLocal(x, sr, t0, t1, hz) {
+  const a = Math.max(0, Math.floor(t0 * sr)), b = Math.min(x.length, Math.floor(t1 * sr));
+  let T = sr / hz; if (b - a < 4 * T) return null;
+  const nc = (p, q, W) => { let s = 0, e1 = 0, e2 = 0; for (let i = 0; i < W; i++) { const u = x[p + i], v = x[q + i]; s += u * v; e1 += u * u; e2 += v * v; } return s / (Math.sqrt(e1 * e2) + 1e-12); };
+  const seqs = []; let cur = [], p = a, T0 = T;
+  while (true) {
+    const W = Math.round(T), lo = Math.max(2, Math.floor(T * 0.8)), hi = Math.ceil(T * 1.25);
+    if (Math.round(p) + hi + W + 1 >= b) break;
+    const pi = Math.round(p); let best = -2, bt = 0; const r = [];
+    for (let t = lo - 1; t <= hi + 1; t++) r[t] = nc(pi, pi + t, W);
+    for (let t = lo; t <= hi; t++) if (r[t] > best && r[t] >= r[t - 1] && r[t] >= r[t + 1]) { best = r[t]; bt = t; }
+    if (!bt || best < 0.8) { if (cur.length) seqs.push(cur); cur = []; p += T; T = T0; continue; }
+    const y0 = r[bt - 1], y1 = r[bt], y2 = r[bt + 1], den = y0 - 2 * y1 + y2, d = den < 0 ? 0.5 * (y0 - y2) / den : 0;
+    const tau = bt + Math.max(-0.5, Math.min(0.5, d));
+    cur.push(tau); T = tau; p += tau;
+  }
+  if (cur.length) seqs.push(cur);
+  let sd = 0, nd = 0, sT = 0, nT = 0;
+  for (const s of seqs) { for (let i = 0; i < s.length; i++) { sT += s[i]; nT++; if (i && Math.max(s[i], s[i - 1]) / Math.min(s[i], s[i - 1]) <= 1.3) { sd += Math.abs(s[i] - s[i - 1]); nd++; } } }
+  if (nd < 3) return null;
+  return { pct: 100 * (sd / nd) / (sT / nT), chu_ky: nT, us: 1e6 * (sd / nd) / sr };
+}
 // vào nốt: từ lúc bắt đầu có giọng tới khi 5 khung liền (50 ms) nằm trong ±10 cent
 function measure(tr, t0, t1, cand, refMidi) {
   const st = statsIn(tr, t0, t1); if (!st) return null;
@@ -511,12 +551,12 @@ function measure(tr, t0, t1, cand, refMidi) {
   const os = overshoot(tr, t0, st.hz), dh = daoHam(f0, a, b);
   return { dao_ham_tb: +dh.tb.toFixed(1), dao_ham_max: Math.round(dh.max), not: midiName(st.midi), hz: +st.hz.toFixed(2), cent: +st.cent.toFixed(1), not_chuan: midiName(rm), lech_tb: +lechTB(tr, t0, t1, rm).toFixed(1), cent_trung_vi: +(1200 * Math.log2(st.hzMed / midiHz(st.midi))).toFixed(1), diem_thuoc_not: `${st.nGan}/${st.n}`, phieu: st.phieu.join(', '), rung: +st.sd.toFixed(1), troi: +drift.toFixed(1),
     dai: +(t1 - t0).toFixed(2), diem: cand ? +cand.score.toFixed(2) : null, bat_dau_giong_s: +(k0 * hop).toFixed(2),
-    vao_on_dinh_ms: enter(st.hz), vao_10cent_not_chuan_ms: Math.abs(st.cent) <= 10 ? enter(ref) : null, vot: Math.round(headOver(tr, t0, t1, st.hz)), vot_dau_not: Math.round(os.c) };
+    vao_on_dinh_ms: enter(st.hz), vao_10cent_not_chuan_ms: Math.abs(st.cent) <= 10 ? enter(ref) : null, vot: Math.round(headOver(tr, t0, t1, st.hz)), vot_dau_not: Math.round(os.c), ...(jt => jt ? { jitter: +jt.pct.toFixed(2), jitter_us: Math.round(jt.us), chu_ky: jt.chu_ky } : { jitter: null })(tr.x ? jitterLocal(tr.x, tr.sr, t0, t1, st.hz) : null) };
 }
 const ms = v => v == null ? 'không đạt' : v + ' ms';
 function tomTat(d) {
   return `${d.not} ${fmtCent(d.cent)} cent, lệch TB |${d.lech_tb}| cent so với ${d.not_chuan}, rung ${d.rung} cent, độ mượt ${d.dao_ham_tb} cent/10 ms (bước nhảy lớn nhất ${d.dao_ham_max}), trôi ${d.troi >= 0 ? '+' : ''}${d.troi} cent, dài ${d.dai} s` +
-    (d.diem != null ? `, điểm ${d.diem}` : '') + `, ổn định sau ${ms(d.vao_on_dinh_ms)}, vào ±10 cent nốt chuẩn sau ${ms(d.vao_10cent_not_chuan_ms)}, chênh lớn nhất ${Math.abs(d.vot)} cent (đầu nốt ${fmtCent(d.vot_dau_not || 0)})`;
+    (d.diem != null ? `, điểm ${d.diem}` : '') + `, ổn định sau ${ms(d.vao_on_dinh_ms)}, vào ±10 cent nốt chuẩn sau ${ms(d.vao_10cent_not_chuan_ms)}${d.jitter != null ? `, jitter ${d.jitter} %` : ''}, chênh lớn nhất ${Math.abs(d.vot)} cent (đầu nốt ${fmtCent(d.vot_dau_not || 0)})`;
 }
 // so với mẫu VocalSet cùng nốt (hoặc gần nhất) từ manifest
 function soVocalSet(note) {
@@ -644,6 +684,8 @@ function onSel() {
   const hv = headOver(L.tr, L.s0, L.s1, L.st.hz);
   let txt = `<b>${fmtCent(c)} cent</b> so với ${midiName(tm)} · lệch TB |${lechTB(L.tr, L.s0, L.s1, tm).toFixed(0)}| cent · ${L.st.hz.toFixed(2)} Hz · rung ${L.st.sd.toFixed(1)} cent · độ mượt ${daoHam(L.tr.f0, Math.floor(L.s0 / L.tr.hop), Math.ceil(L.s1 / L.tr.hop)).tb.toFixed(1)} cent/10 ms<br>${Math.round(100 * L.st.nGan / L.st.n)}% điểm thuộc ${midiName(L.st.midi)} (${L.st.phieu.join(' · ')})`;
   txt += `<br>Chênh lớn nhất trong đoạn: ${hv.toFixed(0)} cent (trị tuyệt đối) so với cao độ đoạn`;
+  const jt = L.s1 - L.s0 <= 6 ? jitterLocal(L.tr.x, L.tr.sr, L.s0, L.s1, L.st.hz) : null;
+  txt += jt ? `<br>Jitter: ${jt.pct.toFixed(2)} % (${Math.round(jt.us)} µs, ${jt.chu_ky} chu kỳ) · ngưỡng y khoa ≈ 1,04 %` : '<br>Jitter: không đo được (đoạn ngắn hoặc dài quá 6 s)';
   if (Math.abs(tm - L.st.midi) > 3) txt += '<br>Dịch xa hơn 3 bán cung, giọng sẽ méo';
   $('rInfo').innerHTML = txt;
   $('rNeedle').style.left = clamp(50 + c, 0, 100) + '%';
@@ -670,7 +712,7 @@ function autoFind(next) {
     if (window.NhatKy) {
       const all = L.cands.map(c => measure(L.tr, c.t0, c.t1, c, L.refMidi)).filter(Boolean);
       NhatKy.ghi('đo', `Cao độ đoạn = nốt có nhiều điểm (±50 cent) nhất, cent = trung vị các điểm thuộc nốt đó. Lấy trọn vùng liền nhau nằm trong ±${BAND} cent quanh nốt chuẩn (lọt tối đa ${GAP * 10} ms, ≥${BAND_PCT * 100}% khung trong dải, dài ≥ 0,35 s). Nốt chuẩn = ${L.refMidi == null ? 'nốt gần nhất' : midiName(L.refMidi) + ' (nốt đích)'}. Điểm = lệch TB tuyệt đối + rung + 0,5×trôi + ${W_DAO}×độ mượt (TB |Δcent| mỗi 10 ms, nhỏ = mượt) + 4×(0,35÷dài) + ${W_VOT}×|chênh lớn nhất trong đoạn|. Quét ${L.name} (${(L.data.length / L.sr).toFixed(1)} s): ${all.length} nốt ngân. ` +
-        all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c lệch TB ${d.lech_tb} rung ${d.rung} mượt ${d.dao_ham_tb} chênh max ${Math.abs(d.vot)}c dài ${d.dai}s điểm ${d.diem} lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
+        all.map((d, i) => `#${i + 1} ${d.not} ${fmtCent(d.cent)}c lệch TB ${d.lech_tb} rung ${d.rung} mượt ${d.dao_ham_tb} chênh max ${Math.abs(d.vot)}c jitter ${d.jitter ?? '–'}% dài ${d.dai}s điểm ${d.diem} lúc ${d.bat_dau_giong_s}s`).join('; '), { doan: all });
       const lo = L.cands.loai || [];
       if (lo.length) NhatKy.ghi('đo', `Loại ${lo.length} nốt ngân không có khúc ≥ 0,35 s nằm trong ±${BAND} cent: ` + lo.map(x => `${x.t0.toFixed(1)}s ${x.not} ${fmtCent(x.cent)}c (so với ${x.so_voi}: ${fmtCent(x.cent_so_voi)}c, ${Math.abs(x.cent_so_voi) > BAND ? 'lệch quá ' + BAND + ' cent' : 'giữa nốt đúng nhưng dao động, không đủ 0,35 s liền trong ±' + BAND})`).join('; '), { loai: lo });
     }
@@ -844,15 +886,80 @@ function setMode(m) { ST.mode = m; save(); $('mXf').className = m === 'xf' ? 'on
 $('mXf').onclick = () => setMode('xf'); $('mPp').onclick = () => setMode('pp');
 function loopName() { const tm = targetMidi(); return (tm != null && $('lock0').checked ? midiName(tm) : (L.st ? midiName(L.st.midi) : 'doan')).replace('#', 's'); }
 $('dlWav').onclick = () => download(wavBlob(renderLoop(ST.dur), L.sr), `${loopName()}_${ST.dur}s_${ST.mode === 'pp' ? 'pingpong' : 'crossfade'}.wav`);
+// BẢNG SO SÁNH khi lưu vào nốt đã có mẫu: mẫu mới (số đo đoạn gốc lúc cắt) với mẫu cũ của bạn và VocalSet cùng nốt.
+// Mẫu cũ chưa có số nào thì đo lại trên file đã lưu (đã khóa 0 cent: rung, độ mượt, chênh, jitter vẫn đúng; cent thì không).
+async function doMau(data, sr) {
+  try { const tr = await yinTrack(data, sr), dur = data.length / sr; return measure(tr, 0.3, Math.max(0.6, dur - 0.3), null); } catch (_) { return null; }
+}
+const CMP_ROWS = [
+  ['Cent lúc thu (so với nốt)', 'cent', v => fmtCent(v), 'abs'],
+  ['Lệch TB tuyệt đối (cent)', 'lech_tb', v => v.toFixed(1), 'abs'],
+  ['Rung (cent)', 'rung', v => v.toFixed(1), 'abs'],
+  ['Trôi (cent)', 'troi', v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1), 'abs'],
+  ['Độ mượt (cent/10 ms)', 'dao_ham_tb', v => v.toFixed(1), 'abs'],
+  ['Chênh lớn nhất (cent)', 'vot', v => Math.abs(v).toFixed(0), 'abs'],
+  ['Jitter (%)', 'jitter', v => v.toFixed(2), 'abs'],
+  ['Dài đoạn gốc (s)', 'dai', v => v.toFixed(2), 'max'],
+];
+function hoiSoSanh(noteName, cols) {
+  return new Promise(ok => {
+    $('cmpT').textContent = `${noteName} đã có mẫu: so sánh trước khi lưu`;
+    const tb = $('cmpTb'); tb.innerHTML = '';
+    const hr = tb.insertRow(); hr.insertCell().outerHTML = '<th></th>';
+    cols.forEach(c => { const th = document.createElement('th'); th.textContent = c.ten; th.title = c.ten; hr.append(th); });
+    let co = false;
+    for (const [ten, k, f, kieu] of CMP_ROWS) {
+      const vals = cols.map(c => { const v = c.d && c.d[k]; return typeof v === 'number' && isFinite(v) ? v : null; });
+      const ok2 = vals.filter(v => v != null); if (!ok2.length) continue;
+      const key = v => kieu === 'max' ? -v : Math.abs(v), best = Math.min(...ok2.map(key));
+      const tr = tb.insertRow(); tr.insertCell().textContent = ten;
+      vals.forEach((v, i) => { const td = tr.insertCell(); if (v == null) { td.textContent = '–'; return; }
+        td.textContent = f(v) + (cols[i].sao && cols[i].sao.includes(k) ? '*' : ''); if (cols[i].sao && cols[i].sao.includes(k)) co = true;
+        if (ok2.length > 1 && key(v) === best) td.className = 'best'; });
+    }
+    $('cmpNote').innerHTML = 'Màu xanh: tốt nhất trong hàng (gần 0 nhất; riêng độ dài là dài nhất). Jitter: ngưỡng y khoa ≈ 1,04 %.' + (co ? '<br>* đo lại trên file mẫu đã lưu (đã khóa 0 cent, nối vòng).' : '');
+    const bt = $('cmpBtns'); bt.innerHTML = '';
+    const add = (txt, val, cls) => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = () => { $('cmp').hidden = true; ok(val); }; bt.append(b); };
+    add('Hủy', 'huy');
+    const mine = cols.filter(c => c.id != null).length;
+    add(mine ? 'Lưu thêm, giữ mẫu cũ' : 'Lưu', 'them', mine ? '' : 'pri');
+    if (mine) add(mine > 1 ? `Thay ${mine} mẫu cũ` : 'Thay mẫu cũ', 'thay', 'pri');
+    $('cmp').hidden = false;
+  });
+}
 $('toKb').onclick = async () => {
   if (!L.st) { toast('Đoạn này không có cao độ rõ, không lưu được'); return; }
-  const tm = $('lock0').checked ? targetMidi() : L.st.midi;
+  const tm = $('lock0').checked ? targetMidi() : L.st.midi, nn = midiName(tm);
   const data = renderLoop(5);
   const cand = L.cands && L.cands.find(c => Math.abs(c.t0 - L.s0) < 1e-6 && Math.abs(c.t1 - L.s1) < 1e-6);
   const d = measure(L.tr, L.s0, L.s1, cand, targetMidi());
-  await dbPut({ name: `${midiName(tm)} · ${L.name}`, note: midiName(tm), sr: L.sr, data, do: d, luc: Date.now() });
-  ghiDo('đo', `Lưu ${midiName(tm)} vào bàn phím (${L.s0.toFixed(2)}–${L.s1.toFixed(2)} s, ${$('lock0').checked ? 'khóa 0 cent' : 'giữ cao độ gốc'})`, d);
-  await refreshMine(); toast(`Đã lưu ${midiName(tm)} vào bàn phím (Giọng tôi)`);
+  // mẫu cũ cùng nốt: của bạn + VocalSet
+  const cols = [{ ten: 'Mới', d }];
+  const old = PACKS[0].samples.filter(x => x.note === nn);
+  for (const [i, o] of old.entries()) {
+    let od = o.do ? { ...o.do } : null, sao = [];
+    const need = ['rung', 'troi', 'dao_ham_tb', 'vot', 'jitter'].filter(k => !od || od[k] == null);
+    if (need.length) { const m = await doMau(o.data, o.sr); if (m) { od = od || {}; for (const k of need) { od[k] = m[k]; sao.push(k); } } }
+    cols.push({ ten: old.length > 1 ? `Cũ ${i + 1}` : 'Mẫu cũ', id: o.id, d: od, sao });
+  }
+  const vs = manifest ? manifest.packs.filter(p => p.notes && p.notes[nn]) : [];
+  if (vs.length) {
+    const ds = [];
+    for (const p of vs) { const pk = PACKS.find(x => x.id === p.id); await ensurePack(pk); const sm = pk.samples.find(x => x.note === nn); const m = sm && await doMau(sm.data, sm.sr); const g = (p.do || {})[nn] || {};
+      ds.push({ cent: g.lech_goc, rung: g.rung, troi: g.troi, dai: g.dai, dao_ham_tb: m && m.dao_ham_tb, vot: m && m.vot, jitter: m && m.jitter }); }
+    const avg = k => { const v = ds.map(x => x[k]).filter(x => typeof x === 'number'); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+    cols.push({ ten: `VocalSet (TB ${ds.length})`, d: { cent: avg('cent'), rung: avg('rung'), troi: avg('troi'), dai: avg('dai'), dao_ham_tb: avg('dao_ham_tb'), vot: avg('vot'), jitter: avg('jitter') }, sao: ['dao_ham_tb', 'vot', 'jitter'] });
+  }
+  let chon = 'them';
+  if (cols.length > 1) {
+    chon = await hoiSoSanh(nn, cols);
+    if (window.NhatKy) NhatKy.ghi('đo', `So sánh khi lưu ${nn}: ` + cols.map(c => `${c.ten}: ` + (c.d ? CMP_ROWS.filter(r => typeof c.d[r[1]] === 'number').map(r => `${r[0].replace(/ \(.*\)/, '').toLowerCase()} ${r[2](c.d[r[1]])}`).join(', ') : 'không đo được')).join(' | ') + ` → ${chon === 'huy' ? 'hủy' : chon === 'thay' ? 'thay mẫu cũ' : 'lưu thêm'}`, { so_sanh: cols, chon });
+    if (chon === 'huy') return;
+  }
+  if (chon === 'thay') for (const o of old) await dbDel(o.id);
+  await dbPut({ name: `${nn} · ${L.name}`, note: nn, sr: L.sr, data, do: d, luc: Date.now() });
+  ghiDo('đo', `Lưu ${nn} vào bàn phím (${L.s0.toFixed(2)}–${L.s1.toFixed(2)} s, ${$('lock0').checked ? 'khóa 0 cent' : 'giữ cao độ gốc'})`, d);
+  await refreshMine(); toast(chon === 'thay' ? `Đã thay mẫu ${nn}` : `Đã lưu ${nn} vào bàn phím (Giọng tôi)`);
 };
 
 // ================================================================ mẫu giọng
