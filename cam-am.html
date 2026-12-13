@@ -156,6 +156,7 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
       <div class="row">
         <button id="srcVoice" class="on">Giọng</button><button id="srcPiano">Piano</button>
         <select id="pack" class="grow"></select>
+        <button id="btnSharp" aria-pressed="true" title="Hiện/ẩn phím thăng">#</button>
       </div>
       <div id="octs"><span class="dim">Quãng</span></div>
     </div>
@@ -217,9 +218,11 @@ let toastT;
 function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 
 // ---------------------------------------------------------------- cài đặt
-const ST = Object.assign({ dur: 3, sharp: false, timbre: 'warm', oct: 3, src: 'voice', pack: 'vocalset-m6', mode: 'xf', fill: true, mon: false, monVol: 1 },
+const ST = Object.assign({ dur: 3, sharp: true, timbre: 'warm', oct: 3, src: 'voice', pack: 'vocalset-m6', mode: 'xf', fill: true, mon: false, monVol: 1 },
   JSON.parse(localStorage.getItem('camAm') || '{}'));
 const save = () => localStorage.setItem('camAm', JSON.stringify(ST));
+// bản cũ mặc định ẩn phím thăng: bật lại một lần
+if (!ST.sharpV2) { ST.sharp = true; ST.sharpV2 = 1; save(); }
 
 // ---------------------------------------------------------------- âm thanh
 let ctx = null;
@@ -1218,7 +1221,9 @@ const closeSet = () => { $('drawer').classList.remove('open'); $('drawer').setAt
 $('gear').onclick = openSet; $('closeSet').onclick = closeSet; $('shade').onclick = closeSet;
 $('dur').value = ST.dur; $('durV').textContent = ST.dur + ' s';
 $('dur').oninput = () => { ST.dur = +$('dur').value; $('durV').textContent = ST.dur + ' s'; save(); };
-$('showSharp').checked = ST.sharp; $('showSharp').onchange = () => { ST.sharp = $('showSharp').checked; save(); renderKeys(); };
+function setSharp(v) { ST.sharp = v; save(); $('showSharp').checked = v; $('btnSharp').className = v ? 'on' : ''; $('btnSharp').setAttribute('aria-pressed', v); renderKeys(); }
+$('showSharp').onchange = () => setSharp($('showSharp').checked); $('btnSharp').onclick = () => setSharp(!ST.sharp);
+$('showSharp').checked = ST.sharp; $('btnSharp').className = ST.sharp ? 'on' : '';
 $('monVol').value = ST.monVol; $('monV').textContent = Math.round(ST.monVol * 100) + '%';
 $('monVol').oninput = () => { ST.monVol = +$('monVol').value; $('monV').textContent = Math.round(ST.monVol * 100) + '%'; save(); setMon(); };
 $('fill').checked = ST.fill; $('fill').onchange = () => { ST.fill = $('fill').checked; save(); };
