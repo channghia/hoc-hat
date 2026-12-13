@@ -77,6 +77,7 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
 #cmp th, #cmp td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: right; white-space: nowrap; }
 #cmp th:first-child, #cmp td:first-child { text-align: left; color: var(--dim); font-weight: 400; }
 #cmp td.best { color: var(--ok); font-weight: 700; }
+#cmp button.pl { min-height: 30px; padding: 0 10px; }
 #cmp .btns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 #drawer { position: fixed; inset: 0; z-index: 9; pointer-events: none; }
 #drawer .shade { position: absolute; inset: 0; background: rgba(22,60,86,.3); opacity: 0; transition: opacity .2s; }
@@ -914,10 +915,16 @@ const CMP_ROWS = [
 ];
 function hoiSoSanh(noteName, cols) {
   return new Promise(ok => {
-    $('cmpT').textContent = `${noteName} đã có mẫu: so sánh trước khi lưu`;
+    $('cmpT').textContent = `Lưu ${noteName}: nghe và so sánh trước khi lưu`;
     const tb = $('cmpTb'); tb.innerHTML = '';
     const hr = tb.insertRow(); hr.insertCell().outerHTML = '<th></th>';
     cols.forEach(c => { const th = document.createElement('th'); th.textContent = c.ten; th.title = c.ten; hr.append(th); });
+    const pr = tb.insertRow(); pr.insertCell().textContent = 'Nghe';
+    cols.forEach(c => { const td = pr.insertCell(); if (!c.nghe) { td.textContent = '–'; return; }
+      const b = document.createElement('button'); b.textContent = '▶'; b.className = 'pl'; b.setAttribute('aria-label', 'Nghe ' + c.ten);
+      b.onclick = () => { stopAll(); tb.querySelectorAll('button.pl').forEach(x => x.classList.remove('on')); b.classList.add('on');
+        const n = Math.min(c.nghe.data.length, Math.round(3 * c.nghe.sr)); playData(tile(c.nghe.data.slice(0, n), n, c.nghe.sr, 0.012, 0.06), c.nghe.sr); };
+      td.append(b); });
     let co = false;
     for (const [ten, k, f, kieu] of CMP_ROWS) {
       const vals = cols.map(c => { const v = c.d && c.d[k]; return typeof v === 'number' && isFinite(v) ? v : null; });
@@ -928,9 +935,9 @@ function hoiSoSanh(noteName, cols) {
         td.textContent = f(v) + (cols[i].sao && cols[i].sao.includes(k) ? '*' : ''); if (cols[i].sao && cols[i].sao.includes(k)) co = true;
         if (ok2.length > 1 && key(v) === best) td.className = 'best'; });
     }
-    $('cmpNote').innerHTML = 'Màu xanh: tốt nhất trong hàng (gần 0 nhất; riêng độ dài là dài nhất). Jitter: ngưỡng y khoa ≈ 1,04 %.' + (co ? '<br>* đo lại trên file mẫu đã lưu (đã khóa 0 cent, nối vòng).' : '');
+    $('cmpNote').innerHTML = 'Màu xanh: tốt nhất trong hàng (gần 0 nhất; riêng độ dài là dài nhất). Jitter: ngưỡng y khoa ≈ 1,04 %.' + (co ? '<br>* đo lại trên file mẫu đã lưu (đã khóa 0 cent, nối vòng).' : '') + (cols.some(c => c.ngoai) ? '<br>Ngoại suy: bản bàn phím đang dựng cho nốt này từ mẫu khác (theo dải nốt bạn giao, hoặc mẫu gần nhất), nghe 3 s.' : '');
     const bt = $('cmpBtns'); bt.innerHTML = '';
-    const add = (txt, val, cls) => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = () => { $('cmp').hidden = true; ok(val); }; bt.append(b); };
+    const add = (txt, val, cls) => { const b = document.createElement('button'); b.textContent = txt; if (cls) b.className = cls; b.onclick = () => { stopAll(); $('cmp').hidden = true; ok(val); }; bt.append(b); };
     add('Hủy', 'huy');
     const mine = cols.filter(c => c.id != null).length;
     add(mine ? 'Lưu thêm, giữ mẫu cũ' : 'Lưu', 'them', mine ? '' : 'pri');
@@ -945,21 +952,30 @@ $('toKb').onclick = async () => {
   const cand = L.cands && L.cands.find(c => Math.abs(c.t0 - L.s0) < 1e-6 && Math.abs(c.t1 - L.s1) < 1e-6);
   const d = measure(L.tr, L.s0, L.s1, cand, targetMidi());
   // mẫu cũ cùng nốt: của bạn + VocalSet
-  const cols = [{ ten: 'Mới', d }];
+  const cols = [{ ten: 'Mới', d, nghe: { data, sr: L.sr } }];
   const old = PACKS[0].samples.filter(x => x.note === nn);
   for (const [i, o] of old.entries()) {
     let od = o.do ? { ...o.do } : null, sao = [];
     const need = ['rung', 'troi', 'dao_ham_tb', 'vot', 'jitter'].filter(k => !od || od[k] == null);
     if (need.length) { const m = await doMau(o.data, o.sr); if (m) { od = od || {}; for (const k of need) { od[k] = m[k]; sao.push(k); } } }
-    cols.push({ ten: old.length > 1 ? `Cũ ${i + 1}` : 'Mẫu cũ', id: o.id, d: od, sao });
+    cols.push({ ten: old.length > 1 ? `Cũ ${i + 1}` : 'Mẫu cũ', id: o.id, d: od, sao, nghe: { data: o.data, sr: o.sr } });
+  }
+  // bản NGOẠI SUY: bàn phím dựng nốt này từ mẫu khác (bỏ qua mọi mẫu đúng nốt), đo như mẫu đã lưu
+  {
+    await Promise.all(PACKS.map(ensurePack));
+    const sv = ST.src; ST.src = 'voice';
+    const ns = renderVoice(tm, 3, L.sr, tm); ST.src = sv;
+    if (ns) { const m = await doMau(ns.data, L.sr);
+      cols.push({ ten: `Ngoại suy (${ns.from} ${ns.shift > 0 ? '+' : ''}${ns.shift})`, d: m && { rung: m.rung, troi: m.troi, dao_ham_tb: m.dao_ham_tb, vot: m.vot, jitter: m.jitter }, sao: ['rung', 'troi', 'dao_ham_tb', 'vot', 'jitter'], nghe: { data: ns.data, sr: L.sr }, ngoai: true }); }
   }
   const vs = manifest ? manifest.packs.filter(p => p.notes && p.notes[nn]) : [];
   if (vs.length) {
-    const ds = [];
+    const ds = []; let vsNghe = null;
     for (const p of vs) { const pk = PACKS.find(x => x.id === p.id); await ensurePack(pk); const sm = pk.samples.find(x => x.note === nn); const m = sm && await doMau(sm.data, sm.sr); const g = (p.do || {})[nn] || {};
+      if (sm && !vsNghe) vsNghe = { data: sm.data, sr: sm.sr, bo: p.id };
       ds.push({ cent: g.lech_goc, rung: g.rung, troi: g.troi, dai: g.dai, dao_ham_tb: m && m.dao_ham_tb, vot: m && m.vot, jitter: m && m.jitter }); }
     const avg = k => { const v = ds.map(x => x[k]).filter(x => typeof x === 'number'); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-    cols.push({ ten: `VocalSet (TB ${ds.length})`, d: { cent: avg('cent'), rung: avg('rung'), troi: avg('troi'), dai: avg('dai'), dao_ham_tb: avg('dao_ham_tb'), vot: avg('vot'), jitter: avg('jitter') }, sao: ['dao_ham_tb', 'vot', 'jitter'] });
+    cols.push({ ten: `VocalSet (TB ${ds.length})`, d: { cent: avg('cent'), rung: avg('rung'), troi: avg('troi'), dai: avg('dai'), dao_ham_tb: avg('dao_ham_tb'), vot: avg('vot'), jitter: avg('jitter') }, sao: ['dao_ham_tb', 'vot', 'jitter'], nghe: vsNghe });
   }
   let chon = 'them';
   if (cols.length > 1) {
@@ -1166,16 +1182,19 @@ function psolaShift(x, sr, hz, semis, nOut) {
 }
 // Sampler: mẫu có đặt "dùng cho dải nốt" thì ưu tiên; không thì chọn mẫu gần nhất. Dịch cao độ bằng PSOLA (giữ formant) hoặc Hermite.
 const cycCache = new WeakMap();
-function renderVoice(midi, dur, sr) {
-  const p = curPack(); if (!p.samples || !p.samples.length) return null;
-  let s = p.samples[0], borrowed = null;
-  for (const q of p.samples) if (Math.abs(q.midi - midi) < Math.abs(s.midi - midi)) s = q;
-  const phu = PACKS[0].samples.filter(q => q.phu && midi >= q.phu[0] && midi <= q.phu[1]);   // mẫu của bạn được giao dải nốt
+// excl: bỏ qua mẫu đúng nốt này (để nghe bản NGOẠI SUY từ mẫu khác)
+function renderVoice(midi, dur, sr, excl) {
+  const p = curPack(), ok = q => excl == null || q.midi !== excl;
+  const own = (p.samples || []).filter(ok); if (!own.length && excl == null) return null;
+  let s = own[0] || null, borrowed = null;
+  for (const q of own) if (Math.abs(q.midi - midi) < Math.abs(s.midi - midi)) s = q;
+  const phu = PACKS[0].samples.filter(q => ok(q) && q.phu && midi >= q.phu[0] && midi <= q.phu[1]);   // mẫu của bạn được giao dải nốt
   if (phu.length) { s = phu.reduce((a, b) => Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a); if (p !== PACKS[0]) borrowed = PACKS[0].ten; }
-  else if (ST.fill && Math.abs(s.midi - midi) > 2) {          // mượn mẫu gần hơn từ bộ khác
+  else if (!s || ST.fill && Math.abs(s.midi - midi) > 2) {          // mượn mẫu gần hơn từ bộ khác
     for (const o of PACKS) if (o !== p && o.samples) for (const q of o.samples)
-      if (Math.abs(q.midi - midi) + 1 < Math.abs(s.midi - midi)) { s = q; borrowed = o.ten; }
+      if (ok(q) && (!s || Math.abs(q.midi - midi) + 1 < Math.abs(s.midi - midi))) { s = q; borrowed = o.ten; }
   }
+  if (!s) return null;
   const ratio = Math.pow(2, (midi - s.midi) / 12) * (s.sr / sr);
   let base = cycCache.get(s);
   if (!base) {
