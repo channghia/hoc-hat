@@ -68,6 +68,7 @@
   .small { color: var(--dim); font-size: 12px; line-height: 1.35; }
 </style>
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/giong-mau.js"></script>
 </head>
 <body>
 <div id="app">
@@ -96,7 +97,8 @@
   <div class="r"><span>Nốt thấp nhất</span><select id="sLo"></select></div>
   <div class="r"><span>Nốt cao nhất</span><select id="sHi"></select></div>
   <div class="r"><span>Loại giọng</span><select id="sVoice"><option value="auto">Tự đoán theo quãng</option><option value="bass">Nam trầm (bass)</option><option value="bari">Nam trung (baritone)</option><option value="tenor">Nam cao (tenor)</option><option value="mezzo">Nữ trung (mezzo)</option><option value="sop">Nữ cao (soprano)</option></select></div>
-  <div class="r"><span>Tên nốt</span><select id="sNames"><option value="doremi">Đô Rê Mi</option><option value="abc">C D E</option></select></div>
+  <div class="r"><span>Tiếng mẫu</span><select id="sTone"><option value="giong">Giọng người</option><option value="tonghop">Tiếng tổng hợp</option></select></div>
+  <p class="small" id="sToneInfo"></p>
   <div class="r"><label><input type="checkbox" id="sGuide">Phát nốt mẫu cả lúc mình hát (chỉ bật khi đeo tai nghe)</label></div>
   <div class="r"><label><input type="checkbox" id="sAuto" checked>Tự lên nửa cung sau mỗi lượt</label></div>
   <p class="small">Quãng giọng là vùng bạn hát được thoải mái, không phải nốt cao nhất từng với tới. Các bài khởi động sẽ dừng trước nốt cao nhất một nửa cung. Loại giọng dùng để đánh dấu gần đúng các điểm chuyển giọng. Nếu chưa biết, để "Tự đoán", rồi làm bài Trượt còi: chỗ giọng tự lật hoặc mỏng đi là điểm chuyển thật của bạn.</p>
@@ -110,14 +112,14 @@ const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v === n
 const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 // ---------- Cài đặt ----------
-const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], doremi: ['Đô', 'Đô#', 'Rê', 'Rê#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'] };
+const NN = { abc: ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'], };
 const S = {
   lo: +LS.get('hh.kt.lo', 45), hi: +LS.get('hh.kt.hi', 78), voice: ({ nam: 'auto', nu: 'mezzo' })[LS.get('hh.kt.voice', 'auto')] || LS.get('hh.kt.voice', 'auto'),
-  names: LS.get('hh.notenames', 'doremi'), guide: LS.get('hh.kt.guide', '0') === '1', auto: LS.get('hh.kt.auto', '1') === '1'
+  names: 'abc', tone: LS.get('hh.kt.tone', 'giong'), guide: LS.get('hh.kt.guide', '0') === '1', auto: LS.get('hh.kt.auto', '1') === '1'
 };
 const nm = m => NN[S.names][((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
 // Điểm chuyển giọng gần đúng (Miller; Wikipedia "Passaggio"). Nam: điểm dưới (primo) và trên (secondo), giữa là vùng chuyển.
-// Nữ: hai điểm chuyển, dưới khoảng Mi4–Fa4, trên khoảng Đô5 (mezzo) tới Fa#5 (soprano).
+// Nữ: hai điểm chuyển, dưới khoảng E4–F4, trên khoảng C5 (mezzo) tới F#5 (soprano).
 const VT = {
   bass: { n: 'nam trầm', p1: [57, 58], p2: [61, 62] }, bari: { n: 'nam trung', p1: [59, 60], p2: [64, 65] },
   tenor: { n: 'nam cao', p1: [61, 62], p2: [66, 67] }, mezzo: { n: 'nữ trung', p1: [64, 65], p2: [71, 72], fem: true },
@@ -128,7 +130,7 @@ const zone = () => VT[vtype()];
 function fillSettings() {
   const opts = (a, b, v) => { let h = ''; for (let m = a; m <= b; m++) h += `<option value="${m}"${m === v ? ' selected' : ''}>${nm(m)}</option>`; return h; };
   $('sLo').innerHTML = opts(33, 64, S.lo); $('sHi').innerHTML = opts(55, 91, S.hi);
-  $('sVoice').value = S.voice; $('sNames').value = S.names; $('sGuide').checked = S.guide; $('sAuto').checked = S.auto;
+  $('sVoice').value = S.voice; $('sTone').value = S.tone; toneInfo(); $('sGuide').checked = S.guide; $('sAuto').checked = S.auto;
 }
 $('gear').onclick = () => { fillSettings(); $('set').hidden = false; };
 $('setClose').onclick = () => { $('set').hidden = true; render(); };
@@ -136,7 +138,7 @@ $('set').onclick = e => { if (e.target.id === 'set') $('setClose').onclick(); };
 $('sLo').onchange = e => { S.lo = +e.target.value; if (S.hi - S.lo < 12) S.hi = S.lo + 12; LS.set('hh.kt.lo', S.lo); LS.set('hh.kt.hi', S.hi); fillSettings(); };
 $('sHi').onchange = e => { S.hi = +e.target.value; if (S.hi - S.lo < 12) S.lo = S.hi - 12; LS.set('hh.kt.lo', S.lo); LS.set('hh.kt.hi', S.hi); fillSettings(); };
 $('sVoice').onchange = e => { S.voice = e.target.value; LS.set('hh.kt.voice', S.voice); };
-$('sNames').onchange = e => { S.names = e.target.value; LS.set('hh.notenames', S.names); fillSettings(); };
+$('sTone').onchange = e => { S.tone = e.target.value; LS.set('hh.kt.tone', S.tone); toneInfo(); if (S.tone === 'giong' && ctx) loadVoices(); };
 $('sGuide').onchange = e => { S.guide = e.target.checked; LS.set('hh.kt.guide', S.guide ? '1' : '0'); };
 $('sAuto').onchange = e => { S.auto = e.target.checked; LS.set('hh.kt.auto', S.auto ? '1' : '0'); };
 
@@ -150,7 +152,7 @@ const EX = {
   hum: { t: 'pat', name: 'Ngân "mmm"', sub: 'Đặt giọng ra phía trước, cảm thấy môi và mũi rung.', steps: [0, 2, 4, 2, 0], dur: 0.6, vow: 'mmm (môi khép nhẹ, răng hở)' },
   vowels: { t: 'pat', name: 'Mi – me – ma – mo – mu', sub: 'Giữ cùng một chỗ vang khi đổi nguyên âm.', steps: [0, 4, 7, 4, 0], dur: 0.55, vow: 'mi – me – ma – mo – mu' },
   lip: { t: 'pat', name: 'Rung môi 5 nốt', sub: 'Bài khởi động nhẹ nhất cho dây thanh.', steps: [0, 2, 4, 5, 7, 5, 4, 2, 0], dur: 0.4, vow: 'brrr (rung môi) hoặc trrr (rung lưỡi)' },
-  scale5: { t: 'pat', name: 'Thang 5 nốt "a"', sub: 'Đô Rê Mi Fa Sol Fa Mi Rê Đô, liền tiếng.', steps: [0, 2, 4, 5, 7, 5, 4, 2, 0], dur: 0.4, vow: 'a' },
+  scale5: { t: 'pat', name: 'Thang 5 nốt "a"', sub: 'Lên 5 nốt rồi xuống (C D E F G F E D C khi nốt gốc là C), liền tiếng.', steps: [0, 2, 4, 5, 7, 5, 4, 2, 0], dur: 0.4, vow: 'a' },
   arp: { t: 'pat', name: 'Rải hợp âm "nây"', sub: 'Âm "nây" sáng giúp nối giọng ngực lên giọng đầu.', steps: [0, 4, 7, 12, 7, 4, 0], dur: 0.5, vow: 'nây', zones: true },
   siren: { t: 'pat', name: 'Trượt còi quãng 8', sub: 'Trượt liền từ thấp lên cao rồi xuống, không gãy.', steps: [0, 12, 0], dur: 1.8, glide: true, vow: 'u hoặc rung môi', zones: true },
   octave: { t: 'pat', name: 'Nhảy quãng 8 rồi đi xuống', sub: 'Bắt nốt cao nhẹ, rồi mang độ nhẹ đó xuống.', steps: [0, 12, 11, 9, 7, 5, 4, 2, 0], dur: 0.42, vow: 'u hoặc ô', zones: true },
@@ -158,6 +160,9 @@ const EX = {
   straw: { t: 'pat', name: 'Thổi qua ống hút', sub: 'Ngân qua ống hút nhỏ: dây thanh làm việc nhẹ mà hiệu quả.', steps: [0, 7, 0], dur: 1.6, glide: true, vow: 'ngân "u" qua ống hút, môi ngậm kín ống' },
   cool: { t: 'pat', name: 'Hạ giọng: 5 nốt đi xuống', sub: 'Nhỏ, chậm, đi dần xuống thấp sau buổi tập.', steps: [7, 5, 4, 2, 0], dur: 0.6, down: true, vow: 'rung môi hoặc "mmm", thật nhẹ' },
   coolglide: { t: 'pat', name: 'Hạ giọng: trượt xuống', sub: 'Trượt nhẹ từ giữa xuống thấp, như thở dài có tiếng.', steps: [7, 0], dur: 1.8, glide: true, down: true, vow: 'thở dài "hừm" hoặc qua ống hút' },
+  earSame: { t: 'ear', mode: 'same', name: 'Nghe một nốt, hát lại', sub: 'Nốt ngẫu nhiên trong quãng giọng của bạn. Vào nốt ngay, giữ trong ±25 cent.' },
+  earMem: { t: 'ear', mode: 'mem', name: 'Nhớ nốt 4 giây', sub: 'Nghe nốt, im lặng 4 giây, rồi mới hát. Luyện giữ cao độ trong đầu.' },
+  earInt: { t: 'ear', mode: 'int', name: 'Hát theo quãng', sub: 'Nghe nốt gốc, tự hát nốt cách một quãng mà không có mẫu. Hát xong app phát nốt đúng để bạn so.' },
   hold: { t: 'hold', name: 'Giữ nốt thẳng', sub: 'Nghe nốt mẫu rồi giữ đều, đường vạch nằm trong dải xanh.', len: 6 },
   messa: { t: 'hold', name: 'Nhỏ – to – nhỏ trên một nốt', sub: 'Tăng âm lượng rồi giảm, cao độ không đổi.', len: 8, messa: true },
   run: { t: 'pat', name: 'Luyến nhanh 5 nốt', sub: 'Mỗi nốt rõ, nhẹ, không đánh hơi từng nốt.', steps: [0, 2, 4, 5, 7, 5, 4, 2, 0], dur: 0.2, vow: 'a' },
@@ -204,6 +209,14 @@ const SECS = {
     `<h4>Hạ giọng sau buổi tập</h4><p>Như giãn cơ sau khi chạy: 2–3 phút hát <b>nhỏ, chậm, đi dần xuống thấp</b> bằng rung môi, ống hút hoặc "mmm". Có thể kết thúc bằng vài tiếng giọng cá (vocal fry, tiếng lạo xạo rất nhẹ ở đáy giọng) nếu thấy dễ chịu, rồi nói chuyện bình thường nhẹ nhàng.</p>`,
     { ex: 'cool' }, { ex: 'coolglide' },
     '@<a href="https://vocology.utah.edu/_resources/documents/major_benefits_of_sovtes_titze.pdf" target="_blank" rel="noopener">I. Titze, bài bán tắc (SOVT)</a> · <a href="https://www.vocology.utah.edu/_resources/documents/intro_a_video_straw_phonation_titze.pdf" target="_blank" rel="noopener">I. Titze, thổi ống hút</a> · <a href="https://academic.csuohio.edu/voice-area/singer-resources/" target="_blank" rel="noopener">CSU: tài liệu cho người hát</a>'
+  ],
+  'Cảm âm': [
+    `<h4>Cảm âm là gì</h4><p>Là khả năng <b>nghe ra cao độ và hát trúng nó</b>. Hát lệch nốt thường không phải do dây thanh mà do tai chưa so được giọng mình với nốt mẫu. Tập đều thì sai số giảm dần, đo được bằng cent (100 cent = nửa cung).</p>`,
+    `<h4>Hai trang làm việc cùng nhau</h4><ul><li><a href="cam-am.html" style="color:var(--acc)"><b>Luyện cảm âm</b></a>: cắt và lặp đoạn ngân của chính bạn, lưu làm mẫu cho từng nốt, nghe nốt bằng giọng người hoặc piano.</li><li><b>Thanh nhạc</b> (trang này): mọi bài luyện phát nốt mẫu bằng chính bộ giọng bạn đang chọn bên Luyện cảm âm. Đổi trong ⚙ → Tiếng mẫu.</li></ul><p>Bên Luyện cảm âm, sau khi bấm một phím, nút <b>🎤 Hát nốt này</b> mở thẳng bài Giữ nốt ở đúng nốt đó.</p>`,
+    '!Ba bài dưới đây chấm theo cent: lệch trung bình (dấu + là phô, − là non), tỉ lệ thời gian nằm trong ±25 cent, thời gian vào nốt, và độ mượt (trung bình |Δcent| mỗi 10 ms, càng nhỏ càng đều).',
+    { ex: 'earSame' }, { ex: 'earMem' }, { ex: 'earInt' },
+    `<h4>Thứ tự tập</h4><ol><li>Nghe một nốt, hát lại: tới khi trung bình 8 lượt lệch dưới 20 cent và trên 70% thời gian trong ±25 cent.</li><li>Nhớ nốt 4 giây: tai phải giữ được nốt khi không còn tiếng mẫu.</li><li>Hát theo quãng: bắt đầu với quãng 8 và quãng 5 đúng, rồi tới quãng 3 trưởng, quãng 3 thứ.</li></ol>`,
+    '@<a href="https://www.acsu.buffalo.edu/~pqp/pdfs/Pfordresher&Brown_2007_MP.pdf" target="_blank" rel="noopener">Pfordresher & Brown 2007: hát lệch nốt khi tai vẫn nghe tốt</a> · <a href="https://brams.org/2012/02/07/a-frog-in-your-throat-or-in-your-ear/" target="_blank" rel="noopener">Hutchins & Peretz 2012: lỗi ở cổ hay ở tai</a>'
   ],
   'Giữ nốt': [
     `<h4>Giữ một nốt cho đẹp</h4><ul><li>Vào nốt <b>đúng ngay từ đầu</b>, không trượt từ dưới lên.</li><li>Giữ hơi ra đều để cao độ và âm lượng không chao.</li><li>Kết thúc gọn: ngắt hơi, không để giọng rơi xuống hay hụt hơi ở cuối.</li></ul>`,
@@ -262,6 +275,8 @@ function render() {
 }
 $('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return; sec = b.textContent; LS.set('hh.kt.sec', sec); render(); };
 $('list').onclick = e => { const x = e.target.closest('.ex'); if (x) openEx(x.dataset.ex); };
+{ const q = new URLSearchParams(location.search), mu = q.get('muc');
+  if (mu && SECS[mu]) { sec = mu; LS.set('hh.kt.sec', sec); } }
 render();
 
 // ---------- Âm thanh ----------
@@ -298,8 +313,35 @@ async function startMic() {
   } catch (e) { phase(MIC_TIPS[e.name] || ('Không mở được micro: ' + (e.message || e.name)), 'bad'); return false; }
 }
 const mf = m => 440 * Math.pow(2, (m - 69) / 12);
-// Tiếng mẫu: tam giác + sin, qua lọc thấp cho dịu tai.
+// Tiếng mẫu bằng giọng người: lấy từ bộ giọng của trang Luyện cảm âm (lib/giong-mau.js).
+let voicesOk = false, voicesN = 0, lastSrc = '';
+function loadVoices() {
+  if (!window.GiongMau || !ctx) return Promise.resolve(0);
+  return GiongMau.load(ctx).then(n => { voicesN = n; voicesOk = n > 0; toneInfo(); return n; }).catch(() => 0);
+}
+function toneInfo() {
+  const el = $('sToneInfo'); if (!el) return;
+  el.innerHTML = S.tone !== 'giong' ? 'Tiếng tam giác + sin, không giống giọng người.'
+    : voicesOk ? `Đang dùng bộ "<b>${GiongMau.packName()}</b>" (${voicesN} mẫu). Đổi bộ giọng, nạp hoặc lưu mẫu của bạn trong <a href="cam-am.html" style="color:var(--acc)">Luyện cảm âm</a>; bài ở đây dùng theo.`
+    : 'Bộ giọng sẽ được tải khi bạn bấm Bắt đầu. Nếu không tải được, app dùng tiếng tổng hợp.';
+}
+function sampleVoice(t0, t1, pts, vol) {
+  if (S.tone !== 'giong' || !voicesOk) return false;
+  const ms = pts.map(p => p[1]), lo = Math.min(...ms), hi = Math.max(...ms), mc = Math.round((lo + hi) / 2);
+  const rMax = Math.pow(2, (hi - mc) / 12), len = (t1 - t0) * rMax + 0.25;
+  const r = GiongMau.render(mc, len, ctx.sampleRate); if (!r) return false;
+  lastSrc = r.label;
+  const b = ctx.createBuffer(1, r.data.length, ctx.sampleRate); b.getChannelData(0).set(r.data);
+  const src = ctx.createBufferSource(), gn = ctx.createGain(); src.buffer = b;
+  for (const [t, m, ramp] of pts) { const v = Math.pow(2, (m - mc) / 12); if (ramp) src.playbackRate.exponentialRampToValueAtTime(v, t); else src.playbackRate.setValueAtTime(v, t); }
+  const k = vol / 0.32 * 1.15;
+  gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(k, t0 + 0.02); gn.gain.setTargetAtTime(0, t1 - 0.03, 0.025);
+  src.connect(gn); gn.connect(master); src.start(t0); src.stop(t1 + 0.25);
+  return true;
+}
+// Tiếng tổng hợp: tam giác + sin, qua lọc thấp cho dịu tai.
 function voice(t0, t1, pts, vol = 0.32) {
+  if (sampleVoice(t0, t1, pts, vol)) return;
   const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain(), g2 = ctx.createGain();
   o1.type = 'triangle'; o2.type = 'sine'; lp.type = 'lowpass'; lp.frequency.value = 2200; g2.gain.value = 0.5;
   for (const [t, m, ramp] of pts) {
@@ -413,6 +455,15 @@ function openEx(key) {
     $('pCtl').innerHTML = `<span class="lbl">Nốt</span><button class="b" data-a="dn">−</button><span id="pRoot"></span><button class="b" data-a="up">+</button>
       <span class="lbl">Dài</span><select id="pLen">${[4, 6, 8, 10, 15, 20].map(s => `<option value="${s}">${s} giây</option>`).join('')}</select>`;
     $('pLen').value = String(holdLen); $('pLen').onchange = e => { holdLen = +e.target.value; };
+  } else if (cur.t === 'ear') {
+    $('pInfo').innerHTML = cur.mode === 'same' ? 'Nghe nốt mẫu, rồi hát lại trên <b>"a"</b> khi chữ "Hát!" hiện ra. Mỗi lượt một nốt ngẫu nhiên.'
+      : cur.mode === 'mem' ? 'Nghe nốt mẫu, <b>giữ nốt trong đầu</b> suốt 4 giây im lặng (không ngân thầm thành tiếng), rồi hát trên <b>"a"</b>.'
+      : 'Nghe nốt gốc, rồi tự hát <b>nốt cách một quãng</b> đã chọn. Không có mẫu cho nốt cần hát. Hát xong app phát nốt đúng.';
+    $('pCtl').innerHTML = `<span class="lbl">Số lượt</span><select id="pN">${[5, 8, 12].map(n => `<option value="${n}">${n}</option>`).join('')}</select>` +
+      (cur.mode === 'int' ? `<span class="lbl">Quãng</span><select id="pIv"><option value="12">8 đúng</option><option value="7">5 đúng</option><option value="5">4 đúng</option><option value="4">3 trưởng</option><option value="3">3 thứ</option><option value="2">2 trưởng</option><option value="0">Trộn</option></select><select id="pDir"><option value="1">Lên</option><option value="-1">Xuống</option></select>` : '');
+    $('pN').value = LS.get('hh.kt.earN', '8'); if (!$('pN').value) $('pN').value = '8'; $('pN').onchange = e => LS.set('hh.kt.earN', e.target.value);
+    if ($('pIv')) { $('pIv').value = LS.get('hh.kt.earIv', '7'); $('pIv').onchange = e => LS.set('hh.kt.earIv', e.target.value);
+      $('pDir').value = LS.get('hh.kt.earDir', '1'); $('pDir').onchange = e => LS.set('hh.kt.earDir', e.target.value); }
   } else if (cur.t === 'hiss') {
     $('pInfo').innerHTML = 'Bấm Bắt đầu và <b>im lặng 1 giây</b> để app nghe tiếng ồn phòng. Khi thấy "Xì!", hít sâu rồi xì <b>"sss"</b> nhỏ và đều tới khi hết hơi. Đưa máy cách miệng khoảng một gang tay.';
     $('pCtl').innerHTML = ''; const b = LS.get('hh.kt.hissBest', ''); if (b) $('pRes').innerHTML = `Kỷ lục của bạn: <b>${b} giây</b>. Mục tiêu tốt: 20 giây, rồi 30 giây trở lên.`;
@@ -434,8 +485,13 @@ $('pGo').onclick = async () => {
   if (run) { stopRun(true); return; }
   unlock();
   if (cur.t !== 'breath' && !(await startMic())) return;
+  if (cur.t !== 'breath' && cur.t !== 'hiss' && S.tone === 'giong' && !voicesOk) {
+    phase('Đang tải bộ giọng mẫu…');
+    await Promise.race([loadVoices(), new Promise(r => setTimeout(r, 8000))]);
+    phase(voicesOk ? '' : 'Không tải được bộ giọng, dùng tiếng tổng hợp.', voicesOk ? '' : 'warn');
+  }
   $('pGo').textContent = 'Dừng'; $('pGo').className = 'stop'; $('pRes').innerHTML = '';
-  if (cur.t === 'pat') startPat(); else if (cur.t === 'hold') startHold(); else if (cur.t === 'hiss') startHiss(); else startBreath();
+  if (cur.t === 'pat') startPat(); else if (cur.t === 'hold') startHold(); else if (cur.t === 'ear') startEar(); else if (cur.t === 'hiss') startHiss(); else startBreath();
 };
 function stopRun(user) {
   if (raf) cancelAnimationFrame(raf); raf = 0;
@@ -446,6 +502,13 @@ function stopRun(user) {
   $('pGo').textContent = 'Bắt đầu'; $('pGo').className = '';
   if (user) phase('');
 }
+// Mở thẳng một bài từ trang khác, ví dụ Luyện cảm âm: ky-thuat.html?bai=hold&not=C3
+{ const q = new URLSearchParams(location.search), b = q.get('bai'), n = q.get('not');
+  if (b && EX[b]) {
+    if (n && window.GiongMau) { const m = GiongMau.nameMidi(n); if (m != null) holdNote = Math.max(S.lo, Math.min(S.hi, m)); }
+    openEx(b);
+    if (n && cur.t === 'hold') { const m = GiongMau.nameMidi(n); if (m != null && (m < S.lo || m > S.hi)) $('pRes').innerHTML = `Nốt ${n} nằm ngoài quãng giọng đã đặt (${nm(S.lo)}–${nm(S.hi)}), nên app đưa về ${nm(holdNote)}. Sửa quãng giọng trong ⚙ nếu cần.`; }
+  } }
 document.addEventListener('visibilitychange', () => { if (document.hidden && run) stopRun(true); });
 
 // Lưới nốt cho đồ thị cao độ.
@@ -703,6 +766,96 @@ function drawHiss(pts, t) {
   for (let s = 0; s <= span; s += 10) { g.beginPath(); g.moveTo(X(s), 0); g.lineTo(X(s), H); g.stroke(); g.fillText(s + 's', X(s) + 3, 12); }
   const best = +LS.get('hh.kt.hissBest', 0); if (best) { g.strokeStyle = '#f0b354'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(best), 0); g.lineTo(X(best), H); g.stroke(); g.setLineDash([]); g.fillStyle = '#f0b354'; g.fillText('kỷ lục', X(best) + 3, 26); }
   g.fillStyle = '#4fc3a1'; for (const p of pts) { const h = p.r / mx * (H - 40); g.fillRect(X(p.x) - 1, H - 4 - h, 2.5, h); }
+}
+
+// ===== Cảm âm: nghe → (nhớ) → hát lại, chấm theo cent =====
+const EAR_IV = { 12: 'quãng 8 đúng', 7: 'quãng 5 đúng', 5: 'quãng 4 đúng', 4: 'quãng 3 trưởng', 3: 'quãng 3 thứ', 2: 'quãng 2 trưởng' };
+function startEar() {
+  const N = +($('pN') && $('pN').value) || 8, mode = cur.mode, rounds = [];
+  const REF = 1.5, GAP = mode === 'mem' ? 4 : mode === 'int' ? 0.9 : 0.6, SING = 2.5;
+  let prev = null, st = null, waitUntil = 0;
+  const pick = () => {
+    let iv = 0;
+    if (mode === 'int') { iv = +$('pIv').value; if (!iv) iv = [12, 7, 5, 4, 3][Math.floor(Math.random() * 5)]; iv *= +$('pDir').value; }
+    const lo = Math.max(S.lo + 2, S.lo + 2 - Math.min(0, iv)), hi = Math.min(S.hi - 3, S.hi - 3 - Math.max(0, iv));
+    let ref; do { ref = lo + Math.floor(Math.random() * Math.max(1, hi - lo + 1)); } while (hi > lo && ref === prev);
+    prev = ref; return { ref, tg: ref + iv, iv };
+  };
+  const next = () => {
+    const q = pick(), t = ctx.currentTime + 0.25, s0 = t + REF + GAP;
+    voice(t, t + REF, [[t, q.ref]]); click(s0 - 0.3, true);
+    st = { ...q, t, s0, D: SING, fr: [], res: null, src: lastSrc }; rounds.push(st);
+  };
+  run = { summary: () => earSummary(rounds) };
+  next();
+  const loop = () => {
+    raf = requestAnimationFrame(loop);
+    const f = readFrame(), now = ctx.currentTime, k = rounds.length;
+    if (now < st.t + REF) { phase(`Lượt ${k}/${N} · nghe ${mode === 'int' ? 'nốt gốc ' + nm(st.ref) : 'nốt mẫu'}`); readout(f.m); }
+    else if (now < st.s0 - 0.1) { phase(mode === 'mem' ? `Giữ nốt trong đầu… ${Math.ceil(st.s0 - now)}` : mode === 'int' ? `Chuẩn bị: ${EAR_IV[Math.abs(st.iv)]} ${st.iv > 0 ? 'lên' : 'xuống'}` : 'Chuẩn bị…'); readout(f.m); }
+    else if (now < st.s0 + st.D + 0.2) {
+      phase('Hát!', 'ok');
+      const x = f.t - st.s0; if (x >= 0 && x <= st.D) st.fr.push({ x, m: f.m });
+      readout(f.m, mode === 'int' ? null : st.tg);
+    } else if (!st.res) {
+      st.res = earScore(st); logResult(cur.key, st.res.score); earShow(st, rounds);
+      if (mode === 'int') { const t = ctx.currentTime + 0.15; voice(t, t + 1, [[t, st.tg]], 0.26); }
+      waitUntil = now + (mode === 'int' ? 2 : 1.3);
+      if (k >= N) { drawEar(st, now); earSummary(rounds); stopRun(); return; }
+    } else if (now > waitUntil) next();
+    drawEar(st, now);
+  };
+  loop();
+}
+// Chấm một lượt: bỏ phần trước khi vào nốt, lấy trung vị cent, tỉ lệ trong ±25, thời gian vào nốt, độ mượt (TB |Δcent| quy về 10 ms).
+function earScore(st) {
+  const v = st.fr.filter(f => f.m);
+  if (v.length < 15) return { miss: true, score: 0 };
+  const c = v.map(f => ({ x: f.x, c: (f.m - st.tg) * 100 }));
+  let entry = null;
+  for (let i = 0; i + 2 < c.length; i++) if (Math.abs(c[i].c) <= 25 && Math.abs(c[i + 1].c) <= 25 && Math.abs(c[i + 2].c) <= 25) { entry = c[i].x - c[0].x; break; }
+  const body = c.filter(p => p.x >= c[0].x + 0.15);
+  const sorted = body.map(p => p.c).sort((a, b) => a - b), med = sorted[sorted.length >> 1];
+  const inb = body.filter(p => Math.abs(p.c) <= 25).length / body.length;
+  let sd = 0, n = 0; for (let i = 1; i < body.length; i++) { const dt = body[i].x - body[i - 1].x; if (dt > 0 && dt < 0.05) { sd += Math.abs(body[i].c - body[i - 1].c) * 0.01 / dt; n++; } }
+  const oct = Math.abs(med) > 900 && Math.abs(Math.abs(med) - 1200) < 100;   // hát đúng nốt nhưng khác quãng 8
+  const score = oct ? 0 : 100 * (0.6 * inb + 0.4 * Math.max(0, 1 - Math.abs(med) / 100));
+  return { med: Math.round(med), inb, entry, smooth: n ? sd / n : null, score, oct };
+}
+function earLine(st) {
+  const r = st.res, head = st.iv ? `${nm(st.ref)} → ${nm(st.tg)}` : nm(st.tg);
+  if (r.miss) return `${head}: micro không nghe rõ`;
+  if (r.oct) return `${head}: đúng tên nốt nhưng lệch một quãng 8 (${r.med > 0 ? 'cao' : 'thấp'} hơn)`;
+  const cls = Math.abs(r.med) <= 20 ? 'ok' : Math.abs(r.med) <= 50 ? 'warn' : 'bad';
+  return `${head}: <b class="${cls}">${r.med > 0 ? '+' : ''}${r.med} cent</b> · trong ±25: ${Math.round(r.inb * 100)}% · vào nốt ${r.entry == null ? 'không đạt' : Math.round(r.entry * 1000) + ' ms'}${r.smooth != null ? ' · mượt ' + r.smooth.toFixed(1) : ''}`;
+}
+function earShow(st, rounds) {
+  window.NhatKy && NhatKy.ghi('chấm', `Cảm âm ${cur.key} ${earLine(st).replace(/<[^>]+>/g, '')}${st.src ? ' · tiếng mẫu: ' + st.src : ''}`);
+  $('pRes').innerHTML = rounds.filter(r => r.res).slice().reverse().map(earLine).join('<br>');
+}
+function earSummary(rounds) {
+  const d = rounds.filter(r => r.res && !r.res.miss && !r.res.oct); if (!d.length) return;
+  const avgAbs = d.reduce((a, r) => a + Math.abs(r.res.med), 0) / d.length, bias = d.reduce((a, r) => a + r.res.med, 0) / d.length;
+  const inb = d.reduce((a, r) => a + r.res.inb, 0) / d.length, ent = d.filter(r => r.res.entry != null);
+  const sm = d.filter(r => r.res.smooth != null), worst = d.reduce((a, r) => Math.abs(r.res.med) > Math.abs(a.res.med) ? r : a, d[0]);
+  const lines = [`Xong ${rounds.filter(r => r.res).length} lượt. Lệch trung bình <b>${Math.round(avgAbs)} cent</b> (thiên về ${bias > 5 ? '<b>phô</b> +' + Math.round(bias) : bias < -5 ? '<b>non</b> ' + Math.round(bias) : 'giữa, ' + Math.round(bias)}), trong ±25 cent <b>${Math.round(inb * 100)}%</b> thời gian.`,
+    `${ent.length ? `Vào nốt trung bình ${Math.round(ent.reduce((a, r) => a + r.res.entry, 0) / ent.length * 1000)} ms (${ent.length}/${d.length} lượt vào được). ` : ''}${sm.length ? `Độ mượt TB ${(sm.reduce((a, r) => a + r.res.smooth, 0) / sm.length).toFixed(1)}. ` : ''}Lệch nhiều nhất: ${earLine(worst).replace(/<[^>]+>/g, '')}.`];
+  window.NhatKy && NhatKy.ghi('chấm', `Cảm âm ${cur.key} tổng kết: ` + lines.join(' ').replace(/<[^>]+>/g, ''));
+  $('pRes').innerHTML = lines.join('<br>') + '<br>' + rounds.filter(r => r.res).map(earLine).join('<br>');
+}
+function drawEar(st, now) {
+  g.clearRect(0, 0, W, H);
+  const lo = Math.min(st.ref, st.tg) - 3, hi = Math.max(st.ref, st.tg) + 3, span = Math.max(hi - lo, 8), l = (lo + hi) / 2 - span / 2;
+  const y = m => H - (m - l) / span * H, pad = 30, X = x => pad + x / st.D * (W - pad - 10);
+  grid(l, l + span, y);
+  const showTg = cur.mode !== 'int' || st.res;   // bài quãng: giấu nốt đích tới khi chấm xong
+  if (showTg) { g.fillStyle = 'rgba(79,195,161,.16)'; g.fillRect(pad, y(st.tg + 0.25), W - pad - 10, y(st.tg - 0.25) - y(st.tg + 0.25)); }
+  if (showTg) { g.strokeStyle = '#4fc3a1'; g.lineWidth = 1; g.beginPath(); g.moveTo(pad, y(st.tg)); g.lineTo(W - 10, y(st.tg)); g.stroke(); }
+  if (st.iv) { g.strokeStyle = '#5b6573'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(pad, y(st.ref)); g.lineTo(W - 10, y(st.ref)); g.stroke(); g.setLineDash([]); }
+  g.fillStyle = '#e8eaed';
+  for (const f of st.fr) if (f.m) { if (!showTg) { g.fillStyle = '#c8d0da'; g.fillRect(X(f.x) - 2, y(f.m) - 2, 4, 4); continue; } const off = Math.abs(f.m - st.tg) * 100; g.fillStyle = off <= 25 ? '#4fc3a1' : off <= 50 ? '#f0b354' : '#ef6b6b'; g.fillRect(X(f.x) - 2, y(f.m) - 2, 4, 4); }
+  const x = now - (ctx.baseLatency || 0) - st.s0;
+  if (x >= 0 && x <= st.D) { g.strokeStyle = '#4fc3a1'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), H); g.stroke(); }
 }
 
 // ===== Nhịp thở (không cần mic) =====

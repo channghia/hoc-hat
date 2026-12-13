@@ -109,6 +109,7 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
   <header>
     <a class="icon" href="./" aria-label="Về Phòng thu">‹</a>
     <b>Luyện cảm âm</b>
+    <a class="icon" href="ky-thuat.html?muc=C%E1%BA%A3m%20%C3%A2m" aria-label="Bài cảm âm bên Thanh nhạc" title="Bài cảm âm bên Thanh nhạc">🎤</a>
     <button class="icon" id="gear" aria-label="Cài đặt">⚙</button>
   </header>
   <div class="tabs" role="tablist">
@@ -175,7 +176,7 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
     <div id="nowBox">
       <div id="nowNote">–</div><div id="nowTime">0.0s</div>
       <div id="nowSrc">Bấm một phím</div>
-      <button id="again" disabled>Phát lại</button><button id="stopKb">Dừng</button>
+      <button id="again" disabled>Phát lại</button><button id="stopKb">Dừng</button><button id="singIt" disabled title="Mở bài Giữ nốt ở nốt này, tiếng mẫu là bộ giọng đang chọn">🎤 Hát nốt này</button>
     </div>
   </section>
 </div>
@@ -1257,7 +1258,7 @@ async function playNote(m, fromSeq) {
   const c = ac(); await voiceReady();
   const dur = ST.dur, r = renderNote(m, dur, c.sampleRate);
   if (!r) { toast('Bộ giọng này chưa có mẫu. Chọn bộ khác, nạp mẫu trong ⚙ hoặc chuyển sang Piano.'); return; }
-  lastMidi = m; $('again').disabled = false;
+  lastMidi = m; $('again').disabled = false; $('singIt').disabled = false;
   const p = playData(r.data, c.sampleRate);
   $('nowNote').textContent = midiName(m); $('nowSrc').textContent = r.label; mark(m);
   countdown(p, dur);
@@ -1273,6 +1274,8 @@ function countdown(p, dur) {
   tick();
 }
 $('again').onclick = () => lastMidi != null && playNote(lastMidi);
+// sang Thanh nhạc, bài Giữ nốt đúng nốt vừa nghe (bài bên đó phát mẫu bằng bộ giọng đang chọn ở đây)
+$('singIt').onclick = () => { if (lastMidi != null) { stopAll(); location.href = 'ky-thuat.html?bai=hold&not=' + encodeURIComponent(midiName(lastMidi)); } };
 $('stopKb').onclick = () => { seqRun = null; stopAll(); };
 $('srcVoice').onclick = () => { ST.src = 'voice'; save(); renderKeys(); $('pack').onchange(); };
 $('srcPiano').onclick = () => { ST.src = 'piano'; save(); renderKeys(); };
