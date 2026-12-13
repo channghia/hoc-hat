@@ -58,6 +58,13 @@
   .it.cau .ng .ch span b { font-size: 18px; } .it.cau .ng .ch span small { color: var(--warn); margin: 0 3px; }
   .it.cau .ng .gg { font-size: 12px; font-weight: 600; margin-left: 5px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 8px; color: var(--acc); text-decoration: none; white-space: nowrap; }
   .it.cau .ng .wk { color: var(--acc); } .it.cau .ng em { color: var(--dim); font-style: normal; font-size: 13px; }
+  .it.cau .ng .ds { display: grid; gap: 4px; }
+  .it.cau .ng .tu b { font-size: 18px; } .it.cau .ng .tu > small { color: var(--warn); margin: 0 4px; }
+  .it.cau .ng .chinh { font-weight: 600; } .it.cau .ng .lk { white-space: nowrap; }
+  .it.cau .ng .tag { font-size: 11px; margin-left: 5px; padding: 0 5px; border-radius: 6px; border: 1px solid var(--line); color: var(--dim); white-space: nowrap; }
+  .it.cau .ng .tag.wk { color: var(--acc); } .it.cau .ng .tag.ok { color: #2e9e5b; } .it.cau .ng .tag.lech { color: var(--warn); }
+  .it.cau .ng .khac { font-size: 13px; color: var(--dim); margin-left: 4px; } .it.cau .ng .dim { color: var(--dim); }
+  .it.cau .ng .buoc2 { font-size: 13px; color: var(--dim); margin-top: 4px; }
   .it.cau .ng .cauNg { font-weight: 600; } .it.cau .ng .note { color: var(--dim); font-size: 13px; }
   .it.multi.cau .pw { flex-direction: row; flex-wrap: wrap; gap: 6px 12px; }
   .it.multi.cau .pp { border: 1px solid var(--line); border-radius: var(--r, 6px); padding: 4px 4px 4px 10px; }
@@ -761,6 +768,34 @@ async function wkTra(words, from) {
   }));
   return words.map(w => NGHIA['w|' + from + '|' + w] || []);
 }
+// Chọn nghĩa chính cho một chữ/từ theo thứ tự ưu tiên:
+//  điểm gốc: định nghĩa từ điển (Wiktionary) 3 → 2,5 → 2...; Google nghĩa chính 1; Google nghĩa gợi ý 0,5
+//  +2 nếu một cụm trong nghĩa có mặt trong lời dịch cả câu (hợp ngữ cảnh)
+//  +1 nếu từ điển và Google cùng nói một nghĩa (hai nguồn khớp nhau)
+const chuanVi = v => ' ' + v.toLowerCase().normalize('NFC').replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+const cumNghia = v => v.toLowerCase().normalize('NFC').replace(/\(.*?\)/g, '').split(/[,;/]|\s+hoặc\s+/).map(t => t.replace(/[^\p{L}\p{N} ]+/gu, ' ').trim()).filter(t => t.length > 1);
+function chonNghia(w, g, ctx) {
+  if (!(w && w.length) && !(g && g.dich)) return null;
+  const C = chuanVi(ctx || ''), ung = [];
+  (w || []).forEach((v, i) => ung.push({ v, nguon: 'wk', diem: 3 - i * 0.5 }));
+  if (g && g.dich) ung.push({ v: g.dich, nguon: 'gg', diem: 1 });
+  (g && g.goi || []).forEach(v => ung.push({ v, nguon: 'gg', diem: 0.5 }));
+  const cumWk = new Set((w || []).flatMap(cumNghia)), cumGg = new Set(ung.filter(u => u.nguon === 'gg').flatMap(u => cumNghia(u.v)));
+  ung.forEach(u => {
+    const cum = cumNghia(u.v);
+    u.khop = ctx && cum.some(t => C.includes(' ' + t + ' '));
+    if (u.khop) u.diem += 2;
+    if (cum.some(t => (u.nguon === 'wk' ? cumGg : cumWk).has(t))) u.diem += 1;
+  });
+  ung.sort((a, b) => b.diem - a.diem);
+  const chinh = ung[0];
+  // Google lệch từ điển: có từ điển, nhưng nghĩa chính của Google không trùng cụm nào trong từ điển và không hợp với câu
+  const ggChinh = ung.find(u => u.nguon === 'gg' && u.diem >= 1 && u.v === (g && g.dich));
+  const lech = cumWk.size && ggChinh && !cumNghia(ggChinh.v).some(t => cumWk.has(t)) && !ggChinh.khop ? ggChinh.v : '';
+  const da = new Set([chinh.v.toLowerCase(), lech.toLowerCase()]);
+  const khac = ung.slice(1).filter(u => !da.has(u.v.toLowerCase()) && da.add(u.v.toLowerCase())).slice(0, 3);
+  return { chinh, khac, lech };
+}
 async function xemNghia(i, el) {
   const x = DATA[lang].secs[sec][i];
   if (x.ngHien) { x.ngHien = false; render1(i); return; }
@@ -774,15 +809,23 @@ async function xemNghia(i, el) {
   const tu = [...cac, ...ghep], V = DATA[lang].voice;
   const gg = t => `<a class="gg" href="${ggDich(t, lang)}" target="_blank" rel="noopener" title="Mở Google Dịch">G↗</a>`;
   const wk = t => `<a class="gg" href="https://vi.wiktionary.org/wiki/${encodeURIComponent(t)}" target="_blank" rel="noopener" title="Mở Wiktionary tiếng Việt">W↗</a>`;
-  const motTu = (t, hv, w, g) => `<span><b lang="${V}">${esc(t)}</b>${hv ? `<small>${esc(hv)}</small>` : ' '}`
-    + (w && w.length ? ` · <span class="wk">${esc(w.join('; '))}</span>${wk(t)}` : '')
-    + (g ? ` · <span class="ggn">${esc(g.dich)}${g.goi.length ? ` <em>(${esc(g.goi.join(', '))})</em>` : ''}</span>` : '') + gg(t) + '</span>';
-  const ve = (W, G, cauG, note) => `<div class="ch">${cac.map((c, j) => motTu(c, x.hv && x.hv[j], W[j], G[j])).join('')}</div>`
-    + (ghep.length ? `<div class="ch">${ghep.map((w, j) => motTu(w, '', W[cac.length + j], G[cac.length + j])).join('')}</div>` : '')
+  let ctx = '';   // lời dịch cả câu, dùng để chọn nghĩa hợp ngữ cảnh
+  const motTu = (t, hv, w, g) => {
+    const c = chonNghia(w, g, ctx), cung = `<span class="lk">${w && w.length ? wk(t) : ''}${gg(t)}</span>`;
+    const dau = `<b lang="${V}">${esc(t)}</b>${hv ? `<small>${esc(hv)}</small>` : ''}`;
+    if (!c) return `<div class="tu">${dau} <span class="dim">...</span>${cung}</div>`;
+    const nhan = [c.chinh.nguon === 'wk' ? '<span class="tag wk">từ điển</span>' : '<span class="tag">Google</span>',
+      c.chinh.khop ? '<span class="tag ok">✓ hợp với câu</span>' : '',
+      c.lech ? '<span class="tag lech" title="Google dịch chữ này khác hẳn từ điển">⚠ Google: ' + esc(c.lech) + '</span>' : ''].join('');
+    return `<div class="tu">${dau} <span class="chinh${c.chinh.nguon === 'wk' ? ' wk' : ''}">${esc(c.chinh.v)}</span>${nhan}${cung}`
+      + (c.khac.length ? `<div class="khac">nghĩa khác: ${c.khac.map(k => esc(k.v)).join('; ')}</div>` : '') + '</div>';
+  };
+  const ve = (W, G, cauG, note) => `<div class="ds">${cac.map((c, j) => motTu(c, x.hv && x.hv[j], W[j], G[j])).join('')}</div>`
+    + (ghep.length ? `<div class="buoc2">Từ ghép trong câu</div><div class="ds">${ghep.map((w, j) => motTu(w, '', W[cac.length + j], G[cac.length + j])).join('')}</div>` : '')
     + (x[3] ? `<div class="cauNg">Cả câu (lời dịch của bài): ${esc(x[3])}</div>` : '')
     + `<div class="cauNg">Cả câu (Google Dịch): ${cauG ? esc(cauG) : '...'}${gg(goc)}</div>`
     + `<div class="note">${note}</div>`;
-  const CHU = '<span class="wk">Chữ xanh</span>: nghĩa theo Wiktionary tiếng Việt (từ điển mở). Chữ thường: Google Dịch, trong ngoặc là nghĩa khác Google gợi ý. Máy dịch một chữ đứng riêng hay sai, nên ưu tiên nghĩa từ điển và nghĩa của cả từ ghép. Bấm W↗ / G↗ để mở trang gốc đối chiếu.';
+  const CHU = 'Nghĩa in đậm được chọn tự động theo thứ tự: từ điển Wiktionary tiếng Việt trước, Google Dịch sau; nghĩa nào xuất hiện trong lời dịch cả câu thì được ưu tiên (✓ hợp với câu). ⚠ là chỗ Google dịch khác hẳn từ điển. Bấm W↗ / G↗ để mở trang gốc đối chiếu.';
   box.innerHTML = ve([], [], '', 'Đang tra Wiktionary và Google Dịch...');
   const [W, G, C] = await Promise.all([
     wkTra(tu, lang).catch(() => null),
@@ -791,6 +834,7 @@ async function xemNghia(i, el) {
   ]);
   luuNghia();
   const loi = [W ? '' : 'Không tra được Wiktionary.', C.loi ? 'Không tra được Google Dịch (' + esc(C.loi) + '); có thể mạng chặn hoặc Google tạm giới hạn, thử lại sau hoặc bấm G↗.' : ''].filter(Boolean).join(' ');
+  ctx = [x[3] || '', C.dich || ''].join(' ');
   const html = ve(W || [], G.map(g => g || null), C.dich || '', (loi ? loi + ' ' : '') + CHU);
   box.innerHTML = html;
   if (!loi) x.ngHtml = html;
