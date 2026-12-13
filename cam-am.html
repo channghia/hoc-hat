@@ -975,8 +975,9 @@ $('toKb').onclick = async () => {
     for (const p of vs) { const pk = PACKS.find(x => x.id === p.id); await ensurePack(pk); const sm = pk.samples.find(x => x.note === nn); const m = sm && await doMau(sm.data, sm.sr); const g = (p.do || {})[nn] || {};
       if (sm && !vsNghe) vsNghe = { data: sm.data, sr: sm.sr, bo: p.id };
       ds.push({ cent: g.lech_goc, ...Object.fromEntries(K_MAU.map(k => [k, m && m[k]])) }); }
-    const avg = k => { const v = ds.map(x => x[k]).filter(x => typeof x === 'number'); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
-    cols.push({ ten: `VocalSet (TB ${ds.length})`, d: { cent: avg('cent'), ...Object.fromEntries(K_MAU.map(k => [k, avg(k)])) }, sao: K_MAU, nghe: vsNghe });
+    // trung vị chứ không lấy TB: một mẫu dò lỗi (vd. chỗ nối vòng) không kéo lệch cả cột
+    const avg = k => { const v = ds.map(x => x[k]).filter(x => typeof x === 'number').sort((a, b) => a - b); if (!v.length) return null; const h = v.length >> 1; return v.length & 1 ? v[h] : (v[h - 1] + v[h]) / 2; };
+    cols.push({ ten: `VocalSet (trung vị ${ds.length})`, d: { cent: avg('cent'), ...Object.fromEntries(K_MAU.map(k => [k, avg(k)])) }, sao: K_MAU, nghe: vsNghe });
   }
   let chon = 'them';
   if (cols.length > 1) {
