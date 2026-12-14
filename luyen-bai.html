@@ -104,10 +104,9 @@
 <!-- Thư viện bài -->
 <section class="view" id="lib">
   <header>
-    <a class="icon" href="./phat-am.html" aria-label="Về trang phát âm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
-    <b>Luyện bài hát</b>
+    <b>Bài hát</b>
   </header>
-  <nav class="tabs" aria-label="Chuyển trang"><a href="./luyen-bai.html" aria-current="page">Bài hát</a><a href="./">Phòng thu</a><a href="./phat-am.html">Phát âm</a></nav>
+  <nav id="khung"></nav><script src="lib/khung.js"></script>
   <div id="songs"></div>
   <button class="primary" id="mp3Btn" style="font-weight:700">+ Thêm bài từ file nhạc</button>
   <input type="file" id="mp3File" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov" hidden>
@@ -267,7 +266,7 @@ async function showLib() {
   show('lib');
   const all = (await dbAll()).sort((a, b) => b.created - a.created);
   $('songs').innerHTML = all.length ? all.map(s => `<div class="song" data-id="${s.id}"><div class="nm">${esc(s.title)}<small>${{ vi: 'Tiếng Việt', zh: 'Tiếng Trung', ja: 'Tiếng Nhật', ko: 'Tiếng Hàn', en: 'Tiếng Anh' }[s.lang] || 'Chưa rõ tiếng'} · ${s.lines.length} câu · ${s.times.filter(t => t != null).length ? 'đã căn câu' : 'chưa căn câu'}${s.caoDo && s.caoDo.length ? ' · có cao độ ca sĩ' : ''}</small></div><button class="del">Xoá</button></div>`).join('')
-    : '<div class="empty">Chưa có bài nào.<br>Bấm <b>Thêm bài từ file nhạc</b>: app tự tách giọng ca sĩ, chép lời, dò cao độ rồi đưa vào Phòng thu.</div>';
+    : '<div class="empty">Chưa có bài nào.<br>Bấm <b>Thêm bài từ file nhạc</b>: app tự tách giọng ca sĩ, chép lời, dò cao độ rồi mở trang Hát theo.</div>';
 }
 function show(id) { for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== id; }
 $('songs').onclick = async e => {
@@ -552,7 +551,7 @@ $('menuBtn').onclick = () => openSheet(`<div class="menu">
   <button data-a="voc">${S.vocal ? 'Thay' : 'Gắn'} giọng ca sĩ đã tách riêng<small>File chỉ có giọng hát, không có nhạc. Giúp chấm điểm chính xác hơn.</small></button>
   ${S.vocal ? '<button data-a="vocdel">Bỏ giọng ca sĩ tách riêng</button>' : ''}
   ${['zh', 'ja', 'ko', 'en'].includes(S.lang) ? '<button data-a="pa">Luyện phát âm lời bài<small>Mỗi câu lời một mục: nghe máy đọc, đọc theo và chấm.</small></button>' : ''}
-  <button data-a="pt">Hát trong Phòng thu<small>${S.nhacNen ? 'Phát nhạc nền đã tách' : 'Phát bài gốc'}, lời chạy theo nhạc${S.caoDo && S.caoDo.length ? ', cao độ ca sĩ hiện cạnh cao độ của bạn' : ''}.</small></button>
+  <button data-a="pt">Hát theo<small>${S.nhacNen ? 'Phát nhạc nền đã tách' : 'Phát bài gốc'}, lời chạy theo nhạc${S.caoDo && S.caoDo.length ? ', cao độ ca sĩ hiện cạnh cao độ của bạn' : ''}.</small></button>
   <button data-a="export">Xuất bài thành file<small>Để chuyển sang iPhone qua AirDrop, Zalo hoặc iCloud Drive, rồi mở bằng Nhập bài.</small></button>
   </div><button class="ghost" data-a="close">Đóng</button>`);
 $('vFile').onchange = async () => {
@@ -631,7 +630,7 @@ $('impFile').onchange = async () => {
   try { const s = await importSong(f); openSong(s.id); } catch (e) { alert(e.message); }
 };
 $('impBtn').onclick = () => $('impFile').click();
-// Thêm bài từ file nhạc: chọn file là sang trang Tách bài và tự chạy hết (tách giọng, dò cao độ, chép lời, mở Phòng thu).
+// Thêm bài từ file nhạc: chọn file là sang trang Tách bài và tự chạy hết (tách giọng, dò cao độ, chép lời, mở trang Hát theo).
 // File được gửi qua kho tạm 'hochat-tam' vì không truyền File qua link được.
 $('mp3Btn').onclick = () => { $('mp3File').value = ''; $('mp3File').click(); };
 $('mp3File').onchange = async () => {

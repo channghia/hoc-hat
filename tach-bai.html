@@ -91,17 +91,15 @@
 <body>
 <header>
   <div class="brand"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></i></div>
-  <b>Tách bài</b>
-  <a href="./luyen-bai.html">Bài hát</a>
-  <a href="./">Phòng thu</a>
-  <a href="./phat-am.html">Phát âm</a>
+  <b>Thêm bài</b>
 </header>
+<nav id="khung"></nav><script src="lib/khung.js"></script>
 <main>
   <section id="inS">
     <label class="pick" id="pick">
       <input type="file" id="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov">
       <b>Chọn file nhạc</b>
-      <span>mp3, m4a, mp4, video… hoặc kéo thả file vào đây. Chọn xong app tự tách giọng, dò cao độ ca sĩ, chép lời rồi mở Phòng thu.</span>
+      <span>mp3, m4a, mp4, video… hoặc kéo thả file vào đây. Chọn xong app tự tách giọng, dò cao độ ca sĩ, chép lời rồi mở trang Hát theo.</span>
     </label>
     <div class="ask" id="ask" hidden>
       <b>Lần đầu cần tải mô hình về máy</b> <span class="note" id="askFile"></span>
@@ -170,7 +168,7 @@
   <section id="outS" hidden>
     <h2>3. Kiểm tra đầu ra <span class="sp"></span><button id="again">Tách bài khác</button></h2>
     <div class="ask" id="toPT">
-      <div class="hen"><b id="henMsg">Xong. Đang lưu bài...</b><span class="sp" style="flex:1"></span><button class="pri" id="ptGo">Hát trong Phòng thu</button><button id="paGo" hidden>Luyện phát âm lời</button><button id="henStop" hidden>Ở lại xem đồ thị, sửa lời</button></div>
+      <div class="hen"><b id="henMsg">Xong. Đang lưu bài...</b><span class="sp" style="flex:1"></span><button class="pri" id="ptGo">Hát theo</button><button id="paGo" hidden>Luyện phát âm lời</button><button id="henStop" hidden>Ở lại xem đồ thị, sửa lời</button></div>
       <p class="note" id="ptMsg" style="margin:0"></p>
     </div>
     <dl class="info" id="info"></dl>
@@ -475,15 +473,15 @@ async function run() {
     $('back').onclick = () => { $('procS').hidden = true; $('inS').hidden = false; };
   }
 }
-// Xong: tự lưu vào Bài hát, 5 giây sau tự mở Phòng thu. Bấm hay chạm bất kỳ đâu (trừ nút Hát) là ở lại trang này.
+// Xong: tự lưu vào Bài hát, 5 giây sau tự mở trang Hát theo. Bấm hay chạm bất kỳ đâu (trừ nút Hát) là ở lại trang này.
 let henT = 0;
 function huyHen() { if (!henT) return; clearInterval(henT); henT = 0; $('henStop').hidden = true; $('henMsg').textContent = 'Đã lưu vào Bài hát.'; }
 async function tuLuuVaMo() {
   huyHen();
   $('henMsg').textContent = 'Xong. Đang lưu bài...'; $('henStop').hidden = true;
-  try { await luuBai(); } catch (e) { $('henMsg').textContent = 'Không tự lưu được: ' + (e && e.message || e) + '. Bấm Hát trong Phòng thu để thử lại.'; return; }
+  try { await luuBai(); } catch (e) { $('henMsg').textContent = 'Không tự lưu được: ' + (e && e.message || e) + '. Bấm Hát theo để thử lại.'; return; }
   let n = 5; $('henStop').hidden = false;
-  const ve = () => { $('henMsg').textContent = 'Đã lưu vào Bài hát. Mở Phòng thu sau ' + n + ' giây'; };
+  const ve = () => { $('henMsg').textContent = 'Đã lưu vào Bài hát. Mở trang Hát theo sau ' + n + ' giây'; };
   ve();
   henT = setInterval(() => { if (--n <= 0) { clearInterval(henT); henT = 0; guiBai('pt'); } else ve(); }, 1000);
 }
@@ -609,7 +607,7 @@ async function guiBai(mo) {
   try {
     const s = await luuBai();
     if (mo) { stop(); location.href = (mo === 'pa' ? './phat-am.html' : './') + '?bai=' + encodeURIComponent(s.id); return; }
-    $('ptMsg').innerHTML = 'Đã lưu. <a href="./luyen-bai.html">Mở mục Bài hát</a> hoặc <a href="./?bai=' + encodeURIComponent(s.id) + '">mở Phòng thu</a>.';
+    $('ptMsg').innerHTML = 'Đã lưu. <a href="./luyen-bai.html">Mở mục Bài hát</a> hoặc <a href="./?bai=' + encodeURIComponent(s.id) + '">mở trang Hát theo</a>.';
   } catch (e) { $('ptMsg').textContent = 'Không lưu được: ' + (e && e.message || e); }
   $('ptGo').disabled = $('paGo').disabled = false;
 }

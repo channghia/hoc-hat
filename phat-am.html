@@ -101,12 +101,10 @@
 <body>
 <div id="app">
   <header>
-    <a class="icon" href="./" aria-label="Về app học hát"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
     <b>Phát âm</b>
-    <a id="songsLink" href="./luyen-bai.html">Luyện bài</a>
     <button id="speed" aria-pressed="false">Đọc chậm</button>
   </header>
-  <nav class="tabs" aria-label="Chuyển trang"><a href="./luyen-bai.html">Bài hát</a><a href="./">Phòng thu</a><a href="./phat-am.html" aria-current="page">Phát âm</a></nav>
+  <nav id="khung"></nav><script src="lib/khung.js"></script>
   <div id="langs"></div>
   <div id="secs"></div>
   <div id="warn"></div>

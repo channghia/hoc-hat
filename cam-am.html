@@ -107,6 +107,7 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
 .it .del { color: var(--bad); border-color: transparent; }
 /* bố cục mới */
 header #btnMon { min-height: 40px; padding: 0 10px; white-space: nowrap; }
+@media (max-width: 420px) { header #btnMon .mt { display: none; } header b { font-size: 16px; } }
 .seg { display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px; background: var(--panel); padding: 3px; border-radius: var(--r); }
 .seg button { border: 0; background: transparent; color: var(--dim); min-height: 32px; }
 .seg button.on { background: var(--card); color: var(--acc); box-shadow: 0 1px 2px rgba(22,60,86,.15); }
@@ -138,8 +139,7 @@ header #btnMon { min-height: 40px; padding: 0 10px; white-space: nowrap; }
     <button id="btnMon" aria-pressed="false" title="Nghe giọng mình qua tai nghe, dùng được ở cả Cắt &amp; Lặp và Bàn phím">🎧 Nghe giọng: tắt</button>
     <button class="icon" id="gear" aria-label="Cài đặt">⚙</button>
   </header>
-  <nav class="trang" aria-label="Chuyển trang"><a href="./luyen-bai.html">Bài hát</a><a href="./" aria-current="page">Phòng thu</a><a href="./phat-am.html">Phát âm</a></nav>
-  <nav class="nhom" aria-label="Nhóm Phòng thu"><a href="./">Thu âm</a><a href="./cam-am.html" aria-current="page">Luyện cảm âm</a><a href="./ky-thuat.html?trang=cam-am">Hướng dẫn</a></nav>
+  <nav id="khung"></nav><script src="lib/khung.js"></script>
   <div class="tabs" role="tablist">
     <button role="tab" id="tabLoop" aria-selected="true">Cắt &amp; Lặp</button>
     <button role="tab" id="tabKb" aria-selected="false">Bàn phím</button>
@@ -819,7 +819,7 @@ function closeMic() {
 }
 function setMon() {
   const b = $('btnMon'); b.className = ST.mon ? 'on' : ''; b.setAttribute('aria-pressed', ST.mon);
-  b.textContent = ST.mon ? '🎧 Nghe giọng: bật' : '🎧 Nghe giọng: tắt';
+  b.innerHTML = '🎧 <span class="mt">Nghe giọng: </span>' + (ST.mon ? 'bật' : 'tắt');
   if (monGain && ctx) monGain.gain.setTargetAtTime(ST.mon ? ST.monVol : 0, ctx.currentTime, 0.01);
   $('liveBox').hidden = !ST.mon;
   if (ST.mon) liveStart();
@@ -1384,10 +1384,12 @@ $('exp35').onclick = () => exportSeq([3, 4, 5]);
 $('exp46').onclick = () => exportSeq([4, 5, 6]);
 
 // ================================================================ tab & cài đặt
+// Trang này có 2 chế độ, nằm ở 2 mục khác nhau của menu: Bàn phím (Luyện tập › Cảm âm) và Cắt & Lặp (Thu âm › Phân tích đoạn ngân).
+const CHE_DO = (() => { const v = new URLSearchParams(location.search).get('che-do'); return v === 'loop' ? 'loop' : 'kb'; })();
 function showTab(t) {
+  if (t !== CHE_DO) return;
   $('tabLoop').setAttribute('aria-selected', t === 'loop'); $('tabKb').setAttribute('aria-selected', t === 'kb');
   $('vLoop').hidden = t !== 'loop'; $('vKb').hidden = t !== 'kb';
-  ST.tab = t; save();
   if (t === 'loop') requestAnimationFrame(fit);
 }
 $('tabLoop').onclick = () => showTab('loop'); $('tabKb').onclick = () => showTab('kb');
@@ -1415,8 +1417,12 @@ $('gioi').onchange = async () => {
 $('fill').checked = ST.fill; $('fill').onchange = () => { ST.fill = $('fill').checked; save(); };
 $('timbre').value = ST.timbre; $('timbre').onchange = () => { ST.timbre = $('timbre').value; save(); };
 
+{ const q = new URLSearchParams(location.search); if (q.get('che-do') !== CHE_DO) { q.set('che-do', CHE_DO); history.replaceState(null, '', '?' + q); if (window.Khung) Khung.dung(); } }
+document.querySelector('.tabs').style.display = 'none';
+document.querySelector('header b').textContent = CHE_DO === 'loop' ? 'Phân tích đoạn ngân' : 'Luyện cảm âm';
+document.title = (CHE_DO === 'loop' ? 'Phân tích đoạn ngân' : 'Luyện cảm âm') + ' · Học hát';
 ST.mon = false;   // trình duyệt chỉ mở mic sau khi bấm, nên mỗi lần vào trang Nghe giọng bắt đầu ở trạng thái tắt
-buildTargets(); buildOcts(); setMode(ST.mode); setMon(); renderKeys(); showTab(ST.tab === 'kb' ? 'kb' : 'loop');
+buildTargets(); buildOcts(); setMode(ST.mode); setMon(); renderKeys(); showTab(CHE_DO);
 refreshMine().then(() => loadManifest()).then(() => { logSaved(); if (ST.src === 'voice' && ST.pack !== 'toi') ensurePack(curPack()).then(renderKeys); });
 </script>
 </body>

@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<meta name="theme-color" content="#14161a">
+<meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kỹ thuật thanh nhạc</title>
-<script>/* Trang Hướng dẫn cảm âm thuộc nhóm Phòng thu: dùng giao diện sáng như Phòng thu (giao-dien.css). Đặt lớp sớm để không chớp nền tối. */
-{ const q = new URLSearchParams(location.search); if (q.get('trang') === 'cam-am' || q.get('muc') === 'Cảm âm') { document.documentElement.classList.add('sang'); document.querySelector('meta[name=theme-color]').content = '#FFFFFF'; } }</script>
+<script>/* Cả app dùng một giao diện sáng (cùng bảng màu giao-dien.css). Đặt lớp sớm để không chớp nền tối. */
+document.documentElement.classList.add('sang');</script>
+<script src="lib/khung.js"></script>
 <style>
   :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; --head:#7aa7ff; color-scheme: dark; }
   * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
@@ -105,6 +106,7 @@
   html.sang .row .b { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
   html.sang .row select, html.sang .r select { background: var(--card); border-radius: 6px; }
   html.sang #pGo { color: #fff; border-radius: 6px; }
+  h4.nhomTap { margin: 6px 0 -2px; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
   html.sang #pBox { border-radius: 6px; }   /* đồ thị cao độ giữ nền tối để nét vẽ rõ */
 </style>
 <script src="lib/nhat-ky.js"></script>
@@ -114,10 +116,10 @@
 <body>
 <div id="app">
   <header>
-    <a class="icon" href="./" aria-label="Về app học hát"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></a>
     <b>Thanh nhạc</b>
     <button class="icon" id="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.4" fill="#1e2228"/><circle cx="15" cy="17" r="2.4" fill="#1e2228"/></svg></button>
   </header>
+  <nav id="khung"></nav>
   <div id="secs"></div>
   <div id="list"></div>
 </div>
@@ -303,7 +305,7 @@ const HD_CAM_AM = {
   'Bắt đầu': [
     `<h4>Cảm âm là gì</h4><p>Là khả năng <b>nghe ra cao độ và hát trúng nó</b>. Hát lệch nốt thường không phải do dây thanh yếu mà do tai chưa so được giọng mình với nốt mẫu. Tập đều thì sai số giảm dần, và đo được bằng <b>cent</b>.</p>`,
     `<h4>Cent là gì</h4><p>Một bán cung (ví dụ từ C4 lên C#4) chia làm 100 cent. Lệch +30 cent nghĩa là cao hơn nốt đích gần một phần ba bán cung (<b>phô</b>), −30 cent là thấp hơn (<b>non</b>). Tai người thường bắt đầu nghe ra độ lệch khi hai nốt cách nhau khoảng 5 đến 10 cent, nếu nghe chúng liền nhau.</p>`,
-    `<h4>Các trang trong nhóm Phòng thu</h4><ul><li><b>Thu âm</b>: thu và nghe lại, xem cao độ trực tiếp.</li><li><a href="cam-am.html"><b>Luyện cảm âm</b></a>: cắt và lặp đoạn ngân của chính bạn, đo chất giọng, lưu mẫu cho từng nốt, nghe nốt bằng giọng người hoặc piano.</li><li><b>Hướng dẫn</b> (trang này): ý nghĩa các chỉ số, cách hát đúng, cảnh báo. Ba bài nghe rồi hát lại nằm ở mục <b>Bài tập</b>.</li></ul>`,
+    `<h4>Cảm âm nằm ở đâu trong app</h4><ul><li><a href="./cam-am.html?che-do=kb"><b>Luyện tập › Cảm âm</b></a>: bấm phím nghe nốt mẫu (giọng người hoặc piano) rồi hát theo, bật 🎧 Nghe giọng để thấy mình lệch bao nhiêu cent.</li><li><a href="./cam-am.html?che-do=loop"><b>Thu âm › Phân tích đoạn ngân</b></a>: cắt và lặp đoạn ngân của chính bạn, đo chất giọng, lưu thành mẫu cho bàn phím.</li><li><b>Kiến thức › Cảm âm &amp; chỉ số</b> (trang này): ý nghĩa các chỉ số, cách hát đúng, cảnh báo. Ba bài nghe rồi hát lại nằm ở mục <b>Bài tập</b>.</li></ul>`,
     `<h4>Một buổi tập nên thế nào</h4><ol><li>Khởi động 5 đến 10 phút (rung môi, ngân "m", thổi ống hút, xem trang Thanh nhạc).</li><li>Tập cảm âm 10 đến 15 phút ở vùng giọng thoải mái.</li><li>Nghỉ, uống nước. Hát nhỏ và đi dần xuống thấp 2 phút để hạ giọng.</li></ol>`
   ],
   'Chỉ số': [
@@ -352,18 +354,35 @@ if (CAM_AM) {
   for (const k of Object.keys(SECS)) delete SECS[k];
   Object.assign(SECS, HD_CAM_AM);
   document.title = 'Hướng dẫn cảm âm';
-  const hd = document.querySelector('header');
-  hd.firstElementChild.remove(); hd.querySelector('b').textContent = 'Hướng dẫn cảm âm';
-  hd.insertAdjacentHTML('afterend', '<nav class="tabs" aria-label="Chuyển trang"><a href="./luyen-bai.html">Bài hát</a><a href="./" aria-current="page">Phòng thu</a><a href="./phat-am.html">Phát âm</a></nav>'
-    + '<nav class="nhom" aria-label="Nhóm Phòng thu"><a href="./">Thu âm</a><a href="./cam-am.html">Luyện cảm âm</a><a href="./ky-thuat.html?trang=cam-am" aria-current="page">Hướng dẫn</a></nav>');
+  document.querySelector('header b').textContent = 'Cảm âm & chỉ số';
 }
+// Mỗi phần thanh nhạc có 2 mặt, nằm ở 2 mục của menu: Kiến thức (?muc=X, chỉ đọc) và Luyện tập (?che-do=tap&muc=X, chỉ bài tập).
+// Ở Luyện tập, Khởi động gom luôn bài tập của Hơi thở và Khẩu hình.
+const TAP = (() => { const q = new URLSearchParams(location.search); return !CAM_AM && (q.get('che-do') === 'tap' || !!q.get('bai')); })();
+const TAP_GOM = { 'Khởi động': ['Hơi thở', 'Khẩu hình', 'Khởi động'] }, TAP_CUA = { 'Hơi thở': 'Khởi động', 'Khẩu hình': 'Khởi động' };
+const ktLink = (muc, tap) => './ky-thuat.html?' + (tap ? 'che-do=tap&' : '') + 'muc=' + encodeURIComponent(muc);
+const coBaiTap = k => (SECS[k] || []).some(it => it && typeof it === 'object');
+if (!CAM_AM) { $('secs').style.display = 'none'; document.querySelector('header b').textContent = TAP ? 'Luyện tập' : 'Kiến thức thanh nhạc'; }
 const SEC_KEY = CAM_AM ? 'hh.ca.sec' : 'hh.kt.sec', SEC0 = CAM_AM ? 'Bắt đầu' : 'Hơi thở';
 let sec = LS.get(SEC_KEY, SEC0); if (!SECS[sec]) sec = SEC0;
 function render() {
   $('secs').innerHTML = Object.keys(SECS).map(s => `<button class="${s === sec ? 'on' : ''}">${s}</button>`).join('');
   // Trên điện thoại: thẻ chỉ số (có data-gist) thu gọn thành một dòng "tên · ý nghĩa", chạm để mở, bài tập gợi ý nằm trong thẻ.
   const items = [];
-  for (let it of SECS[sec]) {
+  let nguon = SECS[sec];
+  if (TAP) {   // chỉ bài tập, lời nhắc; Lịch tập giữ nguyên vì là kế hoạch tập
+    nguon = [];
+    const phan = TAP_GOM[sec] || [sec];
+    nguon.push('!Lý thuyết: ' + phan.map(k => `<a href="${ktLink(k)}">${k}</a>`).join(' · ') + ' (mục Kiến thức).');
+    for (const k of phan) {
+      if (phan.length > 1) nguon.push(`<h4 class="nhomTap">${k}</h4>`);
+      for (const it of SECS[k]) if (sec === 'Lịch tập' || typeof it === 'function' || typeof it === 'object' || (typeof it === 'string' && it[0] === '!')) nguon.push(it);
+    }
+  } else if (!CAM_AM) {   // chỉ đọc
+    nguon = SECS[sec].filter(it => !(it && typeof it === 'object'));
+    if (coBaiTap(sec)) nguon.push(`!Bài tập cho phần này: <a href="${ktLink(TAP_CUA[sec] || sec, true)}">Luyện tập › ${TAP_CUA[sec] || sec}</a>`);
+  }
+  for (let it of nguon) {
     if (typeof it === 'function') it = it();
     const last = items[items.length - 1];
     if (typeof it === 'object' && last && last.acc) { last.ex.push(it); continue; }
@@ -375,6 +394,7 @@ function render() {
     if (typeof it === 'object') { const e = EX[it.ex]; return `<div class="ex" data-ex="${it.ex}"><div class="d"><b>${e.name}</b>${e.sub}</div><span class="go">Tập</span></div>`; }
     if (it[0] === '!') return `<div class="tip">${it.slice(1)}</div>`;
     if (it[0] === '@') return `<div class="src">Nguồn: ${it.slice(1)}</div>`;
+    if (it.startsWith('<h4 class="nhomTap">')) return it;
     return `<div class="card">${it}</div>`;
   }).join('');
   $('list').scrollTop = 0;
@@ -383,7 +403,11 @@ function render() {
 $('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return; sec = b.textContent; LS.set(SEC_KEY, sec); render(); };
 $('list').onclick = e => { const x = e.target.closest('.ex'); if (x) openEx(x.dataset.ex); };
 { const q = new URLSearchParams(location.search), mu = q.get('muc');
-  if (!CAM_AM && mu && SECS[mu]) { sec = mu; LS.set('hh.kt.sec', sec); } }
+  if (!CAM_AM && mu && SECS[mu]) { sec = mu; LS.set('hh.kt.sec', sec); }
+  const b = q.get('bai');   // mở thẳng một bài: hiện mục chứa bài đó
+  if (!CAM_AM && b) { const k = Object.keys(SECS).find(k => SECS[k].some(it => it && it.ex === b)); if (k) sec = k; }
+  if (TAP) { sec = TAP_CUA[sec] || sec; if (!coBaiTap(sec) && sec !== 'Lịch tập') sec = 'Khởi động'; }
+  window.KT_MUC = sec; if (window.Khung) Khung.dung(); }
 render();
 
 // ---------- Âm thanh ----------
