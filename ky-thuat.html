@@ -272,20 +272,28 @@ const HD_CAM_AM = {
     `<h4>Một buổi tập nên thế nào</h4><ol><li>Khởi động 5 đến 10 phút (rung môi, ngân "m", thổi ống hút, xem trang Thanh nhạc).</li><li>Tập cảm âm 10 đến 15 phút ở vùng giọng thoải mái.</li><li>Nghỉ, uống nước. Hát nhỏ và đi dần xuống thấp 2 phút để hạ giọng.</li></ol>`
   ],
   'Chỉ số': [
-    `<h4>Trong 3 bài nghe–hát</h4><ul>
-<li><b>Lệch (cent)</b>: trung vị độ lệch so với nốt đích, bỏ 150 ms đầu. Dấu + là phô, − là non. Màu xanh khi trong ±20 cent, vàng tới ±50, đỏ khi xa hơn.</li>
-<li><b>Trong ±25 cent (%)</b>: tỉ lệ thời gian giọng nằm trong khoảng ±25 cent quanh nốt đích. Cho biết bạn giữ nốt được bao lâu, không chỉ có chạm tới hay không.</li>
-<li><b>Vào nốt (ms)</b>: từ lúc có tiếng tới lúc giọng vào được dải ±25 cent (3 khung liền). Ngắn là tai đã "nghe trước" nốt trong đầu. Dài là đang dò, trượt từ dưới lên.</li>
-<li><b>Độ mượt</b>: trung bình độ thay đổi cao độ giữa hai khung 10 ms liền nhau (cent/10 ms). Càng nhỏ giọng càng đều. Độ rung tự nhiên cũng làm số này tăng một chút, không sao.</li></ul>`,
-    '!Mục tiêu gợi ý cho bài "Nghe một nốt, hát lại": trung bình 8 lượt lệch dưới 20 cent, trên 70% thời gian trong ±25 cent. Ngưỡng này do app đặt để bạn có mốc, không phải chuẩn quốc tế.',
-    `<h4>Trong Luyện cảm âm: độ sạch tiếng</h4><ul>
-<li><b>CPP (dB)</b>: độ nổi của đỉnh chu kỳ trong phổ. Giọng tròn, rõ thì cao. Giọng khàn, lẫn hơi, rè thì thấp. Số của app cao hơn CPPS của Praat khoảng 4 dB, nên <b>chỉ so với số trong app</b> (mẫu cũ của bạn, cột VocalSet).</li>
-<li><b>HNR (dB)</b>: tỉ lệ hoạ âm trên tạp âm. Càng cao càng ít tiếng hơi. Theo tài liệu Praat, người khoẻ ngân một nguyên âm thường được khoảng 20 dB.</li></ul>`,
-    `<h4>Đều chu kỳ</h4><ul><li><b>Jitter (%)</b>: độ chênh độ dài giữa các chu kỳ liền nhau, tức cao độ "run" ở mức rất nhỏ.</li><li><b>Shimmer (%)</b>: độ chênh độ lớn giữa các chu kỳ liền nhau.</li></ul><p>Mốc thường dùng (MDVP) là jitter 1,04% và shimmer 3,81%. Vượt mốc <b>một lần</b> chưa nói lên gì, vì micro, phòng và nguyên âm đều ảnh hưởng. Nếu số luôn vượt mốc qua nhiều ngày, kèm khàn tiếng, thì nên đi khám.</p>`,
-    `<h4>Khép dây thanh và độ vang</h4><ul><li><b>H1−H2 (dB)</b>: hiệu giữa hoạ âm thứ 1 và thứ 2. Cao (dương nhiều) là dây thanh khép lỏng, giọng nhiều hơi. Thấp hoặc âm là khép chặt, giọng ép. Không có số "tốt nhất": nên nằm ở giữa, so với chính bạn khi hát thoải mái.</li><li><b>SPR (dB)</b>: đỉnh năng lượng vùng 2–4 kHz trừ đỉnh vùng 0–2 kHz. Càng cao (ít âm hơn) giọng càng có độ "sáng", vang xa mà không cần to.</li></ul>`,
-    `<h4>Rung (vibrato)</h4><ul><li><b>Tần số (Hz)</b>: số lần lên xuống mỗi giây. Rung đẹp thường khoảng 5 đến 7 Hz.</li><li><b>Biên độ (±cent)</b>: rung lên xuống bao nhiêu. Dưới ±15 cent app coi là <b>giọng thẳng</b>.</li><li><b>Lệch nhịp (%)</b>: độ không đều giữa các nhịp rung, càng nhỏ càng đều.</li></ul><p>Rung chậm và rộng (dưới 4,5 Hz) thường là giọng chao do hơi không đều. Rung nhanh và hẹp (trên 7,5 Hz) thường do cổ đang gồng.</p>`,
-    `<h4>Vào nốt (250 ms đầu)</h4><ul><li><b>Ổn định sau (ms)</b>: bao lâu thì giọng nằm yên trong ±10 cent.</li><li><b>Mượt</b>: như độ mượt ở trên, nhưng chỉ tính lúc mới vào.</li><li><b>Gia tốc</b> (cent/10 ms²): mức đổi của độ mượt, tức giọng có bị giật cục hay không. Tên chuẩn là gia tốc cao độ.</li><li><b>Lên tiếng 10→90% (ms)</b>: thời gian âm lượng tăng từ 10% lên 90%. Rất ngắn là vào bằng cú bật thanh môn (đánh tiếng). Rất dài là vào bằng hơi. Vừa phải là vào tiếng cân bằng.</li></ul>`,
-    '@<a href="https://www.fon.hum.uva.nl/praat/manual/Harmonicity.html" target="_blank" rel="noopener">Praat: Harmonicity (HNR)</a> · <a href="https://doi.org/10.1044/jshr.3704.769" target="_blank" rel="noopener">Hillenbrand và cộng sự 1994: CPP</a> · Omori và cộng sự 1996: SPR · Kay Elemetrics: ngưỡng MDVP'
+    '!Mỗi chỉ số dưới đây có 3 dòng: <b>nó cho biết gì</b>, <b>số to hay nhỏ thì tốt</b>, và <b>tập thế nào</b>. Bấm "Tập" ở bài gợi ý để vào luyện ngay.',
+    `<h4>Lệch (cent)</h4><ul><li><b>Cho biết:</b> bạn hát cao hơn hay thấp hơn nốt mẫu bao nhiêu. 100 cent = nửa cung.</li><li><b>Số:</b> càng gần 0 càng trúng. Dấu + là phô (cao quá), − là non (thấp quá). Dưới ±20 cent là trúng (xanh).</li><li><b>Tập:</b> nghe kỹ rồi mới hát, hát nhỏ. Luôn phô thì nhắm hơi thấp hơn, luôn non thì nhắm hơi cao hơn.</li></ul>`,
+    { ex: 'earSame' },
+    `<h4>Trong ±25 cent (%)</h4><ul><li><b>Cho biết:</b> bạn giữ được nốt trong bao lâu, chứ không chỉ chạm tới rồi trôi đi.</li><li><b>Số:</b> càng cao càng tốt. Trên 70% là giữ tốt.</li><li><b>Tập:</b> hơi ra đều như thổi một luồng gió nhẹ, không đẩy mạnh dần. Nhìn đường vạch và giữ nó trong dải xanh.</li></ul>`,
+    { ex: 'hold' }, { ex: 'hiss' },
+    `<h4>Vào nốt (ms)</h4><ul><li><b>Cho biết:</b> mất bao lâu từ lúc cất tiếng tới lúc trúng nốt.</li><li><b>Số:</b> càng nhỏ càng tốt. Số lớn nghĩa là bạn đang dò nốt, hoặc trượt từ dưới lên.</li><li><b>Tập:</b> trước khi hát, ngân thầm nốt trong đầu cho tới khi "nghe" được nó. Bắt đầu bằng "m" rồi mở ra nguyên âm giúp vào nốt êm và trúng.</li></ul>`,
+    { ex: 'earMem' }, { ex: 'hum' },
+    `<h4>Độ mượt</h4><ul><li><b>Cho biết:</b> cao độ có đứng yên hay cứ nhích lên nhích xuống liên tục.</li><li><b>Số:</b> càng nhỏ âm thanh càng êm, liền. Số lớn là giọng rung lắc, gợn.</li><li><b>Tập:</b> hơi đều, cổ và hàm thả lỏng, hát nhỏ vừa. Thổi qua ống hút giúp dây thanh rung đều mà không phải gồng.</li></ul>`,
+    { ex: 'straw' }, { ex: 'hold' },
+    `<h4>Gia tốc lúc vào nốt</h4><ul><li><b>Cho biết:</b> giọng có bị giật cục khi mới vào nốt không.</li><li><b>Số:</b> càng nhỏ càng tốt, nghĩa là vào nốt trơn tru.</li><li><b>Tập:</b> giống độ mượt. Thêm bài ngân "mmm" để vào tiếng nhẹ.</li></ul>`,
+    `<h4>Lên tiếng (ms)</h4><ul><li><b>Cho biết:</b> âm lượng bật lên nhanh hay chậm khi bạn cất tiếng.</li><li><b>Số:</b> rất nhỏ là đang "đánh tiếng" bằng cổ (hại dây thanh nếu lặp nhiều). Rất lớn là hơi ra trước tiếng (giọng xì hơi). Vừa phải là tốt nhất.</li><li><b>Tập:</b> ngắt tiếng "ha" nhẹ để cảm nhận hơi và tiếng ra cùng lúc.</li></ul>`,
+    { ex: 'staccato' },
+    `<h4>Độ sạch tiếng (CPP, HNR)</h4><ul><li><b>Cho biết:</b> giọng trong hay lẫn tiếng hơi, khàn, rè.</li><li><b>Số:</b> càng cao giọng càng trong. Chỉ so với chính bạn hôm trước hoặc cột VocalSet trong app.</li><li><b>Tập:</b> khép dây thanh vừa đủ, không xì hơi. Ngân "mmm" và rung môi giúp tiếng gọn. Số tụt hẳn so với ngày thường là dấu hiệu giọng mệt: nghỉ.</li></ul>`,
+    { ex: 'hum' }, { ex: 'lip' },
+    `<h4>Đều chu kỳ (jitter, shimmer)</h4><ul><li><b>Cho biết:</b> từng rung động nhỏ của dây thanh có đều nhau không. Jitter là độ đều cao độ, shimmer là độ đều âm lượng.</li><li><b>Số:</b> càng nhỏ càng tốt. Mốc tham khảo: jitter dưới 1,04%, shimmer dưới 3,81%.</li><li><b>Tập:</b> giữ hơi đều và nhỏ vừa. Nếu nhiều ngày liền đều vượt mốc và giọng khàn: đi khám, đừng cố tập.</li></ul>`,
+    { ex: 'straw' },
+    `<h4>H1−H2</h4><ul><li><b>Cho biết:</b> dây thanh khép lỏng hay chặt.</li><li><b>Số:</b> cao là khép lỏng, giọng nhiều hơi. Thấp (hoặc âm) là khép chặt, giọng ép, dễ mỏi. Tốt nhất là ở giữa, gần số của bạn khi hát thoải mái.</li><li><b>Tập:</b> giọng nhiều hơi thì tập ngắt tiếng "ha" nhẹ. Giọng ép thì hát nhỏ lại, thổi ống hút.</li></ul>`,
+    { ex: 'staccato' }, { ex: 'straw' },
+    `<h4>Độ vang SPR</h4><ul><li><b>Cho biết:</b> giọng có "sáng", có độ vang xa hay không.</li><li><b>Số:</b> càng cao giọng càng sáng, vang mà không cần to.</li><li><b>Tập:</b> đặt giọng ra trước, cảm thấy môi và mũi rung. Âm "nây" sáng giúp tìm chỗ vang.</li></ul>`,
+    { ex: 'vowels' }, { ex: 'arp' },
+    `<h4>Rung (vibrato)</h4><ul><li><b>Cho biết:</b> giọng rung lên xuống bao nhiêu lần mỗi giây (Hz), rung rộng bao nhiêu (cent), và rung có đều không.</li><li><b>Số:</b> rung đẹp khoảng 5 đến 7 Hz, nhịp đều. Dưới ±15 cent là giọng thẳng, cũng tốt. Rung chậm và rộng là giọng chao (hơi không đều). Rung nhanh và hẹp là cổ đang gồng.</li><li><b>Tập:</b> giữ thẳng được trước, rung sau. Rung phải tự đến khi cổ thả lỏng, không cố lắc.</li></ul>`,
+    { ex: 'vibcheck' }, { ex: 'vibtrain' }
   ],
   'Hát đúng': [
     `<h4>Trước khi hát</h4><ul><li><b>Nghe xong mới hát.</b> Hình dung nốt trong đầu, có thể ngân thầm, rồi mới phát ra tiếng. Đây chính là điều bài "Nhớ nốt 4 giây" luyện.</li><li>Chọn quãng giọng đúng trong ⚙. Nốt đích quá cao hoặc quá thấp thì đang tập cổ, không phải tập tai.</li><li>Đeo tai nghe để nghe rõ nốt mẫu và để micro không nghe nhầm tiếng loa.</li></ul>`,
