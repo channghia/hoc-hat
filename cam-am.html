@@ -25,6 +25,13 @@ button.rec { background: var(--bad); border-color: var(--bad); color: #fff; }
 select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); min-height: 38px; padding: 0 6px; }
 input[type=range] { accent-color: var(--acc); }
 input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acc); margin: 0; }
+.trang { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; background: var(--panel); padding: 3px; border-radius: var(--r); flex: 0 0 auto; }
+.trang a { min-height: 36px; display: grid; place-items: center; border-radius: 4px; color: var(--dim); text-decoration: none; font-size: 14px; font-weight: 600; }
+.trang a[aria-current] { background: var(--card); color: var(--acc); box-shadow: 0 1px 2px rgba(22,60,86,.15); }
+.nhom { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 0 0 auto; }
+.nhom::-webkit-scrollbar { display: none; }
+.nhom a { flex: 0 0 auto; min-height: 30px; padding: 0 12px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 15px; color: var(--dim); background: var(--card); text-decoration: none; font-size: 13px; font-weight: 600; }
+.nhom a[aria-current] { border-color: var(--acc); color: var(--acc); background: var(--acc-soft); }
 .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; background: var(--panel); padding: 3px; border-radius: var(--r); }
 .tabs button { border: 0; background: transparent; color: var(--dim); min-height: 36px; }
 .tabs button[aria-selected=true] { background: var(--card); color: var(--acc); box-shadow: 0 1px 2px rgba(22,60,86,.15); }
@@ -108,11 +115,11 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
 <body>
 <div id="app">
   <header>
-    <a class="icon" href="./" aria-label="Về Phòng thu">‹</a>
     <b>Luyện cảm âm</b>
-    <a class="icon" href="ky-thuat.html?muc=C%E1%BA%A3m%20%C3%A2m" aria-label="Bài cảm âm bên Thanh nhạc" title="Bài cảm âm bên Thanh nhạc">🎤</a>
     <button class="icon" id="gear" aria-label="Cài đặt">⚙</button>
   </header>
+  <nav class="trang" aria-label="Chuyển trang"><a href="./luyen-bai.html">Bài hát</a><a href="./" aria-current="page">Phòng thu</a><a href="./phat-am.html">Phát âm</a></nav>
+  <nav class="nhom" aria-label="Nhóm Phòng thu"><a href="./">Thu âm</a><a href="./cam-am.html" aria-current="page">Luyện cảm âm</a><a href="./ky-thuat.html?trang=cam-am">Bài cảm âm</a></nav>
   <div class="tabs" role="tablist">
     <button role="tab" id="tabLoop" aria-selected="true">Cắt &amp; Lặp</button>
     <button role="tab" id="tabKb" aria-selected="false">Bàn phím</button>
