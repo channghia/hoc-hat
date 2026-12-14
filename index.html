@@ -81,6 +81,7 @@
 </style>
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/loi-mic.js"></script>
 </head>
 <body>
 <div id="app">
@@ -305,7 +306,7 @@ async function start(deviceId) {
     setTimeout(() => log(`Độ trễ trình duyệt báo: vào+xử lý ${((ctx.baseLatency || 0) * 1000).toFixed(1)} ms · ra ${((ctx.outputLatency || 0) * 1000).toFixed(1)} ms · mic ${tr.getSettings && tr.getSettings().latency != null ? (tr.getSettings().latency * 1000).toFixed(1) + ' ms' : '?'}`), 1500);
   } catch (e) {
     log('Không mở được mic: ' + e.name + ': ' + (e.message || ''));
-    say(TIPS[e.name] || ('Không mở được micro: ' + (e.message || e.name)), 'bad');
+    say(loiMic(e), 'bad');
   }
 }
 // Chỉ mở lại mic khi danh sách thiết bị thật sự đổi (cắm/rút). Chrome hay báo 'devicechange' cả khi không có gì đổi,

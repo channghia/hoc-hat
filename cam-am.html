@@ -110,6 +110,7 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
 @media (max-height: 640px) { #rNote { font-size: 26px; } button { min-height: 34px; } }
 </style>
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/loi-mic.js"></script>
 <script src="lib/giong-em.js"></script>
 </head>
 <body>
@@ -234,7 +235,7 @@ const nameMidi = n => { const r = /^([A-G])(#?)(-?\d)$/.exec(n); return r ? 12 *
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const fmtCent = c => (c >= 0 ? '+' : '−') + Math.abs(c).toFixed(0);
 let toastT;
-function toast(s) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+function toast(s, ms = 2600) { const t = $('toast'); t.textContent = s; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
 
 // ---------------------------------------------------------------- cài đặt
 const ST = Object.assign({ dur: 3, sharp: true, timbre: 'warm', oct: 3, src: 'voice', pack: 'vocalset-m6', mode: 'xf', fill: true, psola: true, mon: false, monVol: 1 },
@@ -838,8 +839,8 @@ $('btnRec').onclick = async () => {
   if (rec) { stopRec(); return; }
   const c = ac(); stopAll();
   let stream;
-  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
-  catch (e) { toast(e.name === 'NotAllowedError' ? 'Micro bị chặn, hãy cho phép micro cho trang này.' : 'Không mở được micro: ' + e.name); return; }
+  try { stream = await moMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false }); }
+  catch (e) { toast(loiMic(e), 9000); return; }
   if (c.state !== 'running') await c.resume().catch(() => {});
   const src = c.createMediaStreamSource(stream), proc = c.createScriptProcessor(2048, 1, 1), mute = c.createGain();
   mute.gain.value = 0; src.connect(proc); proc.connect(mute); mute.connect(c.destination);

@@ -96,6 +96,7 @@
 </style>
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/loi-mic.js"></script>
 </head>
 <body>
 <div id="app">
@@ -453,12 +454,13 @@ async function startTest(i, p = null) {
   testing = { i, p, item, t0: 0, units: lang === 'zh' ? zhTones(item).chars.length : Math.max(1, item[0].split(/[\s·]+/).filter(Boolean).length * (lang === 'en' ? 1 : 2)) };
   showSheet(`<div class="big">${esc(item[0])}</div><div class="st">Đang mở micro…</div><button class="act stop">Dừng</button>`);
   try {
-    if (!stream) stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false } });
+    if (stream && !stream.getAudioTracks().some(t => t.readyState === 'live')) stream = null;  // iOS tắt mic khi chuyển app
+    if (!stream) { try { stream = await moMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false }); } catch (e) { e.laMic = 1; throw e; } }
     if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; try { ac = new AC({ latencyHint: 'interactive' }); } catch (_) { ac = new AC(); } an = ac.createAnalyser(); an.fftSize = 2048; }
     if (micSrc) micSrc.disconnect();
     micSrc = ac.createMediaStreamSource(stream); micSrc.connect(an);
     await ac.resume();
-  } catch (e) { testing = null; showSheet(`<div class="st bad">Không mở được micro. Hãy cho phép Safari dùng micro rồi thử lại.</div><button class="act close">Đóng</button>`); return; }
+  } catch (e) { testing = null; showSheet(`<div class="st bad">${esc(e && e.laMic ? loiMic(e) : 'Lỗi âm thanh sau khi mở micro: ' + ((e && (e.message || e.name)) || e))}</div><button class="act close">Đóng</button>`); return; }
 
   frames = []; heard = null; recogErr = null; recChunks = [];
   if (recURL) { URL.revokeObjectURL(recURL); recURL = null; }

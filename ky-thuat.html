@@ -108,6 +108,7 @@
   html.sang #pBox { border-radius: 6px; }   /* đồ thị cao độ giữ nền tối để nét vẽ rõ */
 </style>
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/loi-mic.js"></script>
 <script src="lib/giong-mau.js"></script>
 </head>
 <body>
@@ -416,7 +417,7 @@ async function startMic() {
     analyser = ctx.createAnalyser(); analyser.fftSize = 4096; tbuf = new Float32Array(analyser.fftSize);
     src.connect(hp); hp.connect(analyser);
     micOn = true; return true;
-  } catch (e) { phase(MIC_TIPS[e.name] || ('Không mở được micro: ' + (e.message || e.name)), 'bad'); return false; }
+  } catch (e) { phase(loiMic(e), 'bad'); return false; }
 }
 const mf = m => 440 * Math.pow(2, (m - 69) / 12);
 // Tiếng mẫu bằng giọng người: lấy từ bộ giọng của trang Luyện cảm âm (lib/giong-mau.js).

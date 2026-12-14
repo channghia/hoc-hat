@@ -97,6 +97,7 @@
 </style>
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/loi-mic.js"></script>
 </head>
 <body>
 
@@ -428,8 +429,8 @@ $('rec').onclick = async () => {
   }
 };
 async function openMic() {
-  try { recStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); return true; }
-  catch { hint('Không mở được micro. Cho phép Safari dùng micro rồi thử lại.', 1); return false; }
+  try { recStream = await moMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false }); return true; }
+  catch (e) { hint(loiMic(e), 1); return false; }
 }
 function startRecorder() {
   chunks = []; mr = new MediaRecorder(recStream);
