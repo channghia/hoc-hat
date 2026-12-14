@@ -39,6 +39,14 @@
   .tip b { color: var(--text); }
   .card a, .tip a { color: var(--acc); }
   .src { font-size: 12px; color: var(--dim); } .src a { color: var(--dim); text-decoration: underline; }
+  details.acc { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0 14px; font-size: 15px; }
+  details.acc summary { list-style: none; cursor: pointer; min-height: 52px; display: flex; flex-direction: column; justify-content: center; padding: 8px 22px 8px 0; position: relative; }
+  details.acc summary::-webkit-details-marker { display: none; }
+  details.acc summary::after { content: '›'; position: absolute; right: 2px; top: 50%; transform: translateY(-50%); color: var(--dim); font-size: 22px; transition: transform .15s; }
+  details.acc[open] summary::after { transform: translateY(-50%) rotate(90deg); }
+  details.acc summary span { color: var(--dim); font-size: 14px; }
+  details.acc ul { margin: 0 0 8px; padding-left: 20px; } details.acc li { margin: 4px 0; }
+  details.acc .ex { margin-bottom: 10px; }
   .ex { display: flex; gap: 12px; align-items: center; background: #172420; border: 1px solid #2b4a40; border-radius: 12px; padding: 10px 12px; cursor: pointer; }
   .ex .d { flex: 1; font-size: 14px; color: var(--dim); } .ex .d b { display: block; color: var(--text); font-size: 16px; }
   .ex .go { flex: 0 0 auto; min-height: 40px; padding: 0 16px; background: var(--acc); color: #0c1512; border-radius: 20px; display: grid; place-items: center; font-weight: 700; font-size: 14px; }
@@ -272,27 +280,27 @@ const HD_CAM_AM = {
     `<h4>Một buổi tập nên thế nào</h4><ol><li>Khởi động 5 đến 10 phút (rung môi, ngân "m", thổi ống hút, xem trang Thanh nhạc).</li><li>Tập cảm âm 10 đến 15 phút ở vùng giọng thoải mái.</li><li>Nghỉ, uống nước. Hát nhỏ và đi dần xuống thấp 2 phút để hạ giọng.</li></ol>`
   ],
   'Chỉ số': [
-    '!Mỗi chỉ số dưới đây có 3 dòng: <b>nó cho biết gì</b>, <b>số to hay nhỏ thì tốt</b>, và <b>tập thế nào</b>. Bấm "Tập" ở bài gợi ý để vào luyện ngay.',
-    `<h4>Lệch (cent)</h4><ul><li><b>Cho biết:</b> bạn hát cao hơn hay thấp hơn nốt mẫu bao nhiêu. 100 cent = nửa cung.</li><li><b>Số:</b> càng gần 0 càng trúng. Dấu + là phô (cao quá), − là non (thấp quá). Dưới ±20 cent là trúng (xanh).</li><li><b>Tập:</b> nghe kỹ rồi mới hát, hát nhỏ. Luôn phô thì nhắm hơi thấp hơn, luôn non thì nhắm hơi cao hơn.</li></ul>`,
+    '!Chạm vào một chỉ số để xem: <b>nó cho biết gì</b>, <b>số to hay nhỏ thì tốt</b>, <b>tập thế nào</b>, kèm bài tập gợi ý.',
+    `<h4 data-gist="gần 0 = hát trúng nốt">Lệch (cent)</h4><ul><li><b>Cho biết:</b> bạn hát cao hơn hay thấp hơn nốt mẫu bao nhiêu. 100 cent = nửa cung.</li><li><b>Số:</b> càng gần 0 càng trúng. Dấu + là phô (cao quá), − là non (thấp quá). Dưới ±20 cent là trúng (xanh).</li><li><b>Tập:</b> nghe kỹ rồi mới hát, hát nhỏ. Luôn phô thì nhắm hơi thấp hơn, luôn non thì nhắm hơi cao hơn.</li></ul>`,
     { ex: 'earSame' },
-    `<h4>Trong ±25 cent (%)</h4><ul><li><b>Cho biết:</b> bạn giữ được nốt trong bao lâu, chứ không chỉ chạm tới rồi trôi đi.</li><li><b>Số:</b> càng cao càng tốt. Trên 70% là giữ tốt.</li><li><b>Tập:</b> hơi ra đều như thổi một luồng gió nhẹ, không đẩy mạnh dần. Nhìn đường vạch và giữ nó trong dải xanh.</li></ul>`,
+    `<h4 data-gist="cao = giữ nốt vững">Trong ±25 cent (%)</h4><ul><li><b>Cho biết:</b> bạn giữ được nốt trong bao lâu, chứ không chỉ chạm tới rồi trôi đi.</li><li><b>Số:</b> càng cao càng tốt. Trên 70% là giữ tốt.</li><li><b>Tập:</b> hơi ra đều như thổi một luồng gió nhẹ, không đẩy mạnh dần. Nhìn đường vạch và giữ nó trong dải xanh.</li></ul>`,
     { ex: 'hold' }, { ex: 'hiss' },
-    `<h4>Vào nốt (ms)</h4><ul><li><b>Cho biết:</b> mất bao lâu từ lúc cất tiếng tới lúc trúng nốt.</li><li><b>Số:</b> càng nhỏ càng tốt. Số lớn nghĩa là bạn đang dò nốt, hoặc trượt từ dưới lên.</li><li><b>Tập:</b> trước khi hát, ngân thầm nốt trong đầu cho tới khi "nghe" được nó. Bắt đầu bằng "m" rồi mở ra nguyên âm giúp vào nốt êm và trúng.</li></ul>`,
+    `<h4 data-gist="nhỏ = vào nốt nhanh, không dò">Vào nốt (ms)</h4><ul><li><b>Cho biết:</b> mất bao lâu từ lúc cất tiếng tới lúc trúng nốt.</li><li><b>Số:</b> càng nhỏ càng tốt. Số lớn nghĩa là bạn đang dò nốt, hoặc trượt từ dưới lên.</li><li><b>Tập:</b> trước khi hát, ngân thầm nốt trong đầu cho tới khi "nghe" được nó. Bắt đầu bằng "m" rồi mở ra nguyên âm giúp vào nốt êm và trúng.</li></ul>`,
     { ex: 'earMem' }, { ex: 'hum' },
-    `<h4>Độ mượt</h4><ul><li><b>Cho biết:</b> cao độ có đứng yên hay cứ nhích lên nhích xuống liên tục.</li><li><b>Số:</b> càng nhỏ âm thanh càng êm, liền. Số lớn là giọng rung lắc, gợn.</li><li><b>Tập:</b> hơi đều, cổ và hàm thả lỏng, hát nhỏ vừa. Thổi qua ống hút giúp dây thanh rung đều mà không phải gồng.</li></ul>`,
+    `<h4 data-gist="nhỏ = âm thanh êm, liền">Độ mượt</h4><ul><li><b>Cho biết:</b> cao độ có đứng yên hay cứ nhích lên nhích xuống liên tục.</li><li><b>Số:</b> càng nhỏ âm thanh càng êm, liền. Số lớn là giọng rung lắc, gợn.</li><li><b>Tập:</b> hơi đều, cổ và hàm thả lỏng, hát nhỏ vừa. Thổi qua ống hút giúp dây thanh rung đều mà không phải gồng.</li></ul>`,
     { ex: 'straw' }, { ex: 'hold' },
-    `<h4>Gia tốc lúc vào nốt</h4><ul><li><b>Cho biết:</b> giọng có bị giật cục khi mới vào nốt không.</li><li><b>Số:</b> càng nhỏ càng tốt, nghĩa là vào nốt trơn tru.</li><li><b>Tập:</b> giống độ mượt. Thêm bài ngân "mmm" để vào tiếng nhẹ.</li></ul>`,
-    `<h4>Lên tiếng (ms)</h4><ul><li><b>Cho biết:</b> âm lượng bật lên nhanh hay chậm khi bạn cất tiếng.</li><li><b>Số:</b> rất nhỏ là đang "đánh tiếng" bằng cổ (hại dây thanh nếu lặp nhiều). Rất lớn là hơi ra trước tiếng (giọng xì hơi). Vừa phải là tốt nhất.</li><li><b>Tập:</b> ngắt tiếng "ha" nhẹ để cảm nhận hơi và tiếng ra cùng lúc.</li></ul>`,
+    `<h4 data-gist="nhỏ = vào nốt không giật">Gia tốc lúc vào nốt</h4><ul><li><b>Cho biết:</b> giọng có bị giật cục khi mới vào nốt không.</li><li><b>Số:</b> càng nhỏ càng tốt, nghĩa là vào nốt trơn tru.</li><li><b>Tập:</b> giống độ mượt. Thêm bài ngân "mmm" để vào tiếng nhẹ.</li></ul>`,
+    `<h4 data-gist="vừa phải là tốt nhất">Lên tiếng (ms)</h4><ul><li><b>Cho biết:</b> âm lượng bật lên nhanh hay chậm khi bạn cất tiếng.</li><li><b>Số:</b> rất nhỏ là đang "đánh tiếng" bằng cổ (hại dây thanh nếu lặp nhiều). Rất lớn là hơi ra trước tiếng (giọng xì hơi). Vừa phải là tốt nhất.</li><li><b>Tập:</b> ngắt tiếng "ha" nhẹ để cảm nhận hơi và tiếng ra cùng lúc.</li></ul>`,
     { ex: 'staccato' },
-    `<h4>Độ sạch tiếng (CPP, HNR)</h4><ul><li><b>Cho biết:</b> giọng trong hay lẫn tiếng hơi, khàn, rè.</li><li><b>Số:</b> càng cao giọng càng trong. Chỉ so với chính bạn hôm trước hoặc cột VocalSet trong app.</li><li><b>Tập:</b> khép dây thanh vừa đủ, không xì hơi. Ngân "mmm" và rung môi giúp tiếng gọn. Số tụt hẳn so với ngày thường là dấu hiệu giọng mệt: nghỉ.</li></ul>`,
+    `<h4 data-gist="cao = giọng trong, ít hơi">Độ sạch tiếng (CPP, HNR)</h4><ul><li><b>Cho biết:</b> giọng trong hay lẫn tiếng hơi, khàn, rè.</li><li><b>Số:</b> càng cao giọng càng trong. Chỉ so với chính bạn hôm trước hoặc cột VocalSet trong app.</li><li><b>Tập:</b> khép dây thanh vừa đủ, không xì hơi. Ngân "mmm" và rung môi giúp tiếng gọn. Số tụt hẳn so với ngày thường là dấu hiệu giọng mệt: nghỉ.</li></ul>`,
     { ex: 'hum' }, { ex: 'lip' },
-    `<h4>Đều chu kỳ (jitter, shimmer)</h4><ul><li><b>Cho biết:</b> từng rung động nhỏ của dây thanh có đều nhau không. Jitter là độ đều cao độ, shimmer là độ đều âm lượng.</li><li><b>Số:</b> càng nhỏ càng tốt. Mốc tham khảo: jitter dưới 1,04%, shimmer dưới 3,81%.</li><li><b>Tập:</b> giữ hơi đều và nhỏ vừa. Nếu nhiều ngày liền đều vượt mốc và giọng khàn: đi khám, đừng cố tập.</li></ul>`,
+    `<h4 data-gist="nhỏ = dây thanh rung đều">Đều chu kỳ (jitter, shimmer)</h4><ul><li><b>Cho biết:</b> từng rung động nhỏ của dây thanh có đều nhau không. Jitter là độ đều cao độ, shimmer là độ đều âm lượng.</li><li><b>Số:</b> càng nhỏ càng tốt. Mốc tham khảo: jitter dưới 1,04%, shimmer dưới 3,81%.</li><li><b>Tập:</b> giữ hơi đều và nhỏ vừa. Nếu nhiều ngày liền đều vượt mốc và giọng khàn: đi khám, đừng cố tập.</li></ul>`,
     { ex: 'straw' },
-    `<h4>H1−H2</h4><ul><li><b>Cho biết:</b> dây thanh khép lỏng hay chặt.</li><li><b>Số:</b> cao là khép lỏng, giọng nhiều hơi. Thấp (hoặc âm) là khép chặt, giọng ép, dễ mỏi. Tốt nhất là ở giữa, gần số của bạn khi hát thoải mái.</li><li><b>Tập:</b> giọng nhiều hơi thì tập ngắt tiếng "ha" nhẹ. Giọng ép thì hát nhỏ lại, thổi ống hút.</li></ul>`,
+    `<h4 data-gist="ở giữa là tốt nhất">H1−H2</h4><ul><li><b>Cho biết:</b> dây thanh khép lỏng hay chặt.</li><li><b>Số:</b> cao là khép lỏng, giọng nhiều hơi. Thấp (hoặc âm) là khép chặt, giọng ép, dễ mỏi. Tốt nhất là ở giữa, gần số của bạn khi hát thoải mái.</li><li><b>Tập:</b> giọng nhiều hơi thì tập ngắt tiếng "ha" nhẹ. Giọng ép thì hát nhỏ lại, thổi ống hút.</li></ul>`,
     { ex: 'staccato' }, { ex: 'straw' },
-    `<h4>Độ vang SPR</h4><ul><li><b>Cho biết:</b> giọng có "sáng", có độ vang xa hay không.</li><li><b>Số:</b> càng cao giọng càng sáng, vang mà không cần to.</li><li><b>Tập:</b> đặt giọng ra trước, cảm thấy môi và mũi rung. Âm "nây" sáng giúp tìm chỗ vang.</li></ul>`,
+    `<h4 data-gist="cao = giọng sáng, vang xa">Độ vang SPR</h4><ul><li><b>Cho biết:</b> giọng có "sáng", có độ vang xa hay không.</li><li><b>Số:</b> càng cao giọng càng sáng, vang mà không cần to.</li><li><b>Tập:</b> đặt giọng ra trước, cảm thấy môi và mũi rung. Âm "nây" sáng giúp tìm chỗ vang.</li></ul>`,
     { ex: 'vowels' }, { ex: 'arp' },
-    `<h4>Rung (vibrato)</h4><ul><li><b>Cho biết:</b> giọng rung lên xuống bao nhiêu lần mỗi giây (Hz), rung rộng bao nhiêu (cent), và rung có đều không.</li><li><b>Số:</b> rung đẹp khoảng 5 đến 7 Hz, nhịp đều. Dưới ±15 cent là giọng thẳng, cũng tốt. Rung chậm và rộng là giọng chao (hơi không đều). Rung nhanh và hẹp là cổ đang gồng.</li><li><b>Tập:</b> giữ thẳng được trước, rung sau. Rung phải tự đến khi cổ thả lỏng, không cố lắc.</li></ul>`,
+    `<h4 data-gist="5–7 Hz, đều là đẹp">Rung (vibrato)</h4><ul><li><b>Cho biết:</b> giọng rung lên xuống bao nhiêu lần mỗi giây (Hz), rung rộng bao nhiêu (cent), và rung có đều không.</li><li><b>Số:</b> rung đẹp khoảng 5 đến 7 Hz, nhịp đều. Dưới ±15 cent là giọng thẳng, cũng tốt. Rung chậm và rộng là giọng chao (hơi không đều). Rung nhanh và hẹp là cổ đang gồng.</li><li><b>Tập:</b> giữ thẳng được trước, rung sau. Rung phải tự đến khi cổ thả lỏng, không cố lắc.</li></ul>`,
     { ex: 'vibcheck' }, { ex: 'vibtrain' }
   ],
   'Hát đúng': [
@@ -326,8 +334,17 @@ const SEC_KEY = CAM_AM ? 'hh.ca.sec' : 'hh.kt.sec', SEC0 = CAM_AM ? 'Bắt đầ
 let sec = LS.get(SEC_KEY, SEC0); if (!SECS[sec]) sec = SEC0;
 function render() {
   $('secs').innerHTML = Object.keys(SECS).map(s => `<button class="${s === sec ? 'on' : ''}">${s}</button>`).join('');
-  $('list').innerHTML = SECS[sec].map(it => {
+  // Trên điện thoại: thẻ chỉ số (có data-gist) thu gọn thành một dòng "tên · ý nghĩa", chạm để mở, bài tập gợi ý nằm trong thẻ.
+  const items = [];
+  for (let it of SECS[sec]) {
     if (typeof it === 'function') it = it();
+    const last = items[items.length - 1];
+    if (typeof it === 'object' && last && last.acc) { last.ex.push(it); continue; }
+    const m = typeof it === 'string' && it.match(/^<h4 data-gist="([^"]*)">([^<]*)<\/h4>([\s\S]*)$/);
+    items.push(m ? { acc: true, ten: m[2], gist: m[1], body: m[3], ex: [] } : it);
+  }
+  $('list').innerHTML = items.map(it => {
+    if (it && it.acc) return `<details class="acc"><summary><b>${it.ten}</b><span>${it.gist}</span></summary>${it.body}${it.ex.map(x => { const e = EX[x.ex]; return `<div class="ex" data-ex="${x.ex}"><div class="d"><b>${e.name}</b>${e.sub}</div><span class="go">Tập</span></div>`; }).join('')}</details>`;
     if (typeof it === 'object') { const e = EX[it.ex]; return `<div class="ex" data-ex="${it.ex}"><div class="d"><b>${e.name}</b>${e.sub}</div><span class="go">Tập</span></div>`; }
     if (it[0] === '!') return `<div class="tip">${it.slice(1)}</div>`;
     if (it[0] === '@') return `<div class="src">Nguồn: ${it.slice(1)}</div>`;
