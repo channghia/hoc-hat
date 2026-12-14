@@ -175,9 +175,10 @@ function fillSettings() {
 $('gear').onclick = () => { fillSettings(); $('set').hidden = false; };
 $('setClose').onclick = () => { $('set').hidden = true; render(); };
 $('set').onclick = e => { if (e.target.id === 'set') $('setClose').onclick(); };
-$('sLo').onchange = e => { S.lo = +e.target.value; if (S.hi - S.lo < 12) S.hi = S.lo + 12; LS.set('hh.kt.lo', S.lo); LS.set('hh.kt.hi', S.hi); fillSettings(); };
-$('sHi').onchange = e => { S.hi = +e.target.value; if (S.hi - S.lo < 12) S.lo = S.hi - 12; LS.set('hh.kt.lo', S.lo); LS.set('hh.kt.hi', S.hi); fillSettings(); };
-$('sVoice').onchange = e => { S.voice = e.target.value; LS.set('hh.kt.voice', S.voice); };
+const doiGioiMau = () => { if (window.GiongMau) GiongMau.setGioi(zone().fem ? 'nu' : 'nam').then(toneInfo); };
+$('sLo').onchange = e => { S.lo = +e.target.value; if (S.hi - S.lo < 12) S.hi = S.lo + 12; LS.set('hh.kt.lo', S.lo); LS.set('hh.kt.hi', S.hi); fillSettings(); doiGioiMau(); };
+$('sHi').onchange = e => { S.hi = +e.target.value; if (S.hi - S.lo < 12) S.lo = S.hi - 12; LS.set('hh.kt.lo', S.lo); LS.set('hh.kt.hi', S.hi); fillSettings(); doiGioiMau(); };
+$('sVoice').onchange = e => { S.voice = e.target.value; LS.set('hh.kt.voice', S.voice); doiGioiMau(); };
 $('sTone').onchange = e => { S.tone = e.target.value; LS.set('hh.kt.tone', S.tone); toneInfo(); if (S.tone === 'giong' && ctx) loadVoices(); };
 $('sGuide').onchange = e => { S.guide = e.target.checked; LS.set('hh.kt.guide', S.guide ? '1' : '0'); };
 $('sAuto').onchange = e => { S.auto = e.target.checked; LS.set('hh.kt.auto', S.auto ? '1' : '0'); };
@@ -422,12 +423,13 @@ const mf = m => 440 * Math.pow(2, (m - 69) / 12);
 let voicesOk = false, voicesN = 0, lastSrc = '';
 function loadVoices() {
   if (!window.GiongMau || !ctx) return Promise.resolve(0);
+  GiongMau.setGioi(zone().fem ? 'nu' : 'nam');   // tiếng mẫu cùng giới với loại giọng đã đặt
   return GiongMau.load(ctx).then(n => { voicesN = n; voicesOk = n > 0; toneInfo(); return n; }).catch(() => 0);
 }
 function toneInfo() {
   const el = $('sToneInfo'); if (!el) return;
   el.innerHTML = S.tone !== 'giong' ? 'Tiếng tam giác + sin, không giống giọng người.'
-    : voicesOk ? `Đang dùng bộ "<b>${GiongMau.packName()}</b>" (${voicesN} mẫu). Đổi bộ giọng, nạp hoặc lưu mẫu của bạn trong <a href="cam-am.html" style="color:var(--acc)">Luyện cảm âm</a>; bài ở đây dùng theo.`
+    : voicesOk ? `Đang dùng bộ "<b>${GiongMau.packName()}</b>" (${voicesN} mẫu). Đổi bộ giọng, nạp hoặc lưu mẫu của bạn trong <a href="cam-am.html" style="color:var(--acc)">Luyện cảm âm</a>; bài ở đây dùng theo. Nếu bộ đó khác giới với loại giọng đặt ở đây (giọng ${zone().n}), app tự lấy bộ VocalSet ${zone().fem ? 'nữ' : 'nam'} đầu tiên.`
     : 'Bộ giọng sẽ được tải khi bạn bấm Bắt đầu. Nếu không tải được, app dùng tiếng tổng hợp.';
 }
 function sampleVoice(t0, t1, pts, vol) {
