@@ -21,7 +21,7 @@
   #speed { min-height: 44px; padding: 0 14px; background: var(--card); border: 1px solid var(--line); font-size: 14px; border-radius: 22px; }
   #songsLink { min-height: 44px; padding: 0 14px; background: var(--acc); color: #0c1512; font-size: 14px; font-weight: 600; border-radius: 22px; display: grid; place-items: center; text-decoration: none; }
   #speed.on { background: var(--acc); color: #0c1512; border-color: var(--acc); }
-  #langs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; background: var(--card); padding: 4px; border-radius: 14px; }
+  #langs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; background: var(--card); padding: 4px; border-radius: 14px; }
   #langs button { min-height: 44px; background: transparent; font-size: 15px; color: var(--dim); border-radius: 10px; }
   #langs button.on { background: var(--acc); color: #0c1512; }
   #secs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; flex: 0 0 auto; }
@@ -195,6 +195,34 @@ const DATA = {
       ],
     } },
 
+  vi: { name: 'Việt', voice: 'vi-VN', ph: 'Dán câu tiếng Việt, ví dụ Em ơi Hà Nội phố',
+    secs: {
+      'Thanh điệu': [
+        '!Tiếng Việt có <b>6 thanh</b>. Nhạc sĩ thường viết giai điệu theo thanh của lời, nên đọc đúng thanh trước thì hát mới rõ chữ và dễ vào đúng nốt.',
+        ['ma · mà · má', 'ngang · huyền · sắc', 'bằng · thấp, đi xuống · cao, đi lên', ''],
+        ['mả · mã · mạ', 'hỏi · ngã · nặng', 'xuống rồi lên · lên, có chỗ thắt · thấp, tắt gọn', 'Giọng Bắc: ngã có chỗ thắt giữa chữ, nặng tắt gọn. Giọng Nam: hỏi và ngã đọc gần như nhau.'],
+        ['người · những · ngọt', 'huyền · ngã · nặng', '', 'Ba thanh hay bị đọc lẫn khi hát nhanh.'],
+        ['nhớ · nhỡ', 'sắc · ngã', 'cùng đi lên, ngã có chỗ thắt', ''],
+      ],
+      'Âm cuối': [
+        '!Khi hát nốt dài: <b>ngân trên nguyên âm</b>, chỉ đóng âm cuối khi hết nốt. Âm cuối c, t, p, ch là âm tắc: chặn hơi lại, <b>không bật hơi</b> ra.',
+        ['mắt · mặt', '-t', 'đầu lưỡi chặn ở chân răng', 'Không bật ra thành "mắt-tờ".'],
+        ['đẹp · tháp', '-p', 'hai môi khép lại', ''],
+        ['nhạc · học', '-c', 'cuống lưỡi chặn', 'Sau o, ô, u (học, cốc, cúc) môi khép tròn lại ở cuối (giọng Bắc).'],
+        ['mong · không', '-ng', 'cuối chữ môi khép tròn', 'Sau o, ô, u, âm ng đi kèm khép môi. Đừng ngân trên âm ng.'],
+        ['anh · tình', '-nh', 'mặt lưỡi nâng lên vòm', 'Ngân trên a, i; cuối nốt mới đưa lưỡi lên.'],
+        ['em · đêm', '-m', 'khép môi khi hết nốt', 'Khép môi sớm thì nốt dài thành tiếng ngậm "mmm".'],
+      ],
+      'Nguyên âm': [
+        '!Nốt dài phải giữ nguyên khẩu hình nguyên âm. Lên cao dễ bị đổi nguyên âm, làm chữ nghe sai.',
+        ['thư · thu', 'ư · u', 'ư môi dẹt · u môi tròn', 'Hát cao dễ biến ư thành u: giữ môi dẹt.'],
+        ['cơm · câm', 'ơ · â', 'ơ dài · â ngắn', 'â là ơ đọc ngắn, đi liền với âm cuối.'],
+        ['an · ăn', 'a · ă', 'a dài · ă ngắn', ''],
+        ['mưa · mua', 'ưa · uô', 'âm đôi', 'Đọc rõ cả hai phần, không nuốt phần sau.'],
+        ['thương · biết', 'ươ · iê', 'âm đôi', ''],
+      ],
+    } },
+
   en: { name: 'Anh', voice: 'en-US', ph: 'Dán câu tiếng Anh, ví dụ I will always love you',
     secs: {
       'Âm khó': [
@@ -358,8 +386,8 @@ function theCau(x, i, L) {
     <div class="pw">${ps.length > 1 ? ps.map((q, j) => `<div class="pp" data-p="${j}"><div class="w"><div class="t" lang="${L.voice}">${esc(q[0])}</div><div class="r">${esc(q[1])}</div>${x.hv && x.hv[j] ? `<div class="hv">${esc(x.hv[j])}</div>` : ''}</div>${micBtn(i, j)}</div>`).join('') : ''}</div>
     <div class="buoc">2. Đọc cả câu</div>
     <div class="caRow"><div class="d"><i>${esc(x[2])}</i></div><button class="mic ca" aria-label="Đọc cả câu và chấm">${MIC}<b>Cả câu</b>${ca != null ? `<span>${ca}</span>` : ''}</button></div>
-    <div class="buoc">3. Hiểu nghĩa <button class="ngBtn">${x.ngHien ? 'Ẩn nghĩa' : 'Xem nghĩa'}</button></div>
-    <div class="ng" lang="vi"${x.ngHien ? '' : ' hidden'}>${x.ngHtml || ''}</div>
+    ${lang === 'vi' ? '' : `<div class="buoc">3. Hiểu nghĩa <button class="ngBtn">${x.ngHien ? 'Ẩn nghĩa' : 'Xem nghĩa'}</button></div>
+    <div class="ng" lang="vi"${x.ngHien ? '' : ' hidden'}>${x.ngHtml || ''}</div>`}
   </div>`;
 }
 function render() {
@@ -449,7 +477,7 @@ async function startTest(i, p = null) {
   if (testing) return stopTest();
   const item = itemOf(i, p);
   speechSynthesis?.cancel();
-  testing = { i, p, item, t0: 0, units: lang === 'zh' ? zhTones(item).chars.length : Math.max(1, item[0].split(/[\s·]+/).filter(Boolean).length * (lang === 'en' ? 1 : 2)) };
+  testing = { i, p, item, t0: 0, units: lang === 'zh' ? zhTones(item).chars.length : Math.max(1, item[0].split(/[\s·]+/).filter(Boolean).length * (lang === 'en' || lang === 'vi' ? 1 : 2)) };
   showSheet(`<div class="big">${esc(item[0])}</div><div class="st">Đang mở micro…</div><button class="act stop">Dừng</button>`);
   try {
     if (stream && !stream.getAudioTracks().some(t => t.readyState === 'live')) stream = null;  // iOS tắt mic khi chuyển app
@@ -527,10 +555,10 @@ function lev(a, b) {
 }
 function normText(s) {
   s = s.toLowerCase().replace(/[·.,!?;:'"“”‘’。，！？、「」…\-]/g, ' ');
-  return lang === 'en' ? s.split(/\s+/).filter(Boolean) : [...s.replace(/\s+/g, '')];
+  return lang === 'en' || lang === 'vi' ? s.split(/\s+/).filter(Boolean) : [...s.replace(/\s+/g, '')];
 }
 // Chữ chỉ một âm (つ, 吗...): máy nhận dạng hay bỏ qua, nên nhắc đọc lặp vài lần
-const motAm = item => lang !== 'en' && [...item[0].replace(/[\s·]/g, '')].length === 1;
+const motAm = item => lang !== 'en' && lang !== 'vi' && [...item[0].replace(/[\s·]/g, '')].length === 1;
 // Tiếng Nhật: đổi chữ máy nghe được (có thể ra kanji, vd 津, 通) về hiragana bằng kuromoji để so cách đọc
 let kuroP = null;
 function kuro() {
@@ -693,7 +721,7 @@ async function napBaiPhatAm(id) {
     const s = await new Promise((ok, no) => { const q = db.transaction('songs').objectStore('songs').get(id); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
     if (!s) { $('warn').textContent = 'Không tìm thấy bài trong máy.'; return; }
     const L = DATA[s.lang];
-    if (!L) { $('warn').textContent = 'Phần Phát âm hiện có tiếng Trung, Anh, Nhật, Hàn. Bài "' + s.title + '" không thuộc các tiếng này.'; return; }
+    if (!L) { $('warn').textContent = 'Phần Phát âm hiện có tiếng Việt, Trung, Anh, Nhật, Hàn. Bài "' + s.title + '" không thuộc các tiếng này.'; return; }
     $('warn').textContent = 'Đang chuẩn bị lời bài...';
     let ph = async () => '', chu = t => t;
     if (s.lang === 'zh') {
@@ -716,7 +744,7 @@ async function napBaiPhatAm(id) {
       return it;
     }));
     const name = 'Bài: ' + s.title;
-    L.secs = { [name]: ['!Lời bài <b>' + esc(s.title) + '</b>. Mỗi câu học theo 3 bước: <b>1.</b> đọc từng chữ (bấm chữ để nghe, bấm micro để đọc theo và chấm), <b>2.</b> đọc cả câu (bấm dòng câu để nghe, bấm Cả câu để đọc và chấm), <b>3.</b> xem nghĩa từng chữ và cả câu (tra Wiktionary tiếng Việt và Google Dịch). Chữ nhỏ màu cam dưới pinyin là âm Hán Việt.', ...items], ...L.secs };
+    L.secs = { [name]: ['!Lời bài <b>' + esc(s.title) + '</b>. ' + (s.lang === 'vi' ? 'Mỗi câu học theo 2 bước: <b>1.</b> đọc từng chữ (bấm chữ để nghe, bấm micro để đọc theo và chấm), <b>2.</b> đọc cả câu (bấm dòng câu để nghe, bấm Cả câu để đọc và chấm).' : 'Mỗi câu học theo 3 bước: <b>1.</b> đọc từng chữ (bấm chữ để nghe, bấm micro để đọc theo và chấm), <b>2.</b> đọc cả câu (bấm dòng câu để nghe, bấm Cả câu để đọc và chấm), <b>3.</b> xem nghĩa từng chữ và cả câu (tra Wiktionary tiếng Việt và Google Dịch).' + (s.lang === 'zh' ? ' Chữ nhỏ màu cam dưới pinyin là âm Hán Việt.' : '')), ...items], ...L.secs };
     lang = s.lang; sec = name; $('warn').textContent = ''; render();
   } catch (e) { $('warn').textContent = 'Không đọc được bài: ' + (e.message || e); }
 }

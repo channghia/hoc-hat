@@ -509,7 +509,7 @@ function show(r) {
   mute();
   makeDl(r);
   $('ptMsg').textContent = ''; $('ptGo').disabled = $('paGo').disabled = false;
-  $('paGo').hidden = !['zh', 'ja', 'ko', 'en'].includes(r.lang);
+  $('paGo').hidden = !['vi', 'zh', 'ja', 'ko', 'en'].includes(r.lang);
   const mb = b => (b.size / 1e6).toFixed(1).replace('.', ',') + ' MB', sec = ms => Math.round(ms / 1000) + ' giây';
   const voiced = r.midi.reduce((s, v) => s + !isNaN(v), 0), vs = r.midi.filter(v => !isNaN(v)).sort((a, b) => a - b);
   const range = vs.length > 20 ? noteName(vs[Math.floor(vs.length * 0.05)]) + ' đến ' + noteName(vs[Math.floor(vs.length * 0.95)]) : 'không rõ';
