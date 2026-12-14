@@ -466,7 +466,7 @@ function sampleVoice(t0, t1, pts, vol) {
   for (const [t, m, ramp] of pts) { const v = Math.pow(2, (m - mc) / 12); if (ramp) src.playbackRate.exponentialRampToValueAtTime(v, t); else src.playbackRate.setValueAtTime(v, t); }
   const k = vol / 0.32 * 1.15;
   gn.gain.setValueAtTime(0, t0); gn.gain.linearRampToValueAtTime(k, t0 + 0.02); gn.gain.setTargetAtTime(0, t1 - 0.03, 0.025);
-  src.connect(gn); gn.connect(master); src.start(t0); src.stop(t1 + 0.25);
+  src.connect(gn); gn.connect(ra()); src.start(t0); src.stop(t1 + 0.25);
   return true;
 }
 // Tiếng tổng hợp: tam giác + sin, qua lọc thấp cho dịu tai.
@@ -481,13 +481,13 @@ function voice(t0, t1, pts, vol = 0.32) {
   }
   g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.02); g.gain.setTargetAtTime(vol * 0.6, t0 + 0.05, 0.3);
   g.gain.setTargetAtTime(0, t1 - 0.03, 0.02);
-  o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(master);
+  o1.connect(lp); o2.connect(g2); g2.connect(lp); lp.connect(g); g.connect(ra());
   o1.start(t0); o2.start(t0); o1.stop(t1 + 0.2); o2.stop(t1 + 0.2);
 }
 function click(t, hi) {
   const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hi ? 1760 : 1320;
   g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.25, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.06);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.08);
+  o.connect(g); g.connect(ra()); o.start(t); o.stop(t + 0.08);
 }
 
 // ---------- Dò cao độ (YIN qua FFT, như app chính) ----------
@@ -572,6 +572,19 @@ function readout(m, tgt) {
   $('pCents').textContent = (c > 0 ? '+' : '') + c + ' cent';
   $('pCents').className = Math.abs(c) <= 25 ? 'ok' : Math.abs(c) <= 50 ? 'warn' : 'bad';
 }
+// Mỗi lần Bắt đầu/Dừng là một phiên mới. Vòng vẽ của phiên cũ tự thoát, tiếng mẫu đã hẹn của phiên cũ bị tắt,
+// nên bấm nhanh nhiều lần không còn chồng nhiều vòng lặp (nguyên nhân app đơ, 14/12).
+let phien = 0, bus = null, dangMo = false;
+const khung = fn => { const p = phien; return requestAnimationFrame(t => { if (p === phien) fn(t); }); };
+function moBus() {
+  if (bus) tatBus();
+  bus = ctx.createGain(); bus.connect(master); return bus;
+}
+function tatBus() {
+  if (!bus) return; const b = bus; bus = null;
+  try { const t = ctx.currentTime; b.gain.cancelScheduledValues(t); b.gain.setValueAtTime(b.gain.value, t); b.gain.linearRampToValueAtTime(0, t + 0.05); setTimeout(() => { try { b.disconnect(); } catch (_) {} }, 120); } catch (_) {}
+}
+const ra = () => bus || master;
 let cur = null, run = null, raf = 0, root = 0, speed = 1, holdNote = 0, holdLen = 6;
 function openEx(key) {
   cur = Object.assign({ key }, EX[key]); stopRun();
@@ -613,7 +626,7 @@ function openEx(key) {
   showRoot();
   $('pCtl').onclick = e => { const b = e.target.closest('button'); if (!b) return; const d = b.dataset.a === 'up' ? 1 : -1;
     if (cur.t === 'pat') { root += d; clampRoot(); } else { holdNote = Math.max(S.lo, Math.min(S.hi, holdNote + d)); if (ctx && !run) { unlock(); const t = ctx.currentTime + 0.03; voice(t, t + 0.8, [[t, holdNote]]); } }
-    showRoot(); };
+    showRoot(); if (!run) drawIdle(); };
   $('pGo').textContent = 'Bắt đầu'; $('pGo').className = '';
   $('prac').hidden = false; sizeCv(); drawIdle();
 }
@@ -622,18 +635,24 @@ function showRoot() { const r = $('pRoot'); if (r) r.textContent = nm(cur.t === 
 $('pClose').onclick = () => { stopRun(); $('prac').hidden = true; if (sec === 'Lịch tập') render(); };
 $('pGo').onclick = async () => {
   if (run) { stopRun(true); return; }
-  unlock();
-  if (cur.t !== 'breath' && !(await startMic())) return;
-  if (cur.t !== 'breath' && cur.t !== 'hiss' && S.tone === 'giong' && !voicesOk) {
-    phase('Đang tải bộ giọng mẫu…');
-    await Promise.race([loadVoices(), new Promise(r => setTimeout(r, 8000))]);
-    phase(voicesOk ? '' : 'Không tải được bộ giọng, dùng tiếng tổng hợp.', voicesOk ? '' : 'warn');
-  }
+  if (dangMo) return;   // đang mở mic/tải giọng mẫu cho lần bấm trước: bỏ qua lần bấm này
+  dangMo = true;
+  try {
+    unlock();
+    if (cur.t !== 'breath' && !(await startMic())) return;
+    if (cur.t !== 'breath' && cur.t !== 'hiss' && S.tone === 'giong' && !voicesOk) {
+      phase('Đang tải bộ giọng mẫu…');
+      await Promise.race([loadVoices(), new Promise(r => setTimeout(r, 8000))]);
+      phase(voicesOk ? '' : 'Không tải được bộ giọng, dùng tiếng tổng hợp.', voicesOk ? '' : 'warn');
+    }
+  } finally { dangMo = false; }
+  if ($('prac').hidden) return;   // đã bấm Đóng trong lúc chờ
+  phien++; moBus();
   $('pGo').textContent = 'Dừng'; $('pGo').className = 'stop'; $('pRes').innerHTML = '';
   if (cur.t === 'pat') startPat(); else if (cur.t === 'hold') startHold(); else if (cur.t === 'ear') startEar(); else if (cur.t === 'hiss') startHiss(); else startBreath();
 };
 function stopRun(user) {
-  if (raf) cancelAnimationFrame(raf); raf = 0;
+  phien++; if (raf) cancelAnimationFrame(raf); raf = 0; if (ctx) tatBus();
   if (run && run.stopped) run.stopped();
   if (run && run.summary && user) run.summary();
   run = null;
@@ -715,7 +734,7 @@ function startPat() {
   const rep = next();
   run = { summary: () => patSummary(reps) };
   const loop = () => {
-    raf = requestAnimationFrame(loop);
+    raf = khung(loop);
     const fr = readFrame(), now = ctx.currentTime;
     if (now < rep.sing - 0.15) { phase('Nghe mẫu · nốt gốc ' + nm(rep.root)); readout(fr.m); }
     else if (now < rep.sing + rep.T + 0.35) {
@@ -802,7 +821,7 @@ function startHold() {
   const fr = [], st = { tg, s0, D, fr };
   run = { summary: () => holdResult(st, true) };
   const loop = () => {
-    raf = requestAnimationFrame(loop);
+    raf = khung(loop);
     const f = readFrame(), now = ctx.currentTime;
     if (now < s0 - 0.1) { phase('Nghe nốt ' + nm(tg)); readout(f.m, tg); }
     else if (now < s0 + D + 0.2) {
@@ -876,7 +895,7 @@ function startHiss() {
   const t0 = ctx.currentTime; let floor = 0, nf = 0, began = 0, last = 0, ended = 0; const pts = [];
   run = { summary: () => {} };
   const loop = () => {
-    raf = requestAnimationFrame(loop);
+    raf = khung(loop);
     const f = readFrame(), now = ctx.currentTime;
     $('pExtra').textContent = ''; $('pNote').textContent = began ? (Math.max(0, (ended || now) - began)).toFixed(1) + ' s' : '–'; $('pCents').textContent = '';
     if (now - t0 < 1) { floor += f.rms; nf++; phase('Im lặng… đang nghe tiếng ồn phòng'); }
@@ -931,7 +950,7 @@ function startEar() {
   run = { summary: () => earSummary(rounds) };
   next();
   const loop = () => {
-    raf = requestAnimationFrame(loop);
+    raf = khung(loop);
     const f = readFrame(), now = ctx.currentTime, k = rounds.length;
     if (now < st.t + REF) { phase(`Lượt ${k}/${N} · nghe ${mode === 'int' ? 'nốt gốc ' + nm(st.ref) : 'nốt mẫu'}`); readout(f.m); }
     else if (now < st.s0 - 0.1) { phase(mode === 'mem' ? `Giữ nốt trong đầu… ${Math.ceil(st.s0 - now)}` : mode === 'int' ? `Chuẩn bị: ${EAR_IV[Math.abs(st.iv)]} ${st.iv > 0 ? 'lên' : 'xuống'}` : 'Chuẩn bị…'); readout(f.m); }
@@ -1005,7 +1024,7 @@ function startBreath() {
   const [a, b, c] = ($('pBr') ? $('pBr').value : '4,4,8').split(',').map(Number), cyc = a + b + c, t0 = performance.now(), N = 6;
   run = { summary: () => {} };
   const loop = () => {
-    raf = requestAnimationFrame(loop);
+    raf = khung(loop);
     const t = (performance.now() - t0) / 1000, k = Math.floor(t / cyc), u = t - k * cyc;
     if (k >= N) { phase('Xong 6 vòng. Thấy thư giãn, sườn nở đều là tốt.', 'ok'); logResult('breath', 100); drawBreath(null); stopRun(); return; }
     let st, p, left;
