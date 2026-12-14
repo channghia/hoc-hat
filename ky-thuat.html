@@ -6,6 +6,8 @@
 <meta name="theme-color" content="#14161a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kỹ thuật thanh nhạc</title>
+<script>/* Trang Hướng dẫn cảm âm thuộc nhóm Phòng thu: dùng giao diện sáng như Phòng thu (giao-dien.css). Đặt lớp sớm để không chớp nền tối. */
+{ const q = new URLSearchParams(location.search); if (q.get('trang') === 'cam-am' || q.get('muc') === 'Cảm âm') { document.documentElement.classList.add('sang'); document.querySelector('meta[name=theme-color]').content = '#FFFFFF'; } }</script>
 <style>
   :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; --head:#7aa7ff; color-scheme: dark; }
   * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
@@ -81,6 +83,29 @@
   .r label { display: flex; align-items: center; gap: 8px; }
   input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--acc); margin: 0; flex: 0 0 auto; }
   .small { color: var(--dim); font-size: 12px; line-height: 1.35; }
+  /* ---- Giao diện sáng (trang Hướng dẫn cảm âm), cùng bảng màu giao-dien.css ---- */
+  html.sang { --bg:#F7F9FB; --card:#FFFFFF; --line:#D5DEE7; --panel:#EDF1F5; --text:#163C56; --dim:#556D7E; --acc:#075784; --acc-soft:#E6F0F6; --warn:#9A5B0B; --bad:#B42318; --head:#075784; color-scheme: light; }
+  html.sang body { font-family: 'Segoe UI', -apple-system, system-ui, 'Noto Sans', sans-serif; font-size: 15px; }
+  html.sang #app > header { margin: calc(-1 * max(10px, env(safe-area-inset-top))) calc(-1 * max(14px, env(safe-area-inset-right))) 0 calc(-1 * max(14px, env(safe-area-inset-left)));
+    padding: max(8px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 8px max(14px, env(safe-area-inset-left)); background: var(--card); border-bottom: 1px solid var(--line); min-height: 60px; }
+  html.sang header b { font-weight: 600; }
+  html.sang .icon { border-radius: 6px; width: 40px; height: 40px; }
+  html.sang nav.tabs { background: var(--panel); border-radius: 6px; }
+  html.sang nav.tabs a { border-radius: 4px; min-height: 40px; }
+  html.sang nav.tabs a[aria-current] { background: var(--card); box-shadow: 0 1px 2px rgba(22,60,86,.15); }
+  html.sang .nhom a { background: var(--card); border-radius: 16px; min-height: 32px; }
+  html.sang .nhom a[aria-current], html.sang #secs button.on { background: var(--acc-soft); }
+  html.sang #secs button { background: var(--card); border-radius: 6px; min-height: 36px; }
+  html.sang .card, html.sang details.acc { border-radius: 6px; }
+  html.sang .tip { background: #FCF4DF; color: #4A3A1A; border-left-color: #C98A12; border-radius: 6px; }
+  html.sang .ex { background: var(--acc-soft); border-color: #B9D3E3; border-radius: 6px; }
+  html.sang .ex .go, html.sang .panel h3 button { color: #fff; border-radius: 6px; }
+  html.sang .panel { border-radius: 10px 10px 0 0; }
+  html.sang .sheet { background: rgba(22,60,86,.35); }
+  html.sang .row .b { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+  html.sang .row select, html.sang .r select { background: var(--card); border-radius: 6px; }
+  html.sang #pGo { color: #fff; border-radius: 6px; }
+  html.sang #pBox { border-radius: 6px; }   /* đồ thị cao độ giữ nền tối để nét vẽ rõ */
 </style>
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/giong-mau.js"></script>
