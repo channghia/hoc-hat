@@ -217,14 +217,6 @@ const SECS = {
     { ex: 'cool' }, { ex: 'coolglide' },
     '@<a href="https://vocology.utah.edu/_resources/documents/major_benefits_of_sovtes_titze.pdf" target="_blank" rel="noopener">I. Titze, bài bán tắc (SOVT)</a> · <a href="https://www.vocology.utah.edu/_resources/documents/intro_a_video_straw_phonation_titze.pdf" target="_blank" rel="noopener">I. Titze, thổi ống hút</a> · <a href="https://academic.csuohio.edu/voice-area/singer-resources/" target="_blank" rel="noopener">CSU: tài liệu cho người hát</a>'
   ],
-  'Cảm âm': [
-    { ex: 'earSame' }, { ex: 'earMem' }, { ex: 'earInt' },
-    '!Ba bài trên chấm theo cent: lệch trung bình (dấu + là phô, − là non), tỉ lệ thời gian nằm trong ±25 cent, thời gian vào nốt, và độ mượt (trung bình |Δcent| mỗi 10 ms, càng nhỏ càng đều).',
-    `<h4>Thứ tự tập</h4><ol><li>Nghe một nốt, hát lại: tới khi trung bình 8 lượt lệch dưới 20 cent và trên 70% thời gian trong ±25 cent.</li><li>Nhớ nốt 4 giây: tai phải giữ được nốt khi không còn tiếng mẫu.</li><li>Hát theo quãng: bắt đầu với quãng 8 và quãng 5 đúng, rồi tới quãng 3 trưởng, quãng 3 thứ.</li></ol>`,
-    `<h4>Cảm âm là gì</h4><p>Là khả năng <b>nghe ra cao độ và hát trúng nó</b>. Hát lệch nốt thường không phải do dây thanh mà do tai chưa so được giọng mình với nốt mẫu. Tập đều thì sai số giảm dần, đo được bằng cent (100 cent = nửa cung).</p>`,
-    `<h4>Cảm âm nằm trong nhóm Phòng thu</h4><ul><li><a href="cam-am.html" style="color:var(--acc)"><b>Luyện cảm âm</b></a>: cắt và lặp đoạn ngân của chính bạn, lưu làm mẫu cho từng nốt, nghe nốt bằng giọng người hoặc piano.</li><li><b>Bài cảm âm</b> (trang này): ba bài nghe rồi hát lại, phát nốt mẫu bằng bộ giọng bạn đang chọn bên Luyện cảm âm. Đổi trong ⚙ → Tiếng mẫu.</li></ul><p>Bên Luyện cảm âm, sau khi bấm một phím, nút <b>🎤 Hát nốt này</b> mở bài Giữ nốt của Thanh nhạc ở đúng nốt đó.</p>`,
-    '@<a href="https://www.acsu.buffalo.edu/~pqp/pdfs/Pfordresher&Brown_2007_MP.pdf" target="_blank" rel="noopener">Pfordresher & Brown 2007: hát lệch nốt khi tai vẫn nghe tốt</a> · <a href="https://brams.org/2012/02/07/a-frog-in-your-throat-or-in-your-ear/" target="_blank" rel="noopener">Hutchins & Peretz 2012: lỗi ở cổ hay ở tai</a>'
-  ],
   'Giữ nốt': [
     `<h4>Giữ một nốt cho đẹp</h4><ul><li>Vào nốt <b>đúng ngay từ đầu</b>, không trượt từ dưới lên.</li><li>Giữ hơi ra đều để cao độ và âm lượng không chao.</li><li>Kết thúc gọn: ngắt hơi, không để giọng rơi xuống hay hụt hơi ở cuối.</li></ul>`,
     `<h4>Nhỏ – to – nhỏ (messa di voce)</h4><p>Bài kinh điển để kiểm soát hơi: trên một nốt, bắt đầu nhỏ, to dần, rồi nhỏ dần về. Khó nhất là giữ <b>cao độ không đổi</b> khi to lên (hay bị phô lên) và khi nhỏ đi (hay bị non xuống).</p>`,
@@ -267,19 +259,63 @@ function logSummary() {
 }
 
 // ---------- Hiển thị bài học ----------
-// Cảm âm đã tách khỏi Thanh nhạc, thuộc nhóm Phòng thu: ky-thuat.html?trang=cam-am chỉ hiện mục này
+// Cảm âm đã tách khỏi Thanh nhạc, thuộc nhóm Phòng thu: ky-thuat.html?trang=cam-am là trang Hướng dẫn cảm âm
 // (link cũ ?muc=Cảm âm cũng vào đây). Trang Thanh nhạc thường không còn mục Cảm âm.
 const CAM_AM = (() => { const q = new URLSearchParams(location.search); return q.get('trang') === 'cam-am' || q.get('muc') === 'Cảm âm'; })();
+// Trang Hướng dẫn cảm âm (nhóm Phòng thu): giải thích chỉ số, cách hát đúng, cảnh báo giữ giọng.
+// Ba bài nghe–hát để ở mục "Bài tập" cuối cùng.
+const HD_CAM_AM = {
+  'Bắt đầu': [
+    `<h4>Cảm âm là gì</h4><p>Là khả năng <b>nghe ra cao độ và hát trúng nó</b>. Hát lệch nốt thường không phải do dây thanh yếu mà do tai chưa so được giọng mình với nốt mẫu. Tập đều thì sai số giảm dần, và đo được bằng <b>cent</b>.</p>`,
+    `<h4>Cent là gì</h4><p>Một bán cung (ví dụ từ C4 lên C#4) chia làm 100 cent. Lệch +30 cent nghĩa là cao hơn nốt đích gần một phần ba bán cung (<b>phô</b>), −30 cent là thấp hơn (<b>non</b>). Tai người thường bắt đầu nghe ra độ lệch khi hai nốt cách nhau khoảng 5 đến 10 cent, nếu nghe chúng liền nhau.</p>`,
+    `<h4>Các trang trong nhóm Phòng thu</h4><ul><li><b>Thu âm</b>: thu và nghe lại, xem cao độ trực tiếp.</li><li><a href="cam-am.html"><b>Luyện cảm âm</b></a>: cắt và lặp đoạn ngân của chính bạn, đo chất giọng, lưu mẫu cho từng nốt, nghe nốt bằng giọng người hoặc piano.</li><li><b>Hướng dẫn</b> (trang này): ý nghĩa các chỉ số, cách hát đúng, cảnh báo. Ba bài nghe rồi hát lại nằm ở mục <b>Bài tập</b>.</li></ul>`,
+    `<h4>Một buổi tập nên thế nào</h4><ol><li>Khởi động 5 đến 10 phút (rung môi, ngân "m", thổi ống hút, xem trang Thanh nhạc).</li><li>Tập cảm âm 10 đến 15 phút ở vùng giọng thoải mái.</li><li>Nghỉ, uống nước. Hát nhỏ và đi dần xuống thấp 2 phút để hạ giọng.</li></ol>`
+  ],
+  'Chỉ số': [
+    `<h4>Trong 3 bài nghe–hát</h4><ul>
+<li><b>Lệch (cent)</b>: trung vị độ lệch so với nốt đích, bỏ 150 ms đầu. Dấu + là phô, − là non. Màu xanh khi trong ±20 cent, vàng tới ±50, đỏ khi xa hơn.</li>
+<li><b>Trong ±25 cent (%)</b>: tỉ lệ thời gian giọng nằm trong khoảng ±25 cent quanh nốt đích. Cho biết bạn giữ nốt được bao lâu, không chỉ có chạm tới hay không.</li>
+<li><b>Vào nốt (ms)</b>: từ lúc có tiếng tới lúc giọng vào được dải ±25 cent (3 khung liền). Ngắn là tai đã "nghe trước" nốt trong đầu. Dài là đang dò, trượt từ dưới lên.</li>
+<li><b>Độ mượt</b>: trung bình độ thay đổi cao độ giữa hai khung 10 ms liền nhau (cent/10 ms). Càng nhỏ giọng càng đều. Độ rung tự nhiên cũng làm số này tăng một chút, không sao.</li></ul>`,
+    '!Mục tiêu gợi ý cho bài "Nghe một nốt, hát lại": trung bình 8 lượt lệch dưới 20 cent, trên 70% thời gian trong ±25 cent. Ngưỡng này do app đặt để bạn có mốc, không phải chuẩn quốc tế.',
+    `<h4>Trong Luyện cảm âm: độ sạch tiếng</h4><ul>
+<li><b>CPP (dB)</b>: độ nổi của đỉnh chu kỳ trong phổ. Giọng tròn, rõ thì cao. Giọng khàn, lẫn hơi, rè thì thấp. Số của app cao hơn CPPS của Praat khoảng 4 dB, nên <b>chỉ so với số trong app</b> (mẫu cũ của bạn, cột VocalSet).</li>
+<li><b>HNR (dB)</b>: tỉ lệ hoạ âm trên tạp âm. Càng cao càng ít tiếng hơi. Theo tài liệu Praat, người khoẻ ngân một nguyên âm thường được khoảng 20 dB.</li></ul>`,
+    `<h4>Đều chu kỳ</h4><ul><li><b>Jitter (%)</b>: độ chênh độ dài giữa các chu kỳ liền nhau, tức cao độ "run" ở mức rất nhỏ.</li><li><b>Shimmer (%)</b>: độ chênh độ lớn giữa các chu kỳ liền nhau.</li></ul><p>Mốc thường dùng (MDVP) là jitter 1,04% và shimmer 3,81%. Vượt mốc <b>một lần</b> chưa nói lên gì, vì micro, phòng và nguyên âm đều ảnh hưởng. Nếu số luôn vượt mốc qua nhiều ngày, kèm khàn tiếng, thì nên đi khám.</p>`,
+    `<h4>Khép dây thanh và độ vang</h4><ul><li><b>H1−H2 (dB)</b>: hiệu giữa hoạ âm thứ 1 và thứ 2. Cao (dương nhiều) là dây thanh khép lỏng, giọng nhiều hơi. Thấp hoặc âm là khép chặt, giọng ép. Không có số "tốt nhất": nên nằm ở giữa, so với chính bạn khi hát thoải mái.</li><li><b>SPR (dB)</b>: đỉnh năng lượng vùng 2–4 kHz trừ đỉnh vùng 0–2 kHz. Càng cao (ít âm hơn) giọng càng có độ "sáng", vang xa mà không cần to.</li></ul>`,
+    `<h4>Rung (vibrato)</h4><ul><li><b>Tần số (Hz)</b>: số lần lên xuống mỗi giây. Rung đẹp thường khoảng 5 đến 7 Hz.</li><li><b>Biên độ (±cent)</b>: rung lên xuống bao nhiêu. Dưới ±15 cent app coi là <b>giọng thẳng</b>.</li><li><b>Lệch nhịp (%)</b>: độ không đều giữa các nhịp rung, càng nhỏ càng đều.</li></ul><p>Rung chậm và rộng (dưới 4,5 Hz) thường là giọng chao do hơi không đều. Rung nhanh và hẹp (trên 7,5 Hz) thường do cổ đang gồng.</p>`,
+    `<h4>Vào nốt (250 ms đầu)</h4><ul><li><b>Ổn định sau (ms)</b>: bao lâu thì giọng nằm yên trong ±10 cent.</li><li><b>Mượt</b>: như độ mượt ở trên, nhưng chỉ tính lúc mới vào.</li><li><b>Gia tốc</b> (cent/10 ms²): mức đổi của độ mượt, tức giọng có bị giật cục hay không. Tên chuẩn là gia tốc cao độ.</li><li><b>Lên tiếng 10→90% (ms)</b>: thời gian âm lượng tăng từ 10% lên 90%. Rất ngắn là vào bằng cú bật thanh môn (đánh tiếng). Rất dài là vào bằng hơi. Vừa phải là vào tiếng cân bằng.</li></ul>`,
+    '@<a href="https://www.fon.hum.uva.nl/praat/manual/Harmonicity.html" target="_blank" rel="noopener">Praat: Harmonicity (HNR)</a> · <a href="https://doi.org/10.1044/jshr.3704.769" target="_blank" rel="noopener">Hillenbrand và cộng sự 1994: CPP</a> · Omori và cộng sự 1996: SPR · Kay Elemetrics: ngưỡng MDVP'
+  ],
+  'Hát đúng': [
+    `<h4>Trước khi hát</h4><ul><li><b>Nghe xong mới hát.</b> Hình dung nốt trong đầu, có thể ngân thầm, rồi mới phát ra tiếng. Đây chính là điều bài "Nhớ nốt 4 giây" luyện.</li><li>Chọn quãng giọng đúng trong ⚙. Nốt đích quá cao hoặc quá thấp thì đang tập cổ, không phải tập tai.</li><li>Đeo tai nghe để nghe rõ nốt mẫu và để micro không nghe nhầm tiếng loa.</li></ul>`,
+    `<h4>Khi hát</h4><ul><li><b>Hát nhỏ tới vừa.</b> Hát to thường làm giọng phô lên, và tốn sức. Cảm âm luyện tai, không cần âm lượng.</li><li><b>Giữ một nguyên âm</b>, ví dụ "u" hoặc "a", suốt cả buổi. Đổi nguyên âm thì giọng nghe khác, dễ tưởng là lệch.</li><li><b>Vào thẳng nốt</b>, đừng trượt từ dưới lên. Nếu thấy số vào nốt dài, thử bắt đầu bằng "m" rồi mở ra "a".</li><li>Hơi ra đều, như thổi một luồng khí ổn định. Hơi chao thì cao độ chao theo.</li><li>Hàm, lưỡi, vai thả lỏng. Muốn lên cao thì nghĩ "nhẹ đi", đừng "đẩy lên".</li></ul>`,
+    `<h4>Đọc kết quả thế nào cho đúng</h4><ul><li>Lệch luôn cùng một phía (luôn phô hoặc luôn non) thường là thói quen, sửa được bằng cách cố ý nhắm hơi thấp hoặc hơi cao hơn.</li><li>Lệch lúc phô lúc non là tai chưa bám nốt: quay về bài 1, tập chậm, nghe lại nốt mẫu nhiều lần.</li><li>Lệch đúng 1 quãng 8 (app sẽ báo) là bạn hát đúng tên nốt nhưng ở quãng 8 khác, ví dụ nghe C4 mà hát C3. Không tính là sai tai.</li></ul>`,
+    '!Thứ tự tập: (1) Nghe một nốt, hát lại; (2) Nhớ nốt 4 giây; (3) Hát theo quãng, bắt đầu với quãng 8 và quãng 5 đúng, rồi quãng 3 trưởng, quãng 3 thứ.',
+    '@<a href="https://www.acsu.buffalo.edu/~pqp/pdfs/Pfordresher&Brown_2007_MP.pdf" target="_blank" rel="noopener">Pfordresher & Brown 2007: hát lệch nốt khi tai vẫn nghe tốt</a> · <a href="https://brams.org/2012/02/07/a-frog-in-your-throat-or-in-your-ear/" target="_blank" rel="noopener">Hutchins & Peretz 2012: lỗi ở cổ hay ở tai</a>'
+  ],
+  'An toàn': [
+    '!<b>Dừng ngay</b> khi thấy đau, rát, vướng ở cổ, giọng khàn đi hoặc bị mất tiếng giữa chừng. Tiếp tục cố là cách nhanh nhất để làm hỏng giọng.',
+    `<h4>Những lỗi hay gây đau họng</h4><ul><li><b>Gào để với nốt cao.</b> Nốt cao không cần to. Nếu chỉ hát được nốt đó khi gào, nốt đó đang ngoài quãng giọng của bạn lúc này.</li><li><b>Đánh tiếng mạnh</b> ở đầu mỗi lượt (tiếng "ặc" bật ra ở cổ). Lặp lại hàng chục lần trong một buổi sẽ làm dây thanh mỏi.</li><li><b>Tập quá lâu một mạch.</b> Nên chia 10 đến 15 phút một lần, nghỉ giữa các lần.</li><li><b>Hát khi đang ốm</b>, viêm họng hoặc sau khi nói nhiều cả ngày.</li><li><b>Thì thầm mạnh</b> hoặc hắng giọng liên tục để "làm sạch cổ": cả hai đều làm dây thanh cọ xát. Nuốt nước hoặc uống ngụm nước thay cho hắng giọng.</li></ul>`,
+    `<h4>Giữ giọng</h4><ul><li>Uống nước đều trong ngày, không chỉ lúc tập.</li><li>Khởi động trước và hạ giọng sau mỗi buổi.</li><li>Ngủ đủ. Giọng mệt thì nghỉ một ngày, tập tai bằng cách chỉ nghe và hình dung nốt.</li></ul>`,
+    '!<b>Khi nào nên đi khám:</b> khàn tiếng kéo dài quá 4 tuần, hoặc sớm hơn nếu đau khi nói, nuốt khó, ho ra máu, hay mất tiếng hẳn. Nên khám bác sĩ tai mũi họng, tốt nhất là chuyên về giọng.',
+    '@<a href="https://doi.org/10.1177/0194599817751030" target="_blank" rel="noopener">Hướng dẫn của Viện Hàn lâm Tai Mũi Họng Hoa Kỳ (AAO-HNS) 2018 về khàn tiếng</a>'
+  ],
+  'Bài tập': null   // gán ở dưới bằng 3 bài nghe–hát cũ
+};
 if (CAM_AM) {
-  for (const k of Object.keys(SECS)) if (k !== 'Cảm âm') delete SECS[k];
-  document.title = 'Bài cảm âm';
+  HD_CAM_AM['Bài tập'] = [{ ex: 'earSame' }, { ex: 'earMem' }, { ex: 'earInt' },
+    '!Đọc mục <b>Chỉ số</b> để hiểu kết quả, và mục <b>An toàn</b> trước khi tập lâu. Kết quả mỗi lượt được ghi vào nhật ký 📝.'];
+  for (const k of Object.keys(SECS)) delete SECS[k];
+  Object.assign(SECS, HD_CAM_AM);
+  document.title = 'Hướng dẫn cảm âm';
   const hd = document.querySelector('header');
-  hd.firstElementChild.remove(); hd.querySelector('b').textContent = 'Bài cảm âm';
+  hd.firstElementChild.remove(); hd.querySelector('b').textContent = 'Hướng dẫn cảm âm';
   hd.insertAdjacentHTML('afterend', '<nav class="tabs" aria-label="Chuyển trang"><a href="./luyen-bai.html">Bài hát</a><a href="./" aria-current="page">Phòng thu</a><a href="./phat-am.html">Phát âm</a></nav>'
-    + '<nav class="nhom" aria-label="Nhóm Phòng thu"><a href="./">Thu âm</a><a href="./cam-am.html">Luyện cảm âm</a><a href="./ky-thuat.html?trang=cam-am" aria-current="page">Bài cảm âm</a></nav>');
-  $('secs').style.display = 'none';
-} else delete SECS['Cảm âm'];
-let sec = CAM_AM ? 'Cảm âm' : LS.get('hh.kt.sec', 'Hơi thở'); if (!SECS[sec]) sec = 'Hơi thở';
+    + '<nav class="nhom" aria-label="Nhóm Phòng thu"><a href="./">Thu âm</a><a href="./cam-am.html">Luyện cảm âm</a><a href="./ky-thuat.html?trang=cam-am" aria-current="page">Hướng dẫn</a></nav>');
+}
+const SEC_KEY = CAM_AM ? 'hh.ca.sec' : 'hh.kt.sec', SEC0 = CAM_AM ? 'Bắt đầu' : 'Hơi thở';
+let sec = LS.get(SEC_KEY, SEC0); if (!SECS[sec]) sec = SEC0;
 function render() {
   $('secs').innerHTML = Object.keys(SECS).map(s => `<button class="${s === sec ? 'on' : ''}">${s}</button>`).join('');
   $('list').innerHTML = SECS[sec].map(it => {
@@ -292,7 +328,7 @@ function render() {
   $('list').scrollTop = 0;
   const on = $('secs').querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
 }
-$('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return; sec = b.textContent; LS.set('hh.kt.sec', sec); render(); };
+$('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return; sec = b.textContent; LS.set(SEC_KEY, sec); render(); };
 $('list').onclick = e => { const x = e.target.closest('.ex'); if (x) openEx(x.dataset.ex); };
 { const q = new URLSearchParams(location.search), mu = q.get('muc');
   if (!CAM_AM && mu && SECS[mu]) { sec = mu; LS.set('hh.kt.sec', sec); } }
