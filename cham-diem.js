@@ -1,5 +1,5 @@
 // Chấm điểm giọng người học so với giọng ca sĩ cho từng câu.
-// Cao độ (YIN), khẩu hình (MFCC + DTW, có bù khác biệt giọng nam/nữ), nhịp (độ lệch thời gian trên đường DTW).
+// Cao độ (pYIN), khẩu hình (MFCC + DTW, có bù khác biệt giọng nam/nữ), nhịp (độ lệch thời gian trên đường DTW).
 // Mọi phép tính chạy trên máy, ở 16 kHz mono.
 (function (G) {
   const HIGH = 72, SR = 16000, HOP = 160, WIN = 512, PWIN = 1024;
@@ -50,18 +50,77 @@
   const BANKS = new Map(), bank = a => { const k = a.toFixed(3); if (!BANKS.has(k)) BANKS.set(k, melBank(a)); return BANKS.get(k); };
   const DCT = Array.from({ length: NCEP }, (_, c) => Float32Array.from({ length: NMEL }, (_, m) => Math.cos(Math.PI * (c + 1) * (m + 0.5) / NMEL)));
 
-  // ---- YIN ----
-  function yin(x, off) {
-    const W = PWIN >> 1, tMin = Math.floor(SR / 2100), tMax = Math.floor(SR / 40), d = yin.d || (yin.d = new Float32Array(tMax + 2));
-    if (off + W + tMax >= x.length) return 0;
+  // ---- pYIN (Mauch & Dixon 2014) ----
+  // YIN cũ chọn một nốt cho từng khung riêng lẻ nên hay nhảy quãng 8 hoặc nhảy lên quãng 6 ở nốt cao.
+  // pYIN: mỗi khung giữ nhiều ứng viên nốt kèm xác suất (thử nhiều ngưỡng theo phân bố Beta),
+  // rồi dùng HMM + Viterbi chọn đường nốt liền mạch nhất qua các khung, cùng quyết định có tiếng hay không.
+  const PY = (() => {
+    const W = PWIN >> 1, tMin = Math.floor(SR / 2100), tMax = Math.floor(SR / 40);
+    // 100 ngưỡng 0,01…1, trọng số Beta(2, 9) (trung bình ~0,18; đo trên giọng ca sĩ thật cho kết quả tốt hơn Beta(2, 18))
+    const NT = 100, TH = new Float64Array(NT), TW = new Float64Array(NT);
+    let sw = 0; for (let k = 0; k < NT; k++) { const t = (k + 1) / NT; TH[k] = t; TW[k] = t * (1 - t) ** 8; sw += TW[k]; }
+    for (let k = 0; k < NT; k++) TW[k] /= sw;
+    // Lưới nốt 20 cent từ 40 Hz đến 2,1 kHz
+    const STEP = 0.2, M0 = 69 + 12 * Math.log2(40 / 440), NB = Math.ceil((69 + 12 * Math.log2(2100 / 440) - M0) / STEP) + 1;
+    return { W, tMin, tMax, TH, TW, NT, STEP, M0, NB, d: new Float64Array(tMax + 2) };
+  })();
+  // Ứng viên của một khung: [[nốt (MIDI, thập phân), xác suất], ...]
+  function pyinCands(x, off) {
+    const { W, tMin, tMax, TH, TW, NT, d } = PY;
+    if (off + W + tMax >= x.length) return [];
     for (let tau = 1; tau <= tMax; tau++) { let s = 0; for (let i = 0; i < W; i++) { const v = x[off + i] - x[off + i + tau]; s += v * v; } d[tau] = s; }
     let run = 0; for (let tau = 1; tau <= tMax; tau++) { run += d[tau]; d[tau] = run ? d[tau] * tau / run : 1; }
-    for (let t = tMin; t < tMax; t++) if (d[t] < 0.15) {
-      while (t + 1 < tMax && d[t + 1] < d[t]) t++;
-      const a = d[t - 1], b = d[t], c = d[t + 1], den = a + c - 2 * b;
-      return SR / (t + (den ? (a - c) / (2 * den) : 0));
+    const mins = []; let gi = -1;
+    for (let t = tMin; t < tMax; t++) if (d[t] < d[t - 1] && d[t] <= d[t + 1]) {
+      const a = d[t - 1], b = d[t], c = d[t + 1], den = a + c - 2 * b, sh = den ? (a - c) / (2 * den) : 0;
+      mins.push({ tau: t + sh, v: b, p: 0 }); if (gi < 0 || b < mins[gi].v) gi = mins.length - 1;
     }
-    return 0;
+    if (!mins.length) return [];
+    for (let k = 0; k < NT; k++) {
+      const m = mins.find(m => m.v < TH[k]);
+      if (m) m.p += TW[k]; else mins[gi].p += TW[k] * 0.01;
+    }
+    return mins.filter(m => m.p > 1e-4).map(m => [69 + 12 * Math.log2(SR / m.tau / 440), m.p]);
+  }
+  // Viterbi trên lưới nốt × {có tiếng, không tiếng}. cands[i] = null khi khung im lặng.
+  function pyinTrack(cands) {
+    const { STEP, M0, NB } = PY, n = cands.length, S = 2 * NB, JUMP = 12, SW = 0.01; // nhảy tối đa 12 ô (2,4 cung) mỗi 10 ms
+    const tw = []; let tws = 0; for (let k = -JUMP; k <= JUMP; k++) { const w = JUMP + 1 - Math.abs(k); tw.push(w); tws += w; }
+    const ltr = tw.map(w => Math.log(w / tws)), lst = Math.log(1 - SW), lsw = Math.log(SW);
+    let prev = new Float64Array(S).fill(-Math.log(S)), cur = new Float64Array(S);
+    const back = Array.from({ length: n }, () => new Int32Array(S));
+    const obs = new Float64Array(S), best = new Float64Array(S);
+    for (let i = 0; i < n; i++) {
+      obs.fill(0); let pv = 0;
+      if (cands[i]) for (const [m, p] of cands[i]) { const b = Math.round((m - M0) / STEP); if (b >= 0 && b < NB) { obs[b] += p; pv += p; } }
+      pv = Math.min(pv, 1); const un = (1 - pv) / NB, vs = cands[i] ? 1 : 0;
+      for (let b = 0; b < NB; b++) { obs[b] = Math.log(obs[b] * vs + 1e-12); obs[NB + b] = Math.log(cands[i] ? un + 1e-12 : 1 / NB); }
+      // cùng trạng thái có tiếng / không tiếng: nhảy trong cửa sổ; đổi trạng thái: giữ nguyên ô
+      const bk = back[i];
+      for (let half = 0; half < 2; half++) {
+        const o = half * NB;
+        for (let b = 0; b < NB; b++) {
+          let bv = -Infinity, bi = 0;
+          if (half === 0) { for (let k = -JUMP; k <= JUMP; k++) { const q = b + k; if (q < 0 || q >= NB) continue; const v = prev[q] + ltr[k + JUMP]; if (v > bv) { bv = v; bi = q; } } bv += lst; }
+          else { bv = prev[NB + b] + lst; bi = NB + b; }
+          const sv = prev[(1 - half) * NB + b] + lsw; if (sv > bv) { bv = sv; bi = (1 - half) * NB + b; }
+          cur[o + b] = bv + obs[o + b]; bk[o + b] = bi;
+        }
+      }
+      let mx = -Infinity; for (let s = 0; s < S; s++) if (cur[s] > mx) mx = cur[s];
+      for (let s = 0; s < S; s++) prev[s] = cur[s] - mx;
+    }
+    let s = 0; for (let k = 1; k < S; k++) if (prev[k] > prev[s]) s = k;
+    const out = new Float32Array(n);
+    for (let i = n - 1; i >= 0; i--) {
+      if (s < NB && cands[i]) {
+        // lấy ứng viên gần ô nhất cho số lẻ chính xác
+        const c = M0 + s * STEP; let m = c, dmin = STEP; for (const [mm] of cands[i]) if (Math.abs(mm - c) < dmin) { dmin = Math.abs(mm - c); m = mm; }
+        out[i] = 440 * 2 ** ((m - 69) / 12);
+      }
+      s = back[i][s];
+    }
+    return out;
   }
 
   // Cepstrum (chuẩn hoá trung bình trên khung có tiếng) từ phổ công suất, với băng lọc co giãn theo a
@@ -93,7 +152,9 @@
     const sorted = Array.from(rms).sort((a, b) => a - b), p95 = sorted[Math.floor(sorted.length * 0.95)] || 0;
     const thr = Math.max(2e-3, p95 * 0.12);
     const voiced = new Uint8Array(n);
-    for (let i = 0; i < n; i++) if (rms[i] > thr) { voiced[i] = 1; f0[i] = yin(x, i * HOP); }
+    const cands = new Array(n).fill(null);
+    for (let i = 0; i < n; i++) if (rms[i] > thr) { voiced[i] = 1; cands[i] = pyinCands(x, i * HOP); }
+    f0.set(pyinTrack(cands));
     // bỏ khung nhảy quãng 8 đơn lẻ
     const st = Array.from(f0, f => f ? 12 * Math.log2(f / 440) + 69 : NaN);
     for (let i = 2; i < n - 2; i++) if (!isNaN(st[i])) { const nb = [st[i - 2], st[i - 1], st[i + 1], st[i + 2]].filter(v => !isNaN(v)); if (nb.length >= 2) { const m = nb.sort((a, b) => a - b)[nb.length >> 1]; if (Math.abs(st[i] - m) > 5) st[i] = m; } }
