@@ -107,7 +107,7 @@ document.documentElement.classList.add('sang');</script>
   html.sang .row select, html.sang .r select { background: var(--card); border-radius: 6px; }
   html.sang #pGo { color: #fff; border-radius: 6px; }
   h4.nhomTap { margin: 6px 0 -2px; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
-  html.sang #pBox { border-radius: 6px; }   /* đồ thị cao độ giữ nền tối để nét vẽ rõ */
+  html.sang #pBox { border-radius: 6px; background: #FFFFFF; border: 1px solid var(--line); }
 </style>
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/loi-mic.js"></script>
@@ -143,7 +143,6 @@ document.documentElement.classList.add('sang');</script>
   <div class="r"><span>Tiếng mẫu</span><select id="sTone"><option value="giong">Giọng người</option><option value="tonghop">Tiếng tổng hợp</option></select></div>
   <p class="small" id="sToneInfo"></p>
   <div class="r"><label><input type="checkbox" id="sGuide">Phát nốt mẫu cả lúc mình hát (chỉ bật khi đeo tai nghe)</label></div>
-  <div class="r"><label><input type="checkbox" id="sAuto" checked>Tự lên nửa cung sau mỗi lượt</label></div>
   <p class="small">Quãng giọng là vùng bạn hát được thoải mái, không phải nốt cao nhất từng với tới. Các bài khởi động sẽ dừng trước nốt cao nhất một nửa cung. Loại giọng dùng để đánh dấu gần đúng các điểm chuyển giọng. Nếu chưa biết, để "Tự đoán", rồi làm bài Trượt còi: chỗ giọng tự lật hoặc mỏng đi là điểm chuyển thật của bạn.</p>
 </div></div>
 
@@ -173,7 +172,7 @@ const zone = () => VT[vtype()];
 function fillSettings() {
   const opts = (a, b, v) => { let h = ''; for (let m = a; m <= b; m++) h += `<option value="${m}"${m === v ? ' selected' : ''}>${nm(m)}</option>`; return h; };
   $('sLo').innerHTML = opts(33, 64, S.lo); $('sHi').innerHTML = opts(55, 91, S.hi);
-  $('sVoice').value = S.voice; $('sTone').value = S.tone; toneInfo(); $('sGuide').checked = S.guide; $('sAuto').checked = S.auto;
+  $('sVoice').value = S.voice; $('sTone').value = S.tone; toneInfo(); $('sGuide').checked = S.guide;
 }
 $('gear').onclick = () => { fillSettings(); $('set').hidden = false; };
 $('setClose').onclick = () => { $('set').hidden = true; render(); };
@@ -184,7 +183,6 @@ $('sHi').onchange = e => { S.hi = +e.target.value; if (S.hi - S.lo < 12) S.lo = 
 $('sVoice').onchange = e => { S.voice = e.target.value; LS.set('hh.kt.voice', S.voice); doiGioiMau(); };
 $('sTone').onchange = e => { S.tone = e.target.value; LS.set('hh.kt.tone', S.tone); toneInfo(); if (S.tone === 'giong' && ctx) loadVoices(); };
 $('sGuide').onchange = e => { S.guide = e.target.checked; LS.set('hh.kt.guide', S.guide ? '1' : '0'); };
-$('sAuto').onchange = e => { S.auto = e.target.checked; LS.set('hh.kt.auto', S.auto ? '1' : '0'); };
 
 // ---------- Bài luyện ----------
 // t: pat (theo mẫu nốt), hold (giữ nốt), hiss (xì hơi), breath (nhịp thở, không cần mic)
@@ -247,7 +245,7 @@ const SECS = {
   'Khởi động': [
     `<h4>Thứ tự 10–15 phút</h4><ol><li>Hơi thở: nhịp thở 4-4-8, xì "sss".</li><li>Rung môi hoặc ngân "mmm" ở vùng giữa.</li><li>Thang 5 nốt, lên dần từng nửa cung.</li><li>Rải hợp âm và trượt còi để mở vùng cao.</li><li>Luyến nhanh để giọng linh hoạt.</li></ol>`,
     '!Bắt đầu <b>nhỏ tiếng</b> ở vùng giữa. Lên dần nửa cung, không ép nốt cao. Thấy rát, khàn hoặc đau thì dừng, uống nước ấm và nghỉ.',
-    `<h4>Cách dùng bài luyện</h4><p>App phát mẫu trước, rồi tới lượt bạn hát lại đúng nhịp đó. Đường chấm là giọng bạn, thanh ngang là nốt cần hát. Hát xong mỗi lượt, nốt đúng tô xanh, lệch ít tô vàng, lệch nhiều tô đỏ, rồi app tự lên nửa cung.</p><p>Nên đeo tai nghe. Nếu dùng loa ngoài, app chỉ phát mẫu trước, không phát khi bạn hát, để micro không nghe nhầm tiếng loa.</p>`,
+    `<h4>Cách dùng bài luyện</h4><p>App phát mẫu trước, rồi tới lượt bạn hát lại đúng nhịp đó. Đường chấm là giọng bạn, thanh ngang là nốt cần hát. Hát xong mỗi lượt, nốt đúng tô xanh, lệch ít tô vàng, lệch nhiều tô đỏ, rồi bài dừng để bạn nghỉ. Bấm Bắt đầu lần nữa để hát lại; muốn lên hay xuống thì đổi nốt gốc bằng nút − +.</p><p>Nên đeo tai nghe. Nếu dùng loa ngoài, app chỉ phát mẫu trước, không phát khi bạn hát, để micro không nghe nhầm tiếng loa.</p>`,
     `<h4>Thổi qua ống hút</h4><p>Nhóm bài "bán tắc" (rung môi, ngân "m", ống hút) giúp dây thanh rung nhẹ mà hiệu quả, rất hợp để khởi động và để giọng mệt hồi lại. Ống hút có nhiều bằng chứng nhất. Dùng ống hút uống nước bình thường, ngậm kín môi, ngân "u" qua ống: trượt lên xuống, rồi hát cả câu nhạc qua ống. Không phồng má.</p>`,
     { ex: 'straw' }, { ex: 'lip' }, { ex: 'scale5' }, { ex: 'arp' }, { ex: 'rossini' },
     `<h4>Hạ giọng sau buổi tập</h4><p>Như giãn cơ sau khi chạy: 2–3 phút hát <b>nhỏ, chậm, đi dần xuống thấp</b> bằng rung môi, ống hút hoặc "mmm". Có thể kết thúc bằng vài tiếng giọng cá (vocal fry, tiếng lạo xạo rất nhẹ ở đáy giọng) nếu thấy dễ chịu, rồi nói chuyện bình thường nhẹ nhàng.</p>`,
@@ -554,7 +552,16 @@ function readFrame() {
 }
 
 // ---------- Màn hình luyện ----------
-const cv = $('pc'), g = cv.getContext('2d'); let W = 0, H = 0;
+const cv = $('pc'), g = cv.getContext('2d');
+// Giao diện sáng: đổi bảng màu vẽ (viết theo nền tối) sang màu hợp nền trắng, không phải sửa từng hàm vẽ.
+if (document.documentElement.classList.contains('sang')) {
+  const MAU = { '#e8eaed': '#163C56', '#c8d0da': '#556D7E', '#9aa3ad': '#7F98AB', '#6c7580': '#7F98AB', '#5b6573': '#AEBCC8', '#4a525d': '#C9D3DC',
+    '#2e343d': '#D5DEE7', '#3a424d': '#B9C6D2', '#232830': '#E1E8EE', '#191c21': '#EEF2F5', '#4fc3a1': '#1E8E5A', '#f0b354': '#C98A12', '#ef6b6b': '#B42318', '#7aa7ff': '#075784',
+    'rgba(79,195,161,': 'rgba(30,142,90,', 'rgba(240,179,84,': 'rgba(201,138,18,', 'rgba(122,167,255,': 'rgba(7,87,132,' };
+  const doi = v => { if (typeof v !== 'string') return v; const k = v.toLowerCase(); if (MAU[k]) return MAU[k]; for (const p in MAU) if (p.endsWith(',') && k.startsWith(p)) return MAU[p] + v.slice(p.length); return v; };
+  const P = CanvasRenderingContext2D.prototype;
+  for (const k of ['fillStyle', 'strokeStyle']) { const d = Object.getOwnPropertyDescriptor(P, k); Object.defineProperty(g, k, { get() { return d.get.call(g); }, set(v) { d.set.call(g, doi(v)); } }); }
+} let W = 0, H = 0;
 function sizeCv() { const d = window.devicePixelRatio || 1; W = cv.clientWidth; H = cv.clientHeight; cv.width = Math.round(W * d); cv.height = Math.round(H * d); g.setTransform(d, 0, 0, d, 0, 0); }
 new ResizeObserver(sizeCv).observe($('pBox'));
 function phase(t, cls) { $('pPhase').textContent = t; $('pPhase').className = cls || ''; }
@@ -574,7 +581,7 @@ function openEx(key) {
   const mid = Math.round((S.lo + S.hi) / 2) - 5;
   if (cur.t === 'pat') {
     if (cur.down) root = Math.round((S.lo + S.hi) / 2) - 2 - hi; else root = Math.max(S.lo - lo + 2, Math.min(S.hi - 1 - hi, Math.min(mid, S.lo - lo + 5)));
-    $('pInfo').innerHTML = `Âm: <b>${cur.vow}</b>. Nghe mẫu, rồi hát lại đúng nhịp khi chữ "Hát!" hiện ra.${cur.down ? ' Bài này đi xuống nửa cung sau mỗi lượt.' : ''}`;
+    $('pInfo').innerHTML = `Âm: <b>${cur.vow}</b>. Nghe mẫu, rồi hát lại đúng nhịp khi chữ "Hát!" hiện ra.`;
     $('pCtl').innerHTML = `<span class="lbl">Nốt gốc</span><button class="b" data-a="dn">−</button><span id="pRoot"></span><button class="b" data-a="up">+</button>
       <span class="lbl">Tốc độ</span><select id="pSpeed"><option value="0.6">Chậm</option><option value="0.8">Vừa</option><option value="1" selected>Chuẩn</option><option value="1.25">Nhanh</option><option value="1.5">Rất nhanh</option></select>`;
     $('pSpeed').value = String(speed); $('pSpeed').onchange = e => { speed = +e.target.value; };
@@ -664,7 +671,11 @@ function zones(lo, hi, y) {
   g.fillStyle = '#9aa3ad'; if (lo < a - 1) g.fillText('giọng ngực', W - 6, H - 6);
   g.textAlign = 'left';
 }
+// Khung đồ thị đổi cỡ (chữ kết quả dài ra, xoay máy…) thì vẽ lại hình đang hiện, không để trống.
+var veLai = veLai || (() => drawIdle());
+if (window.ResizeObserver) new ResizeObserver(() => { if ($('prac').hidden) return; sizeCv(); if (!run) veLai(); }).observe($('pBox'));
 function drawIdle() {
+  veLai = () => drawIdle();
   g.clearRect(0, 0, W, H);
   if (cur.t === 'pat') drawPat(null);
   else if (cur.t === 'breath') drawBreath(null);
@@ -701,7 +712,7 @@ function schedRep(rep) {
 function startPat() {
   const reps = [];
   const next = () => { clampRoot(); showRoot(); const rep = buildRep(ctx.currentTime + 0.25); schedRep(rep); reps.push(rep); return rep; };
-  let rep = next(), waitUntil = 0;
+  const rep = next();
   run = { summary: () => patSummary(reps) };
   const loop = () => {
     raf = requestAnimationFrame(loop);
@@ -716,12 +727,11 @@ function startPat() {
       readout(fr.m, tg);
     } else if (!rep.res) {
       rep.res = scoreRep(rep); showRepRes(rep, reps); logResult(cur.key, rep.res.score);
-      const top = rep.root + Math.max(...cur.steps), bot = rep.root + Math.min(...cur.steps);
-      if (!S.auto) waitUntil = now + 1.2;
-      else if (cur.down) { if (bot - 1 < S.lo) { phase('Đã xuống tới nốt thấp nhất. Xong phần hạ giọng.', 'ok'); drawPat(rep, now); patSummary(reps); stopRun(); return; } root--; waitUntil = now + 1.2; }
-      else if (top + 1 > S.hi - 1) { phase('Đã tới nốt cao nhất của bạn. Nghỉ chút nhé.', 'ok'); drawPat(rep, now); patSummary(reps); stopRun(); return; }
-      else { root++; waitUntil = now + 1.2; }
-    } else if (now > waitUntil) rep = next();
+      // Mỗi lần bấm Bắt đầu chỉ chạy MỘT lượt rồi dừng, để người học nghỉ, lấy hơi.
+      // Không tự đổi nốt gốc (user 14/12): muốn lên hay xuống thì tự bấm − +.
+      const msg = 'Xong lượt. Nghỉ rồi bấm Bắt đầu để hát lại, hoặc đổi nốt gốc bằng − +.';
+      stopRun(); showRoot(); phase(msg, 'ok'); veLai = () => drawPat(rep, now); veLai(); return;
+    }
     drawPat(rep, now);
   };
   loop();
