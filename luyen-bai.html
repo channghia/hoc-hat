@@ -28,6 +28,8 @@
   .song .del { background: transparent; color: var(--dim); min-height: 36px; padding: 0 8px; font-size: 13px; }
   .empty { margin: auto; text-align: center; color: var(--dim); max-width: 300px; }
   .primary { min-height: 52px; background: var(--acc); color: #0c1512; font-size: 17px; }
+  .row.phu { justify-content: center; gap: 4px 14px; flex-wrap: wrap; }
+  .row.phu a, .row.phu button { background: transparent; color: var(--dim); font-size: 13px; font-weight: 500; min-height: 34px; padding: 0 4px; text-decoration: underline; border: 0; }
   /* Thêm bài */
   #add .f { display: flex; flex-direction: column; gap: 4px; }
   #add label { font-size: 14px; color: var(--dim); }
@@ -106,8 +108,9 @@
   </header>
   <nav class="tabs" aria-label="Chuyển trang"><a href="./luyen-bai.html" aria-current="page">Bài hát</a><a href="./">Phòng thu</a><a href="./phat-am.html">Phát âm</a></nav>
   <div id="songs"></div>
-  <a class="primary" href="./tach-bai.html" style="display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:700">+ Thêm bài từ file nhạc (tự tách giọng, chép lời)</a>
-  <div class="row"><button class="primary" id="addBtn" style="flex:1;background:var(--card);color:var(--text);border:1px solid var(--line)">Thêm bài, tự dán lời</button><button class="primary" id="impBtn" style="flex:1;background:var(--card);color:var(--text);border:1px solid var(--line)">Nhập bài</button></div>
+  <button class="primary" id="mp3Btn" style="font-weight:700">+ Thêm bài từ file nhạc</button>
+  <input type="file" id="mp3File" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov" hidden>
+  <div class="row phu"><a href="./tach-bai.html">Tùy chọn tách, link YouTube</a><button id="addBtn">Tự dán lời</button><button id="impBtn">Nhập bài</button></div>
   <input type="file" id="impFile" hidden>
 </section>
 
@@ -627,6 +630,19 @@ $('impFile').onchange = async () => {
   try { const s = await importSong(f); openSong(s.id); } catch (e) { alert(e.message); }
 };
 $('impBtn').onclick = () => $('impFile').click();
+// Thêm bài từ file nhạc: chọn file là sang trang Tách bài và tự chạy hết (tách giọng, dò cao độ, chép lời, mở Phòng thu).
+// File được gửi qua kho tạm 'hochat-tam' vì không truyền File qua link được.
+$('mp3Btn').onclick = () => { $('mp3File').value = ''; $('mp3File').click(); };
+$('mp3File').onchange = async () => {
+  const f = $('mp3File').files[0]; if (!f) return;
+  $('mp3Btn').disabled = true; $('mp3Btn').textContent = 'Đang mở ' + f.name + '...';
+  try {
+    const db = await new Promise((ok, no) => { const r = indexedDB.open('hochat-tam', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    await new Promise((ok, no) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').put(f, 'cho'); t.oncomplete = ok; t.onerror = () => no(t.error); t.onabort = () => no(t.error); });
+    db.close();
+    location.href = './tach-bai.html?tu-dong=1';
+  } catch (e) { $('mp3Btn').disabled = false; $('mp3Btn').textContent = '+ Thêm bài từ file nhạc'; $('mp3Btn').textContent = 'Không mở được file, thử lại'; }
+};
 
 function stopAll() { au.pause(); if (recording) stopRec(); $('sync').hidden = true; $('sheet').hidden = true; }
 $('songBack').onclick = showLib;

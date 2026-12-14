@@ -73,6 +73,15 @@
   .ln.nghi .w .s { color: var(--mute); }
   .ln .pa { align-self: end; color: var(--dim); font-size: 15px; padding-bottom: 1px; }
   .ln .tag { align-self: end; font-size: 11px; color: var(--warn); background: var(--warn-soft); border-radius: 4px; padding: 1px 6px; margin-bottom: 4px; }
+  .pick { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 34px 16px; border: 2px dashed var(--acc); border-radius: var(--r); background: var(--acc-soft); cursor: pointer; color: var(--dim); }
+  .pick b { font-size: 18px; color: #fff; background: var(--acc); padding: 12px 28px; border-radius: var(--r); }
+  .pick span { font-size: 13px; max-width: 520px; }
+  .pick input { display: none; }
+  .pick.keo { background: #d4e6f1; }
+  details#opts { border: 1px solid var(--line); border-radius: var(--r); padding: 8px 12px; }
+  details#opts summary { cursor: pointer; color: var(--dim); font-size: 14px; }
+  details#opts .optBody { display: grid; gap: 10px; margin-top: 10px; }
+  .hen { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
   .info { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-size: 14px; margin: 0; }
   .info dt { color: var(--dim); }
   .info dd { margin: 0; }
@@ -89,10 +98,23 @@
 </header>
 <main>
   <section id="inS">
-    <h2>1. Chọn bài <small>dán link YouTube, hoặc chọn file mp3, mp4, video</small></h2>
+    <label class="pick" id="pick">
+      <input type="file" id="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov">
+      <b>Chọn file nhạc</b>
+      <span>mp3, m4a, mp4, video… hoặc kéo thả file vào đây. Chọn xong app tự tách giọng, dò cao độ ca sĩ, chép lời rồi mở Phòng thu.</span>
+    </label>
+    <div class="ask" id="ask" hidden>
+      <b>Lần đầu cần tải mô hình về máy</b> <span class="note" id="askFile"></span>
+      <ul id="askList"></ul>
+      <p class="note">Tải một lần, trình duyệt giữ lại cho các lần sau. Nên dùng Wi-Fi.</p>
+      <div class="row"><button class="pri" id="askOk">Tải và tách bài</button><button id="askNo">Thôi</button></div>
+    </div>
+    <details id="opts">
+      <summary>Tùy chọn (chỉnh trước khi chọn file): link YouTube, dán lời gốc, ngôn ngữ, kiểu tách</summary>
+      <div class="optBody">
     <div class="row">
       <input type="text" id="yt" placeholder="Dán link YouTube" inputmode="url" style="flex:1;min-width:220px;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:7px 10px">
-      <button id="ytGo">Lấy bài</button>
+      <button id="ytGo">Lấy bài và tách</button>
     </div>
     <div class="ask" id="ytWarn" hidden>
       <b>Lưu ý trước khi tải từ YouTube</b>
@@ -121,24 +143,16 @@
       <div class="row"><button id="ytHelpNo">Thôi</button></div>
     </div>
     <p class="note" id="ytMsg" hidden></p>
-    <div class="row">
-      <input type="file" id="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov">
-    </div>
     <label for="ref" style="display:block">Lời gốc (không bắt buộc, nên có): dán lời bài hát, mỗi câu một dòng. App sẽ căn thời gian lời gốc theo giọng ca sĩ thay vì dùng lời máy chép. Dán file .lrc có sẵn thời gian thì app dùng luôn, khỏi chép lời.</label>
     <textarea id="ref" rows="5" placeholder="Dán lời bài hát ở đây. Muốn ghi kèm phiên âm thì viết: văn bản gốc / phiên âm, ví dụ 我爱你 / wǒ ài nǐ" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;resize:vertical"></textarea>
     <div class="row">
       <label>Ngôn ngữ <select id="lang"><option value="">Tự nhận</option><option value="vi">Tiếng Việt</option><option value="zh">Tiếng Trung</option><option value="ja">Tiếng Nhật</option></select></label>
       <label>Tách <select id="sepMode"><option value="nhanh">Nhanh (Demucs)</option><option value="ky">Kỹ (Roformer, sạch hơn, tách cả bè)</option></select></label>
       <label>Chép lời <select id="model"><option value="small">Kỹ</option><option value="base">Nhanh</option><option value="turbo">Rất kỹ (large-v3-turbo, nặng)</option></select></label>
-      <button class="pri" id="go" disabled>Tách bài</button>
     </div>
-    <div class="ask" id="ask" hidden>
-      <b>Cần tải mô hình về máy trước</b>
-      <ul id="askList"></ul>
-      <p class="note">Tải một lần, trình duyệt giữ lại cho các lần sau. Nên dùng Wi-Fi.</p>
-      <div class="row"><button class="pri" id="askOk">Tải và tách bài</button><button id="askNo">Thôi</button></div>
-    </div>
-    <p class="note">Mọi thứ chạy ngay trên máy này, không gửi bài lên đâu. Trước khi tải mô hình lần đầu, trang sẽ hỏi bạn. Nên dùng Chrome hoặc Edge trên máy tính; bài 4 phút mất vài phút.</p>
+      </div>
+    </details>
+    <p class="note">Mọi thứ chạy ngay trên máy này, không gửi bài lên đâu. Nên dùng Chrome hoặc Edge trên máy tính; bài 4 phút mất vài phút.</p>
     <p class="warn" id="iosWarn" hidden>Trên iPhone, iPad công cụ này có thể hết bộ nhớ giữa chừng. Hiện chỉ hỗ trợ máy tính.</p>
   </section>
 
@@ -156,9 +170,8 @@
   <section id="outS" hidden>
     <h2>3. Kiểm tra đầu ra <span class="sp"></span><button id="again">Tách bài khác</button></h2>
     <div class="ask" id="toPT">
-      <b>Lưu bài để luyện</b>
-      <p class="note" style="margin:0">Lưu bài vào mục Bài hát (bài gốc, giọng ca sĩ, nhạc nền, lời và cao độ ca sĩ), rồi mở Phòng thu (nhạc nền, lời chạy theo nhạc, cao độ ca sĩ cạnh cao độ của bạn) hoặc Phát âm (đọc theo từng câu lời và chấm). Nên sửa lời xong rồi mới bấm.</p>
-      <div class="row"><button class="pri" id="ptGo">Lưu và mở Phòng thu</button><button id="paGo" hidden>Lưu và luyện phát âm lời</button><button id="ptSave">Chỉ lưu vào Bài hát</button><span class="note" id="ptMsg"></span></div>
+      <div class="hen"><b id="henMsg">Xong. Đang lưu bài...</b><span class="sp" style="flex:1"></span><button class="pri" id="ptGo">Hát trong Phòng thu</button><button id="paGo" hidden>Luyện phát âm lời</button><button id="henStop" hidden>Ở lại xem đồ thị, sửa lời</button></div>
+      <p class="note" id="ptMsg" style="margin:0"></p>
     </div>
     <dl class="info" id="info"></dl>
     <p class="warn" id="langWarn" hidden></p>
@@ -192,7 +205,17 @@ if (!hoTroKy()) { const o = $('sepMode').querySelector('[value=ky]'); o.disabled
 if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) $('iosWarn').hidden = false;
 
 let file = null, R = null;
-$('file').onchange = () => { file = $('file').files[0] || null; $('go').disabled = !file; $('ask').hidden = true; $('ytMsg').hidden = true; };
+$('file').onchange = () => { const f = $('file').files[0]; $('file').value = ''; if (f) batDau(f); };
+// Kéo thả file vào ô chọn file (hoặc bất kỳ đâu trên trang khi đang ở bước chọn bài)
+addEventListener('dragover', e => { if ($('inS').hidden) return; e.preventDefault(); $('pick').classList.add('keo'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) $('pick').classList.remove('keo'); });
+addEventListener('drop', e => { $('pick').classList.remove('keo'); if ($('inS').hidden) return; e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) batDau(f); });
+// Nhớ tùy chọn tách, chép lời, ngôn ngữ cho lần sau
+for (const k of ['sepMode', 'model', 'lang']) {
+  const v = localStorage.getItem('hh.tach.' + k), el = $(k);
+  if (v != null && [...el.options].some(o => o.value === v && !o.disabled)) el.value = v;
+  el.addEventListener('change', () => { localStorage.setItem('hh.tach.' + k, el.value); $('ask').hidden = true; });
+}
 
 // ---- Lấy bài từ link YouTube qua trình trợ giúp chạy trên máy (yt-dlp) ----
 const HELPER = 'http://127.0.0.1:17890';
@@ -233,8 +256,8 @@ async function layBai() {
     if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Lỗi ' + r.status);
     const name = decodeURIComponent(r.headers.get('X-File') || 'bai-hat.m4a');
     file = new File([await r.blob()], name);
-    $('go').disabled = false; $('ask').hidden = true;
-    ytMsg('Đã lấy bài: ' + name + ' (bản lưu nằm ở thư mục Tải về/HocHat). Bấm Tách bài.');
+    ytMsg('Đã lấy bài: ' + name + ' (bản lưu nằm ở thư mục Tải về/HocHat).');
+    batDau(file);
   } catch (e) { ytMsg('Không lấy được bài: ' + (e.message || e), true); }
   $('ytGo').disabled = false;
 }
@@ -376,20 +399,30 @@ const PHASE = { download: 'đang tải mô hình', init: 'đang nạp mô hình'
 
 const WNAME = { base: 'base', small: 'small', turbo: 'large-v3-turbo' };
 // Hỏi trước khi tải mô hình lần đầu
-$('go').onclick = async () => {
-  if (!file) return;
+async function batDau(f) {
+  file = f; $('ask').hidden = true; $('ytMsg').hidden = true;
   const size = $('model').value, need = [], lrc = docLrc($('ref').value);
   if ($('sepMode').value === 'ky') { if (!(await daCoMoHinhKy())) need.push(['Tách kỹ (hai mô hình Mel-Band Roformer: tách giọng và tách bè)', DUNG_LUONG_KY_MB]); }
   else if (!(await coDemucs())) need.push(['Tách giọng (Demucs)', DUNG_LUONG_MB]);
   if (!lrc && !(await coWhisper(size))) need.push(['Chép lời (Whisper ' + WNAME[size] + ')', dungLuongMB(size)]);
   if (!need.length) return run();
   const sum = need.reduce((a, x) => a + x[1], 0);
+  $('askFile').textContent = '(bài: ' + file.name + ')';
   $('askList').innerHTML = need.map(([n, mb]) => `<li>${n}: khoảng ${mb} MB</li>`).join('') + (need.length > 1 ? `<li><b>Tổng: khoảng ${sum} MB</b></li>` : '');
-  $('ask').hidden = false; $('go').disabled = true;
-};
-$('askNo').onclick = () => { $('ask').hidden = true; $('go').disabled = !file; };
-$('askOk').onclick = () => { $('ask').hidden = true; $('go').disabled = !file; run(); };
-$('sepMode').onchange = $('model').onchange = $('lang').onchange = () => { $('ask').hidden = true; $('go').disabled = !file; };
+  $('ask').hidden = false; $('ask').scrollIntoView({ block: 'nearest' });
+}
+// Trang Bài hát chọn file rồi chuyển sang đây (?tu-dong=1): file nằm tạm trong kho 'hochat-tam', lấy ra rồi xoá
+if (/[?&]tu-dong=1/.test(location.search)) (async () => {
+  history.replaceState(null, '', location.pathname);
+  try {
+    const db = await new Promise((ok, no) => { const r = indexedDB.open('hochat-tam', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const f = await new Promise((ok, no) => { const t = db.transaction('f', 'readwrite'), st = t.objectStore('f'), q = st.get('cho'); q.onsuccess = () => { st.delete('cho'); ok(q.result); }; q.onerror = () => no(q.error); });
+    db.close();
+    if (f) batDau(f);
+  } catch (e) { console.warn('Không lấy được file từ trang Bài hát', e); }
+})();
+$('askNo').onclick = () => { $('ask').hidden = true; };
+$('askOk').onclick = () => { $('ask').hidden = true; if (file) run(); };
 
 async function run() {
   const title = file.name.replace(/\.[^.]+$/, '');
@@ -434,6 +467,7 @@ async function run() {
     $('sepNote').textContent = '(đang ghi file)';
     const khoang = lines.filter(l => l.loai === 'nhac').map(l => [l.t, l.end]), out = sep.lamFile(khoang);
     show({ file, paFn, lamFile: sep.lamFile, khoang, title, lang, duration: sep.duration, giong: out.giong, giongChinh: out.giongChinh, be: out.be, nhac: out.nhac, nhacRms: sep.nhacRms, sepName: ky ? 'Roformer' : 'Demucs', midi, lines, times, total: performance.now() - t0, model: src === 'lrc' ? 'không chép lời' : 'whisper-' + WNAME[size], langSrc: $('lang').value ? 'chon' : asr.conf != null ? 'whisper' : refText ? 'loi' : 'whisper', conf: asr.conf, src, khop });
+    tuLuuVaMo();
   } catch (e) {
     console.error(e);
     $('pErr').hidden = false;
@@ -441,7 +475,22 @@ async function run() {
     $('back').onclick = () => { $('procS').hidden = true; $('inS').hidden = false; };
   }
 }
-$('again').onclick = () => { stop(); $('outS').hidden = true; $('procS').hidden = true; $('inS').hidden = false; };
+// Xong: tự lưu vào Bài hát, 5 giây sau tự mở Phòng thu. Bấm hay chạm bất kỳ đâu (trừ nút Hát) là ở lại trang này.
+let henT = 0;
+function huyHen() { if (!henT) return; clearInterval(henT); henT = 0; $('henStop').hidden = true; $('henMsg').textContent = 'Đã lưu vào Bài hát.'; }
+async function tuLuuVaMo() {
+  huyHen();
+  $('henMsg').textContent = 'Xong. Đang lưu bài...'; $('henStop').hidden = true;
+  try { await luuBai(); } catch (e) { $('henMsg').textContent = 'Không tự lưu được: ' + (e && e.message || e) + '. Bấm Hát trong Phòng thu để thử lại.'; return; }
+  let n = 5; $('henStop').hidden = false;
+  const ve = () => { $('henMsg').textContent = 'Đã lưu vào Bài hát. Mở Phòng thu sau ' + n + ' giây'; };
+  ve();
+  henT = setInterval(() => { if (--n <= 0) { clearInterval(henT); henT = 0; guiBai('pt'); } else ve(); }, 1000);
+}
+addEventListener('pointerdown', e => { if (henT && !e.target.closest('#ptGo, #paGo')) huyHen(); }, true);
+addEventListener('keydown', () => huyHen(), true);
+$('henStop').onclick = huyHen;
+$('again').onclick = () => { huyHen(); stop(); $('outS').hidden = true; $('procS').hidden = true; $('inS').hidden = false; };
 
 // ---- Kiểm tra đầu ra ----
 // Các phần đã tách, mỗi phần một trình phát; tất cả chạy cùng lúc, tắt phần nào thì chỉ tắt tiếng
@@ -461,7 +510,7 @@ function show(r) {
   players[0].a.onended = stop;
   mute();
   makeDl(r);
-  $('ptMsg').textContent = ''; $('ptGo').disabled = $('ptSave').disabled = $('paGo').disabled = false;
+  $('ptMsg').textContent = ''; $('ptGo').disabled = $('paGo').disabled = false;
   $('paGo').hidden = !['zh', 'ja', 'ko', 'en'].includes(r.lang);
   const mb = b => (b.size / 1e6).toFixed(1).replace('.', ',') + ' MB', sec = ms => Math.round(ms / 1000) + ' giây';
   const voiced = r.midi.reduce((s, v) => s + !isNaN(v), 0), vs = r.midi.filter(v => !isNaN(v)).sort((a, b) => a - b);
@@ -556,17 +605,16 @@ async function guiBai(mo) {
   if (!R) return;
   if (editing) $('editBtn').click();
   if (editing) return;
-  $('ptGo').disabled = $('ptSave').disabled = $('paGo').disabled = true; $('ptMsg').textContent = 'Đang lưu bài...';
+  huyHen(); $('ptGo').disabled = $('paGo').disabled = true; $('ptMsg').textContent = 'Đang lưu bài...';
   try {
     const s = await luuBai();
     if (mo) { stop(); location.href = (mo === 'pa' ? './phat-am.html' : './') + '?bai=' + encodeURIComponent(s.id); return; }
     $('ptMsg').innerHTML = 'Đã lưu. <a href="./luyen-bai.html">Mở mục Bài hát</a> hoặc <a href="./?bai=' + encodeURIComponent(s.id) + '">mở Phòng thu</a>.';
   } catch (e) { $('ptMsg').textContent = 'Không lưu được: ' + (e && e.message || e); }
-  $('ptGo').disabled = $('ptSave').disabled = $('paGo').disabled = false;
+  $('ptGo').disabled = $('paGo').disabled = false;
 }
 $('ptGo').onclick = () => guiBai('pt');
 $('paGo').onclick = () => guiBai('pa');
-$('ptSave').onclick = () => guiBai(false);
 function alertRow(r) {
   const el = $('lyr').querySelector(`.ed[data-i="${r.i}"] .et`) || [...$('lyr').querySelectorAll('.et')].find(x => isNaN(parseT(x.value)));
   if (el) { el.focus(); el.style.borderColor = 'var(--bad)'; }
