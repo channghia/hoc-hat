@@ -4,6 +4,7 @@
   {
    "id": "vocalset-m6",
    "ten": "VocalSet m6 · baritone",
+   "gioi": "nam",
    "notes": {
     "C3": "vocalset-m6/C3.wav",
     "C4": "vocalset-m6/C4.wav",
@@ -39,6 +40,7 @@
   {
    "id": "vocalset-m5",
    "ten": "VocalSet m5 · baritone",
+   "gioi": "nam",
    "notes": {
     "C3": "vocalset-m5/C3.wav",
     "C4": "vocalset-m5/C4.wav",
@@ -74,6 +76,7 @@
   {
    "id": "vocalset-m1",
    "ten": "VocalSet m1 · baritone",
+   "gioi": "nam",
    "notes": {
     "C3": "vocalset-m1/C3.wav",
     "C4": "vocalset-m1/C4.wav",
@@ -118,6 +121,7 @@
   {
    "id": "vocalset-m10",
    "ten": "VocalSet m10 · bass-baritone",
+   "gioi": "nam",
    "notes": {
     "C4": "vocalset-m10/C4.wav",
     "F4": "vocalset-m10/F4.wav"
@@ -144,6 +148,7 @@
   {
    "id": "vocalset-m4",
    "ten": "VocalSet m4 · bass",
+   "gioi": "nam",
    "notes": {
     "C3": "vocalset-m4/C3.wav",
     "C4": "vocalset-m4/C4.wav",
@@ -179,6 +184,7 @@
   {
    "id": "vocalset-m8",
    "ten": "VocalSet m8 · bass",
+   "gioi": "nam",
    "notes": {
     "C3": "vocalset-m8/C3.wav",
     "C4": "vocalset-m8/C4.wav",
@@ -208,6 +214,213 @@
      "lech_goc": -13.9,
      "vao_ms": 319,
      "vot": 216
+    }
+   }
+  },
+  {
+   "id": "vocalset-f5",
+   "ten": "VocalSet f5 · mezzo-soprano",
+   "gioi": "nu",
+   "notes": {
+    "C4": "vocalset-f5/C4.wav",
+    "C5": "vocalset-f5/C5.wav",
+    "F5": "vocalset-f5/F5.wav"
+   },
+   "do": {
+    "C4": {
+     "rung": 10.0,
+     "troi": 0.0,
+     "dai": 0.6,
+     "lech_goc": -16.9,
+     "vao_ms": 197,
+     "vot": -129
+    },
+    "C5": {
+     "rung": 2.3,
+     "troi": 0.0,
+     "dai": 1.05,
+     "lech_goc": 19.8,
+     "vao_ms": 180,
+     "vot": 44
+    },
+    "F5": {
+     "rung": 5.3,
+     "troi": 0.2,
+     "dai": 1.05,
+     "lech_goc": 7.9,
+     "vao_ms": 1207,
+     "vot": 69
+    }
+   }
+  },
+  {
+   "id": "vocalset-f8",
+   "ten": "VocalSet f8 · mezzo-soprano",
+   "gioi": "nu",
+   "notes": {
+    "C4": "vocalset-f8/C4.wav",
+    "C5": "vocalset-f8/C5.wav",
+    "F5": "vocalset-f8/F5.wav"
+   },
+   "do": {
+    "C4": {
+     "rung": 4.5,
+     "troi": 0.3,
+     "dai": 0.6,
+     "lech_goc": 31.7,
+     "vao_ms": 453,
+     "vot": -121
+    },
+    "C5": {
+     "rung": 4.8,
+     "troi": 0.1,
+     "dai": 1.5,
+     "lech_goc": 31.4,
+     "vao_ms": 70,
+     "vot": 40
+    },
+    "F5": {
+     "rung": 3.2,
+     "troi": 0.2,
+     "dai": 0.6,
+     "lech_goc": 45.1,
+     "vao_ms": 395,
+     "vot": -225
+    }
+   }
+  },
+  {
+   "id": "vocalset-f4",
+   "ten": "VocalSet f4 · soprano",
+   "gioi": "nu",
+   "notes": {
+    "C4": "vocalset-f4/C4.wav",
+    "C5": "vocalset-f4/C5.wav",
+    "F5": "vocalset-f4/F5.wav"
+   },
+   "do": {
+    "C4": {
+     "rung": 3.2,
+     "troi": 0.3,
+     "dai": 0.6,
+     "lech_goc": 2.7,
+     "vao_ms": 145,
+     "vot": 146
+    },
+    "C5": {
+     "rung": 5.5,
+     "troi": 0.1,
+     "dai": 1.5,
+     "lech_goc": 4.1,
+     "vao_ms": 17,
+     "vot": -35
+    },
+    "F5": {
+     "rung": 5.5,
+     "troi": 0.3,
+     "dai": 0.6,
+     "lech_goc": 15.4,
+     "vao_ms": 128,
+     "vot": 99
+    }
+   }
+  },
+  {
+   "id": "vocalset-f6",
+   "ten": "VocalSet f6 · soprano",
+   "gioi": "nu",
+   "notes": {
+    "C4": "vocalset-f6/C4.wav",
+    "C5": "vocalset-f6/C5.wav",
+    "F5": "vocalset-f6/F5.wav"
+   },
+   "do": {
+    "C4": {
+     "rung": 3.5,
+     "troi": 1.4,
+     "dai": 0.6,
+     "lech_goc": 40.3,
+     "vao_ms": 331,
+     "vot": -231
+    },
+    "C5": {
+     "rung": 4.5,
+     "troi": 0.6,
+     "dai": 1.05,
+     "lech_goc": 23.6,
+     "vao_ms": 180,
+     "vot": -311
+    },
+    "F5": {
+     "rung": 4.3,
+     "troi": 0.2,
+     "dai": 0.6,
+     "lech_goc": 42.3,
+     "vao_ms": 319,
+     "vot": -335
+    }
+   }
+  },
+  {
+   "id": "vocalset-f2",
+   "ten": "VocalSet f2 · soprano",
+   "gioi": "nu",
+   "notes": {
+    "C4": "vocalset-f2/C4.wav",
+    "C5": "vocalset-f2/C5.wav",
+    "F5": "vocalset-f2/F5.wav"
+   },
+   "do": {
+    "C4": {
+     "rung": 10.3,
+     "troi": 0.3,
+     "dai": 1.5,
+     "lech_goc": 2.0,
+     "vao_ms": 360,
+     "vot": -133
+    },
+    "C5": {
+     "rung": 5.8,
+     "troi": 0.1,
+     "dai": 1.5,
+     "lech_goc": 2.9,
+     "vao_ms": 476,
+     "vot": -300
+    },
+    "F5": {
+     "rung": 6.3,
+     "troi": 0.2,
+     "dai": 1.5,
+     "lech_goc": 31.3,
+     "vao_ms": 151,
+     "vot": -325
+    }
+   }
+  },
+  {
+   "id": "vocalset-f9",
+   "ten": "VocalSet f9 · soprano",
+   "gioi": "nu",
+   "notes": {
+    "C4": "vocalset-f9/C4.wav",
+    "C5": "vocalset-f9/C5.wav"
+   },
+   "do": {
+    "C4": {
+     "rung": 3.7,
+     "troi": 1.1,
+     "dai": 1.05,
+     "lech_goc": 36.1,
+     "vao_ms": 180,
+     "vot": -35
+    },
+    "C5": {
+     "rung": 4.9,
+     "troi": 0.0,
+     "dai": 0.6,
+     "lech_goc": 35.9,
+     "vao_ms": 441,
+     "vot": -180
     }
    }
   }

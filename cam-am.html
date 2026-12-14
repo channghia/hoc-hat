@@ -57,7 +57,7 @@ input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acc); marg
 #readout .scale { grid-column: 1 / -1; height: 12px; position: relative; }
 /* Bàn phím */
 #kbTop { display: flex; flex-direction: column; gap: 6px; }
-#octs { display: grid; grid-template-columns: auto repeat(4, 1fr); gap: 6px; align-items: center; }
+#octs { display: grid; grid-template-columns: auto repeat(5, 1fr); gap: 6px; align-items: center; }
 #keysWrap { flex: 1; min-height: 120px; display: flex; flex-direction: column; gap: 6px; }
 #sharps { display: grid; grid-template-columns: repeat(14, 1fr); gap: 0; height: 36%; min-height: 44px; }
 #sharps[hidden] { display: none; }
@@ -194,6 +194,7 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
   <div class="shade" id="shade"></div>
   <div class="pane">
     <h3>Cài đặt <button id="closeSet">Xong</button></h3>
+    <div class="r"><span>Giọng của bạn</span><select id="gioi" class="grow"><option value="nam">Nam (mẫu so sánh: giọng nam, C3 · C4 · F4)</option><option value="nu">Nữ (mẫu so sánh: giọng nữ, C4 · C5 · F5)</option></select></div>
     <div class="r"><span>Mỗi nốt</span><input type="range" id="dur" min="1" max="6" step="0.5" class="grow"><b id="durV"></b></div>
     <div class="r"><span>Nghe giọng khi thu</span><input type="range" id="monVol" min="0" max="2" step="0.05" class="grow"><b id="monV"></b></div>
     <div class="r"><span>Phím thăng (#)</span><input type="checkbox" id="showSharp"></div>
@@ -203,13 +204,13 @@ button.playing { background: var(--acc) !important; color: #fff !important; bord
     <h4>Phát và xuất cả quãng</h4>
     <div class="dim">Theo nguồn âm đang chọn (Giọng hoặc Piano), nghỉ 1 s giữa các nốt.</div>
     <div class="row"><button id="seqPlay">Phát nối tiếp quãng hiện tại</button></div>
-    <div class="row"><button id="expOct">Xuất .WAV quãng hiện tại</button><button id="exp35">Xuất .WAV Quãng 3 → 5</button></div>
+    <div class="row"><button id="expOct">Xuất .WAV quãng hiện tại</button><button id="exp35">Xuất .WAV Quãng 3 → 5</button><button id="exp46">Xuất .WAV Quãng 4 → 6</button></div>
     <h4>Mẫu giọng của tôi</h4>
     <div class="dim">Tên file có nốt (C3.wav, male_A2.mp3, Cs3.wav) thì tự nhận nốt gốc; không có thì app tự dò cao độ.</div>
     <div class="row"><button id="addSmp">Nạp mẫu từ file…</button><input type="file" id="smpIn" accept="audio/*,.m4a,.mp3,.wav,.ogg,.flac" multiple hidden></div>
     <div id="mList"></div>
     <h4>Bộ giọng có sẵn</h4>
-    <div class="dim" id="packInfo">Giọng nam phòng thu VocalSet (Wilkins và cộng sự, ISMIR 2018, CC BY 4.0), đã cắt, chỉnh về 0 cent và nối vòng. Chỉ tải được khi mở app từ GitHub Pages.</div>
+    <div class="dim" id="packInfo">Giọng phòng thu VocalSet: 6 nam (C3, C4, F4) và 6 nữ (C4, C5, F5) (Wilkins và cộng sự, ISMIR 2018, CC BY 4.0), đã cắt, chỉnh về 0 cent và nối vòng. Chỉ tải được khi mở app từ GitHub Pages.</div>
   </div>
 </div>
 <div id="cmp" hidden role="dialog" aria-modal="true" aria-labelledby="cmpT"><div class="box">
@@ -241,6 +242,8 @@ const ST = Object.assign({ dur: 3, sharp: true, timbre: 'warm', oct: 3, src: 'vo
 const save = () => localStorage.setItem('camAm', JSON.stringify(ST));
 // bản cũ mặc định ẩn phím thăng: bật lại một lần
 if (!ST.sharpV2) { ST.sharp = true; ST.sharpV2 = 1; save(); }
+// giọng của người dùng (nam/nữ): chọn mẫu so sánh và bộ giọng mặc định. Chưa đặt thì đoán từ loại giọng ở trang Thanh nhạc.
+if (ST.gioi !== 'nam' && ST.gioi !== 'nu') { let v = null; try { v = localStorage.getItem('hh.kt.voice'); } catch (_) {} ST.gioi = ['nu', 'mezzo', 'sop'].includes(v) ? 'nu' : 'nam'; if (ST.gioi === 'nu') { ST.pack = 'vocalset-f5'; ST.oct = 4; } save(); }
 
 // ---------------------------------------------------------------- âm thanh
 let ctx = null;
@@ -353,7 +356,7 @@ function download(blob, name) {
 }
 
 // ------------------------------------------------- dò cao độ YIN (65–950 Hz)
-const YSR = 16000, YW = 640, YHOP = 160, FMIN = 65, FMAX = 950;
+const YSR = 16000, YW = 640, YHOP = 160, FMIN = 65, FMAX = 1100;   // tới C6 cho giọng nữ
 async function to16k(data, sr) {
   if (sr === YSR) return data;
   const n = Math.ceil(data.length * YSR / sr);
@@ -561,11 +564,13 @@ function tomTatEm(d) {
 function tomTat(d) {
   return `${d.not} ${fmtCent(d.cent)} cent, lệch TB |${d.lech_tb}| cent so với ${d.not_chuan}, dài ${d.dai} s` + (d.diem != null ? `, điểm ${d.diem}` : '') + '. ' + tomTatEm(d);
 }
+// bộ VocalSet cùng giới với người dùng (Cài đặt → Giọng của bạn); manifest cũ không có trường gioi thì coi là nam
+const vsCungGioi = () => manifest ? manifest.packs.filter(p => (p.gioi || 'nam') === ST.gioi) : [];
 // so với mẫu VocalSet cùng nốt (hoặc gần nhất) từ manifest
 function soVocalSet(note) {
   if (!manifest) return null;
   const m = nameMidi(note); let best = null;
-  for (const p of manifest.packs) for (const [n, d] of Object.entries(p.do || {})) {
+  for (const p of vsCungGioi()) for (const [n, d] of Object.entries(p.do || {})) {
     const k = Math.abs(nameMidi(n) - m);
     if (!best || k < best.k) best = { k, list: [] };
     if (k === best.k) best.list.push({ bo: p.id.replace('vocalset-', ''), not: n, ...d });
@@ -577,7 +582,7 @@ function soVocalSet(note) {
 function ghiDo(loai, nhan, d) {
   if (!d || !window.NhatKy) return;
   const v = soVocalSet(d.not);
-  const so = v ? ` | VocalSet ${v.not}${v.cach ? ` (cách ${v.cach} bán cung)` : ''}, ${v.so_giong} giọng: rung TB ${v.rung_tb} cent, trôi TB ${v.troi_tb} cent, ổn định sau TB ${v.vao_ms_tb} ms` : '';
+  const so = v ? ` | VocalSet ${ST.gioi === 'nu' ? 'nữ' : 'nam'} ${v.not}${v.cach ? ` (cách ${v.cach} bán cung)` : ''}, ${v.so_giong} giọng: rung TB ${v.rung_tb} cent, trôi TB ${v.troi_tb} cent, ổn định sau TB ${v.vao_ms_tb} ms` : '';
   NhatKy.ghi(loai, nhan + ': ' + tomTat(d) + so, { do: d, vocalset: v });
 }
 
@@ -673,7 +678,7 @@ function targetMidi() {
 }
 function buildTargets() {
   const s = $('target'); s.innerHTML = '<option value="auto">Tự động (gần nhất)</option>';
-  for (let m = nameMidi('C2'); m <= nameMidi('B5'); m++) s.add(new Option(midiName(m) + (midiName(m) === FLOOR ? ' (nốt đáy)' : ''), m));
+  for (let m = nameMidi('C2'); m <= nameMidi('C6'); m++) s.add(new Option(midiName(m) + (midiName(m) === FLOOR ? ' (nốt đáy)' : ''), m));
 }
 function onSel() {
   const has = L.s1 - L.s0 >= 0.03;
@@ -970,13 +975,13 @@ $('toKb').onclick = async () => {
   }
   // bản NGOẠI SUY: bàn phím dựng nốt này từ mẫu khác (bỏ qua mọi mẫu đúng nốt), đo như mẫu đã lưu
   {
-    await Promise.all(PACKS.map(ensurePack));
+    await Promise.all(PACKS.filter(o => cungGioi(curPack(), o)).map(ensurePack));
     const sv = ST.src; ST.src = 'voice';
     const ns = renderVoice(tm, 3, L.sr, tm); ST.src = sv;
     if (ns) { const m = await doMau(ns.data, L.sr);
       cols.push({ ten: `Ngoại suy (${ns.from} ${ns.shift > 0 ? '+' : ''}${ns.shift})`, d: m && Object.fromEntries(K_MAU.map(k => [k, m[k]])), sao: K_MAU, nghe: { data: ns.data, sr: L.sr }, ngoai: true }); }
   }
-  const vs = manifest ? manifest.packs.filter(p => p.notes && p.notes[nn]) : [];
+  const vs = vsCungGioi().filter(p => p.notes && p.notes[nn]);
   if (vs.length) {
     const ds = []; let vsNghe = null;
     for (const p of vs) { const pk = PACKS.find(x => x.id === p.id); await ensurePack(pk); const sm = pk.samples.find(x => x.note === nn); const m = sm && await doMau(sm.data, sm.sr); const g = (p.do || {})[nn] || {};
@@ -984,7 +989,7 @@ $('toKb').onclick = async () => {
       ds.push({ cent: g.lech_goc, ...Object.fromEntries(K_MAU.map(k => [k, m && m[k]])) }); }
     // trung vị chứ không lấy TB: một mẫu dò lỗi (vd. chỗ nối vòng) không kéo lệch cả cột
     const avg = k => { const v = ds.map(x => x[k]).filter(x => typeof x === 'number').sort((a, b) => a - b); if (!v.length) return null; const h = v.length >> 1; return v.length & 1 ? v[h] : (v[h - 1] + v[h]) / 2; };
-    cols.push({ ten: `VocalSet (trung vị ${ds.length})`, d: { cent: avg('cent'), ...Object.fromEntries(K_MAU.map(k => [k, avg(k)])) }, sao: K_MAU, nghe: vsNghe });
+    cols.push({ ten: `VocalSet ${ST.gioi === 'nu' ? 'nữ' : 'nam'} (trung vị ${ds.length})`, d: { cent: avg('cent'), ...Object.fromEntries(K_MAU.map(k => [k, avg(k)])) }, sao: K_MAU, nghe: vsNghe });
   }
   let chon = 'them';
   if (cols.length > 1) {
@@ -1068,7 +1073,7 @@ function renderList() {
   for (const s of PACKS[0].samples.slice().sort((a, b) => a.midi - b.midi)) {
     const it = document.createElement('div'); it.className = 'it';
     const sel = document.createElement('select');
-    for (let m = nameMidi('C2'); m <= nameMidi('B5'); m++) sel.add(new Option(midiName(m), midiName(m)));
+    for (let m = nameMidi('C2'); m <= nameMidi('C6'); m++) sel.add(new Option(midiName(m), midiName(m)));
     sel.value = s.note;
     sel.onchange = async () => { const rows = await dbAll(); const r = rows.find(x => x.id === s.id); r.note = sel.value; await dbPut(r); refreshMine(); };
     const nm = document.createElement('span'); nm.className = 'nm ell'; nm.textContent = s.name; nm.title = s.name;
@@ -1078,7 +1083,7 @@ function renderList() {
     it.append(sel, nm, pl, dl);
     // dùng mẫu này cho cả một dải nốt (ưu tiên hơn mẫu gần nhất)
     const rg = document.createElement('div'); rg.className = 'rg';
-    const mkSel = v => { const q = document.createElement('select'); q.add(new Option('—', '')); for (let m = nameMidi('C2'); m <= nameMidi('B5'); m++) q.add(new Option(midiName(m), m)); q.value = v == null ? '' : v; return q; };
+    const mkSel = v => { const q = document.createElement('select'); q.add(new Option('—', '')); for (let m = nameMidi('C2'); m <= nameMidi('C6'); m++) q.add(new Option(midiName(m), m)); q.value = v == null ? '' : v; return q; };
     const a = mkSel(s.phu && s.phu[0]), b2 = mkSel(s.phu && s.phu[1]);
     const setPhu = async () => { const rows = await dbAll(); const r = rows.find(x => x.id === s.id);
       let lo = a.value === '' ? null : +a.value, hi = b2.value === '' ? null : +b2.value;
@@ -1096,7 +1101,7 @@ async function loadManifest() {
   try {
     const r = await fetch('mau-giong/manifest.json', { cache: 'no-cache' }); if (!r.ok) throw 0;
     manifest = await r.json();
-    for (const p of manifest.packs) PACKS.push({ id: p.id, ten: p.ten, files: p.notes, samples: null });
+    for (const p of manifest.packs) PACKS.push({ id: p.id, ten: p.ten, gioi: p.gioi || 'nam', files: p.notes, samples: null });
   } catch (_) { $('packInfo').textContent += ' (Hiện chưa tải được: mở file trực tiếp trên máy thì dùng mục Nạp mẫu.)'; }
   renderPacks();
 }
@@ -1115,10 +1120,14 @@ async function ensurePack(p) {
 }
 function renderPacks() {
   const s = $('pack'); s.innerHTML = '';
-  for (const p of PACKS) s.add(new Option(p.ten, p.id));
+  s.add(new Option(PACKS[0].ten, PACKS[0].id));
+  for (const [g, nhan] of [['nam', 'Giọng nam (VocalSet)'], ['nu', 'Giọng nữ (VocalSet)']]) {
+    const ds = PACKS.filter(p => p.gioi === g); if (!ds.length) continue;
+    const og = document.createElement('optgroup'); og.label = nhan; for (const p of ds) og.append(new Option(p.ten, p.id)); s.append(og);
+  }
   s.value = PACKS.find(p => p.id === ST.pack) ? ST.pack : 'toi';
 }
-async function voiceReady() { if (ST.src !== 'voice') return; await ensurePack(curPack()); if (ST.fill) await Promise.all(PACKS.map(ensurePack)); }
+async function voiceReady() { if (ST.src !== 'voice') return; const p = curPack(); await ensurePack(p); if (ST.fill) await Promise.all(PACKS.filter(o => cungGioi(p, o)).map(ensurePack)); }
 const curPack = () => PACKS.find(p => p.id === ST.pack) || PACKS[0];
 $('pack').onchange = async () => { ST.pack = $('pack').value; save(); const p = curPack(); if (!p.samples) { $('nowSrc').textContent = 'Đang tải bộ giọng…'; await ensurePack(p); $('nowSrc').textContent = `Đã tải ${p.samples.length} mẫu`; } renderKeys(); };
 
@@ -1191,6 +1200,8 @@ function psolaShift(x, sr, hz, semis, nOut) {
 }
 // Sampler: mẫu có đặt "dùng cho dải nốt" thì ưu tiên; không thì chọn mẫu gần nhất. Dịch cao độ bằng PSOLA (giữ formant) hoặc Hermite.
 const cycCache = new WeakMap();
+// chỉ mượn mẫu cùng giới (giọng nam không mượn mẫu nữ và ngược lại); "Giọng tôi" không có giới thì theo giọng của bạn
+const cungGioi = (p, o) => !o.gioi || o.gioi === (p.gioi || ST.gioi);
 // excl: bỏ qua mẫu đúng nốt này (để nghe bản NGOẠI SUY từ mẫu khác)
 function renderVoice(midi, dur, sr, excl) {
   const p = curPack(), ok = q => excl == null || q.midi !== excl;
@@ -1200,7 +1211,7 @@ function renderVoice(midi, dur, sr, excl) {
   const phu = PACKS[0].samples.filter(q => ok(q) && q.phu && midi >= q.phu[0] && midi <= q.phu[1]);   // mẫu của bạn được giao dải nốt
   if (phu.length) { s = phu.reduce((a, b) => Math.abs(b.midi - midi) < Math.abs(a.midi - midi) ? b : a); if (p !== PACKS[0]) borrowed = PACKS[0].ten; }
   else if (!s || ST.fill && Math.abs(s.midi - midi) > 2) {          // mượn mẫu gần hơn từ bộ khác
-    for (const o of PACKS) if (o !== p && o.samples) for (const q of o.samples)
+    for (const o of PACKS) if (o !== p && o.samples && cungGioi(p, o)) for (const q of o.samples)
       if (ok(q) && (!s || Math.abs(q.midi - midi) + 1 < Math.abs(s.midi - midi))) { s = q; borrowed = o.ten; }
   }
   if (!s) return null;
@@ -1237,7 +1248,7 @@ function renderNote(midi, dur, sr) {
 let lastMidi = null, cdT = 0;
 function buildOcts() {
   const box = $('octs');
-  for (const o of [2, 3, 4, 5]) { const b = document.createElement('button'); b.textContent = o; b.dataset.o = o; b.onclick = () => { ST.oct = o; save(); renderKeys(); }; box.append(b); }
+  for (const o of [2, 3, 4, 5, 6]) { const b = document.createElement('button'); b.textContent = o; b.dataset.o = o; b.onclick = () => { ST.oct = o; save(); renderKeys(); }; box.append(b); }
 }
 function renderKeys() {
   document.querySelectorAll('#octs button').forEach(b => b.className = +b.dataset.o === ST.oct ? 'on' : '');
@@ -1310,6 +1321,7 @@ async function exportSeq(octs) {
 }
 $('expOct').onclick = () => exportSeq([ST.oct]);
 $('exp35').onclick = () => exportSeq([3, 4, 5]);
+$('exp46').onclick = () => exportSeq([4, 5, 6]);
 
 // ================================================================ tab & cài đặt
 function showTab(t) {
@@ -1329,6 +1341,16 @@ $('showSharp').checked = ST.sharp; $('btnSharp').className = ST.sharp ? 'on' : '
 $('monVol').value = ST.monVol; $('monV').textContent = Math.round(ST.monVol * 100) + '%';
 $('monVol').oninput = () => { ST.monVol = +$('monVol').value; $('monV').textContent = Math.round(ST.monVol * 100) + '%'; save(); setMon(); };
 $('psola').checked = ST.psola; $('psola').onchange = () => { ST.psola = $('psola').checked; save(); };
+$('gioi').value = ST.gioi;
+$('gioi').onchange = async () => {
+  ST.gioi = $('gioi').value;
+  const p = curPack(), doi = p.gioi && p.gioi !== ST.gioi;
+  if (doi) { const q = PACKS.find(x => x.gioi === ST.gioi); if (q) { ST.pack = q.id; renderPacks(); } }
+  ST.oct = ST.gioi === 'nu' ? 4 : 3; save();
+  if (window.NhatKy) NhatKy.ghi('cài đặt', `Giọng của bạn: ${ST.gioi === 'nu' ? 'nữ' : 'nam'}` + (doi ? `, đổi bộ giọng sang ${curPack().ten}` : ''));
+  await voiceReady(); renderKeys();
+  toast(`Đã chọn giọng ${ST.gioi === 'nu' ? 'nữ' : 'nam'}: bộ ${curPack().ten}, quãng ${ST.oct}`);
+};
 $('fill').checked = ST.fill; $('fill').onchange = () => { ST.fill = $('fill').checked; save(); };
 $('timbre').value = ST.timbre; $('timbre').onchange = () => { ST.timbre = $('timbre').value; save(); };
 
