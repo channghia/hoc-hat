@@ -121,6 +121,8 @@ td small { display: block; color: var(--dim); font-size: 12px; }
     <div class="bang"><table id="bNhiet"></table></div>
     <p class="dim" id="nhietTrong">Chưa có lần đo nào. Mỗi lần đo xong sẽ tự lưu vào đây (trên máy này), hoặc nạp file CSV đã tải trước đó.</p>
     <div class="row" style="margin:10px 0 4px">
+      <button class="pri" id="bAnhChep">📋 Sao chép ảnh</button>
+      <button id="bAnhPng">Tải PNG</button>
       <button id="bNap">Nạp file CSV</button>
       <input type="file" id="fileCsv" accept=".csv,text/csv" multiple hidden>
       <button id="bChonHet">Chọn tất cả</button>
@@ -580,6 +582,7 @@ function veNhiet() {
     return `<label><input type="checkbox" data-id="${x.id}"${x.chon !== false ? ' checked' : ''}> ${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())} · ${x.cheDo.replace(/[<>&]/g, '')}${x.nguon ? ' · từ ' + x.nguon.replace(/[<>&]/g, '') : ''}${x.cd ? ' · ' + (x.cd.am === 'sin' ? 'sóng sin' : x.cd.am === 'goc-yeu' ? 'âm gốc yếu' : 'giống giọng') + (x.cd.rung ? ', rung' : '') + (x.cd.ma ? ', mã ' + x.cd.ma : '') : ''}</label>`;
   }).join('');
   $('dsLan').querySelectorAll('input').forEach(i => i.onchange = () => { const b = docKho(); const x = b.find(y => y.id === i.dataset.id); if (x) x.chon = i.checked; ghiKho(b); veNhiet(); });
+  nhietDL = null;
   if (!chon.length) { $('bNhiet').innerHTML = ''; return; }
   const boTen = BO.map(b => b.ten), notSet = new Set(), O = new Map();
   for (const x of chon) for (const d of x.dong) {
@@ -588,15 +591,62 @@ function veNhiet() {
   }
   const nots = [...notSet].sort((p, q) => p - q);
   const dongBo = boTen.filter(b => nots.some(m => O.has(b + '|' + m)));
-  $('bNhiet').innerHTML = `<tr><th>Bộ dò · ${chon.length} lần đo</th>${nots.map(m => `<th>${ten(m)}</th>`).join('')}</tr>` + dongBo.map(b => '<tr><td>' + b + '</td>' + nots.map(m => {
-    const v = O.get(b + '|' + m); if (!v) return '<td class="o cx" title="không có số (ngoài vùng đo hoặc chưa đo)">·</td>';
+  const o = (b, m) => {   // một ô: lớp màu, chữ, chú thích
+    const v = O.get(b + '|' + m); if (!v) return { lop: 'cx', chu: '·', tip: 'không có số (ngoài vùng đo hoặc chưa đo)' };
     const loi = v.filter(z => z.loi), qt = loi.filter(z => z.qt).length, lech = v.filter(z => z.lech != null).map(z => z.lech), mx = lech.length ? Math.max(...lech) : NaN;
     const tip = `${b} · ${ten(m)}: ${v.length} lần đo` + (loi.length ? `; lỗi ${loi.length} lần (${loi.map(z => z.loi).join(', ')})` : '') + (lech.length ? `; lệch lớn nhất ${so(mx)} cent` : '');
-    if (loi.length) return `<td class="o c3" title="${tip}">${qt ? '8va ' : '✕ '}${loi.length}/${v.length}</td>`;
-    return `<td class="o ${mx <= 5 ? 'c0' : mx <= 10 ? 'c1' : 'c2'}" title="${tip}">${so(mx, 0)}</td>`;
-  }).join('') + '</tr>').join('');
+    if (loi.length) return { lop: 'c3', chu: `${qt ? '8va ' : '✕ '}${loi.length}/${v.length}`, tip };
+    return { lop: mx <= 5 ? 'c0' : mx <= 10 ? 'c1' : 'c2', chu: so(mx, 0), tip };
+  };
+  const tieuDe = `Bộ dò · ${chon.length} lần đo` + (loc ? (loc === '1' ? ' có rung' : ' không rung') : '');
+  nhietDL = { tieuDe, nots, dong: dongBo.map(b => ({ ten: b, o: nots.map(m => o(b, m)) })) };
+  $('bNhiet').innerHTML = `<tr><th>${tieuDe}</th>${nots.map(m => `<th>${ten(m)}</th>`).join('')}</tr>` +
+    nhietDL.dong.map(d => '<tr><td>' + d.ten + '</td>' + d.o.map(c => `<td class="o ${c.lop}" title="${c.tip}">${c.chu}</td>`).join('') + '</tr>').join('');
 }
 $('locRung').onchange = veNhiet;
+// ---- Xuất bản đồ nhiệt: vẽ lại cả bảng lên canvas (kể cả phần phải cuộn ngang) ----
+let nhietDL = null;
+const MAU_O = { c0: ['#D7F0E2', '#14583A'], c1: ['#F3EBC4', '#6B5310'], c2: ['#F8D7B0', '#7A3E08'], c3: ['#F2B8B5', '#7A120C'], cx: ['#F1F4F7', '#9AAAB6'] };
+function anhNhiet() {
+  const D = nhietDL; if (!D) return null;
+  const S = 2, CW = 52, RH = 30, C0 = 200, top = 64, W = C0 + CW * D.nots.length + 16, H = top + RH * (D.dong.length + 1) + 44;
+  const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S; const g = cv.getContext('2d'); g.scale(S, S);
+  const F = (w, px) => `${w} ${px}px 'Segoe UI', -apple-system, system-ui, 'Noto Sans', sans-serif`;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  g.fillStyle = '#163C56'; g.font = F(700, 16); g.textBaseline = 'middle'; g.fillText('Bản đồ nhiệt máy đo cao độ (cent)', 12, 20);
+  g.fillStyle = '#556D7E'; g.font = F(400, 12); g.fillText(`${D.tieuDe} · xuất ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())} · số = độ lệch lớn nhất; 8va x/y = sai một quãng tám x trong y lần`, 12, 42);
+  g.fillStyle = '#EDF1F5'; g.fillRect(8, top, W - 16, RH);
+  g.fillStyle = '#556D7E'; g.font = F(600, 12); g.textAlign = 'left'; g.fillText('Bộ dò', 14, top + RH / 2);
+  g.textAlign = 'center'; D.nots.forEach((m, i) => g.fillText(ten(m), C0 + CW * i + CW / 2, top + RH / 2));
+  D.dong.forEach((r, j) => {
+    const y = top + RH * (j + 1);
+    g.textAlign = 'left'; g.fillStyle = '#163C56'; g.font = F(400, 12.5); g.fillText(r.ten, 14, y + RH / 2, C0 - 20);
+    r.o.forEach((c, i) => { const [bg, fg] = MAU_O[c.lop]; const x = C0 + CW * i; g.fillStyle = bg; g.fillRect(x + 1, y + 1, CW - 2, RH - 2); g.fillStyle = fg; g.font = F(600, 12); g.textAlign = 'center'; g.fillText(c.chu, x + CW / 2, y + RH / 2); });
+  });
+  let x = 14; const yL = top + RH * (D.dong.length + 1) + 22; g.textAlign = 'left'; g.font = F(600, 11.5);
+  [['c0', '≤ 5 c'], ['c1', '5–10 c'], ['c2', '> 10 c'], ['c3', 'lỗi'], ['cx', 'không có số']].forEach(([k, t]) => { const w = g.measureText(t).width + 16; g.fillStyle = MAU_O[k][0]; g.fillRect(x, yL - 10, w, 20); g.fillStyle = MAU_O[k][1]; g.fillText(t, x + 8, yL); x += w + 6; });
+  return cv;
+}
+const canvasBlob = cv => new Promise(r => cv.toBlob(r, 'image/png'));
+const bangChu = () => [[nhietDL.tieuDe, ...nhietDL.nots.map(ten)].join('\t'), ...nhietDL.dong.map(r => [r.ten, ...r.o.map(c => c.chu)].join('\t'))].join('\n');
+const bao = t => window.Khung && Khung.toast ? Khung.toast(t, 5000) : say(t);
+$('bAnhPng').onclick = async () => {
+  const cv = anhNhiet(); if (!cv) { bao('Chưa có lần đo nào để xuất.'); return; }
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  taiVe(await canvasBlob(cv), `ban-do-nhiet-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.png`);
+};
+$('bAnhChep').onclick = async () => {
+  const cv = anhNhiet(); if (!cv) { bao('Chưa có lần đo nào để sao chép.'); return; }
+  try {
+    // Safari chỉ cho ghi khi ClipboardItem được tạo ngay trong lần bấm, nên truyền Promise của ảnh
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': canvasBlob(cv) })]);
+    bao('Đã sao chép ảnh bản đồ nhiệt. Dán thẳng vào Messenger, Zalo, Ghi chú…');
+  } catch (e) {
+    try { await navigator.clipboard.writeText(bangChu()); bao('Trình duyệt không cho chép ảnh nên đã chép dạng bảng chữ (dán vào Excel, Numbers được). Muốn ảnh thì bấm Tải PNG.'); }
+    catch (_) { bao('Trình duyệt không cho sao chép. Bấm Tải PNG để lưu ảnh.'); }
+  }
+};
 $('bNap').onclick = () => $('fileCsv').click();
 $('fileCsv').onchange = async e => {
   const fs = [...e.target.files]; e.target.value = ''; let n = 0;
