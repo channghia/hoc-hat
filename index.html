@@ -153,7 +153,7 @@ const NOTE = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 
 // Phòng thu chỉ thu và phát: mic đi thẳng vào bản thu và vào tai nghe, không chống hú, không cổng ồn,
 // không lọc ù, không nén. Chỉ còn một trần âm lượng ở đầu ra để bảo vệ tai.
-let pbGain, ctx, stream, src, analyser, pbAnalyser, monGain, musicGain, musicSrc;
+let outBus, pbGain, ctx, stream, src, analyser, pbAnalyser, monGain, musicGain, musicSrc;
 let ready = false, monitoring = false;
 
 function say(text, kind, action) {
@@ -213,9 +213,11 @@ function build() {
   const soft = ctx.createWaveShaper(), K = 2048, curve = new Float32Array(K);
   for (let i = 0; i < K; i++) { const x = i / (K - 1) * 2 - 1; curve[i] = 0.5 * Math.tanh(2 * x); }
   soft.curve = curve; soft.oversample = 'none';
-  monGain = ctx.createGain(); monGain.gain.value = 0; monGain.connect(soft); soft.connect(ctx.destination);
+  monGain = ctx.createGain(); monGain.gain.value = 0; monGain.connect(soft);
+  // Mọi tiếng phát ra đi qua outBus, để đổi nguồn phát (loa ↔ tai nghe) ở một chỗ.
+  outBus = ctx.createGain(); outBus.connect(ctx.destination); soft.connect(outBus);
   // Nhạc nền đã giới hạn sẵn: mức nhạc tối đa 1 × 0,5.
-  const ceil = ctx.createGain(); ceil.gain.value = 0.5; ceil.connect(ctx.destination);
+  const ceil = ctx.createGain(); ceil.gain.value = 0.5; ceil.connect(outBus);
   musicGain = ctx.createGain(); musicGain.gain.value = +$('musicVol').value; musicGain.connect(ceil);
   // Bản thu phát lại cũng đi qua bộ dò cao độ, để khi nghe lại vẫn thấy nốt.
   pbAnalyser = ctx.createAnalyser(); pbAnalyser.fftSize = 4096;
@@ -331,34 +333,65 @@ document.addEventListener('keydown', firstTap, { capture: true });
 $('devices').onchange = e => { unlock(); log('Chọn nguồn thu: ' + e.target.selectedOptions[0].textContent); start(e.target.value); };
 function savedMic() { try { return localStorage.getItem('hh.mic') || undefined; } catch (_) { return undefined; } }
 function savedOut() { try { return localStorage.getItem('hh.out') || ''; } catch (_) { return ''; } }
-// Nguồn phát: Chrome cho chọn ngay trên trang (AudioContext.setSinkId). Safari chưa có, phải đổi trong cài đặt âm thanh của máy.
+// Nguồn phát (loa ↔ tai nghe):
+// - Chrome/Edge: đổi thẳng nguồn phát của AudioContext (AudioContext.setSinkId), không thêm độ trễ.
+// - Safari (Mac, từ bản 18.4) và Firefox chưa có cách đó, nhưng thẻ <audio> thì đổi được (HTMLMediaElement.setSinkId):
+//   khi chọn thiết bị khác mặc định, tiếng được chuyển qua một thẻ <audio> ẩn rồi phát ra thiết bị đã chọn.
+//   Cách này trễ hơn một chút, nên để "Mặc định" thì vẫn đi đường thẳng.
 const CAN_SINK = typeof (window.AudioContext || {}).prototype?.setSinkId === 'function';
+const CAN_EL_SINK = !CAN_SINK && typeof (window.HTMLMediaElement || {}).prototype?.setSinkId === 'function';
+const CAN_PICK = CAN_SINK || CAN_EL_SINK;
+let sinkEl = null, sinkDest = null, curSink = '';
 const cleanLbl = l => (l || '').replace(/^(default|mặc định|communications)\s*-\s*/i, '');
 async function fillOutputs() {
-  const outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput');
+  const outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId);
   const sel = $('outs'); sel.innerHTML = '';
   const def = outs.find(d => d.deviceId === 'default') || outs[0];
-  if (!CAN_SINK || !outs.length) {
+  if (!CAN_PICK || !outs.length) {
     const o = document.createElement('option');
-    o.textContent = (def && def.label ? cleanLbl(def.label) : 'Theo máy') + (CAN_SINK ? '' : ' · đổi trong cài đặt âm thanh của máy');
+    o.textContent = (def && def.label ? cleanLbl(def.label) : 'Theo máy') + ' · đổi trong cài đặt âm thanh của máy';
     sel.appendChild(o); sel.disabled = true;
-    sel.title = 'Trình duyệt này chưa cho chọn nguồn phát trên trang. Dùng Chrome, hoặc đổi trong cài đặt âm thanh của máy.';
+    sel.title = CAN_PICK ? 'Trình duyệt chưa cho trang thấy danh sách loa/tai nghe. Đổi trong cài đặt âm thanh của máy.'
+      : 'Trình duyệt này chưa cho chọn nguồn phát trên trang. Dùng Chrome hoặc Safari mới, hoặc đổi trong cài đặt âm thanh của máy.';
+    log('Không chọn được nguồn phát trên trang: ' + (CAN_PICK ? 'trình duyệt không liệt kê loa' : 'trình duyệt không hỗ trợ'));
     return def;
   }
   let want = savedOut(); if (want && !outs.some(d => d.deviceId === want)) want = '';
+  if (!outs.some(d => d.deviceId === 'default')) {  // Safari không có mục "default" riêng
+    const o = document.createElement('option'); o.value = ''; o.textContent = 'Theo máy (mặc định)'; o.selected = !want; sel.appendChild(o);
+  }
   outs.filter(d => d.deviceId !== 'communications').forEach(d => {
     const o = document.createElement('option'); o.value = d.deviceId === 'default' ? '' : d.deviceId;
     o.textContent = d.deviceId === 'default' ? 'Mặc định · ' + cleanLbl(d.label) : (d.label || 'Loa');
     o.selected = o.value === want; sel.appendChild(o);
   });
-  sel.disabled = false;
+  sel.disabled = false; sel.title = '';
   await applySink(want);
   return want ? outs.find(d => d.deviceId === want) : def;
 }
 async function applySink(id) {
-  if (!CAN_SINK || !ctx) return;
-  try { if ((ctx.sinkId || '') !== id) { await ctx.setSinkId(id); log('Nguồn phát: ' + ($('outs').selectedOptions[0] || {}).textContent); } }
-  catch (e) { log('Đổi nguồn phát lỗi: ' + e.message); say('Không đổi được nguồn phát: ' + e.message, 'bad'); }
+  if (!CAN_PICK || !ctx) return;
+  const name = ($('outs').selectedOptions[0] || {}).textContent;
+  try {
+    if (CAN_SINK) { if ((ctx.sinkId || '') !== id) { await ctx.setSinkId(id); log('Nguồn phát: ' + name); } return; }
+    if (!outBus || id === curSink) return;
+    if (!id) {  // về mặc định: đi thẳng, tắt thẻ <audio> ẩn
+      outBus.disconnect(); outBus.connect(ctx.destination);
+      if (sinkEl) { sinkEl.pause(); sinkEl.srcObject = null; }
+      curSink = ''; log('Nguồn phát: mặc định (đi thẳng)'); return;
+    }
+    if (!sinkDest) sinkDest = ctx.createMediaStreamDestination();
+    if (!sinkEl) { sinkEl = document.createElement('audio'); sinkEl.hidden = true; sinkEl.setAttribute('playsinline', ''); document.body.appendChild(sinkEl); }
+    await sinkEl.setSinkId(id);
+    if (sinkEl.srcObject !== sinkDest.stream) sinkEl.srcObject = sinkDest.stream;
+    await sinkEl.play();
+    outBus.disconnect(); outBus.connect(sinkDest);
+    curSink = id; log('Nguồn phát: ' + name + ' (qua thẻ audio)');
+  } catch (e) {
+    log('Đổi nguồn phát lỗi: ' + (e.name || '') + ' ' + e.message);
+    if (!CAN_SINK && outBus) { try { outBus.disconnect(); outBus.connect(ctx.destination); curSink = ''; } catch (_) {} }
+    say('Không đổi được nguồn phát [' + (e.name || 'lỗi') + ']: ' + e.message + '. Tạm phát ra thiết bị mặc định; có thể đổi trong cài đặt âm thanh của máy.', 'bad');
+  }
 }
 $('outs').onchange = async e => {
   unlock();
