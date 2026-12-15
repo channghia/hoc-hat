@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Kiểm tra máy đo · Học hát</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --bg:#F7F9FB; --card:#FFFFFF; --line:#D5DEE7; --panel:#EDF1F5; --text:#163C56; --dim:#556D7E; --mute:#9AAAB6;
+  --acc:#075784; --acc-soft:#E6F0F6; --ok:#1E8E5A; --warn:#9A5B0B; --bad:#B42318; --r:6px; color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 'Segoe UI', -apple-system, system-ui, 'Noto Sans', sans-serif; -webkit-text-size-adjust: 100%; }
+#app { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+header { display: flex; align-items: center; gap: 10px; }
+header b { flex: 1; font-size: 17px; }
+.the { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; }
+.the h2 { font-size: 15px; margin: 0 0 6px; }
+.the p { margin: 4px 0; }
+.dim { color: var(--dim); font-size: 13.5px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+label.o { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+button { font: inherit; font-weight: 600; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); color: var(--text); cursor: pointer; min-height: 40px; padding: 0 12px; touch-action: manipulation; }
+button:disabled { opacity: .4; cursor: default; }
+button.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+button.rec { background: var(--bad); border-color: var(--bad); color: #fff; }
+select { font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); min-height: 40px; padding: 0 6px; }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acc); margin: 0; }
+ol { margin: 4px 0; padding-left: 20px; } ol li { margin: 3px 0; }
+#trangThai { font-weight: 600; min-height: 22px; }
+#notDang { font-size: 34px; font-weight: 700; color: var(--acc); min-height: 44px; }
+.bang { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 6px; text-align: right; white-space: nowrap; }
+th { color: var(--dim); font-weight: 600; background: var(--panel); }
+th:first-child, td:first-child { text-align: left; white-space: normal; }
+td small { display: block; color: var(--dim); font-size: 12px; }
+.dat { color: var(--ok); font-weight: 700; } .khong { color: var(--bad); font-weight: 700; } .vang { color: var(--warn); font-weight: 700; }
+#ketLuan { font-weight: 600; }
+[hidden] { display: none !important; }
+</style>
+<link rel="stylesheet" href="giao-dien.css">
+<script src="lib/nhat-ky.js"></script>
+<script src="lib/loi-mic.js"></script>
+<script src="cham-diem.js"></script>
+</head>
+<body>
+<div id="app">
+  <header><b>Kiểm tra máy đo</b></header>
+  <nav id="khung"></nav><script src="lib/khung.js"></script>
+
+  <section class="the">
+    <h2>Máy đo cao độ của app có đo đúng không?</h2>
+    <p class="dim">Trang này phát một chuỗi nốt đã biết chính xác tần số (ví dụ A3 = 220 Hz, hoặc A3 lệch cố ý +30 cent), thu lại, rồi cho <b>tất cả bộ dò cao độ đang dùng trong app</b> đo cùng một bản thu. Mỗi bộ dò được so với tần số thật, tính sai số bằng cent (1 nửa cung = 100 cent).</p>
+    <ol class="dim">
+      <li><b>Tín hiệu số</b>: đưa thẳng tín hiệu vào bộ dò, không qua loa và mic. Kiểm riêng thuật toán.</li>
+      <li><b>Cùng một máy</b>: phát ra loa và thu bằng mic của chính máy đó.</li>
+      <li><b>Hai máy</b>: máy B bấm <b>● Thu</b> trước, máy A bấm <b>▶ Chỉ phát</b>, phát xong máy B bấm <b>■ Dừng & phân tích</b>. Hai máy phải chọn giống nhau ở các ô dưới đây.</li>
+    </ol>
+    <p class="dim">Nếu cách 1 đạt mà cách 2, 3 không đạt thì lỗi nằm ở loa, mic hoặc phòng, không phải ở cách tính.</p>
+  </section>
+
+  <section class="the">
+    <div class="row">
+      <label class="o">Vùng nốt <select id="vung">
+        <option value="nam">Giọng nam: C3–C5</option>
+        <option value="nu">Giọng nữ: C4–C6</option>
+        <option value="tram">Giọng trầm: E2–E4</option>
+      </select></label>
+      <label class="o">Tiếng <select id="am">
+        <option value="giong">Giống giọng (nhiều họa âm)</option>
+        <option value="sin">Sóng sin (một tần số)</option>
+      </select></label>
+      <label class="o"><input type="checkbox" id="lech" checked> Lệch cố ý (0, +30, −20, +45 … cent)</label>
+      <label class="o"><input type="checkbox" id="rung"> Rung ±30 cent, 5,5 lần/giây</label>
+    </div>
+    <p class="dim" id="moTa"></p>
+    <div class="row" style="margin-top:8px">
+      <button class="pri" id="bSo">1 · Thử bằng tín hiệu số</button>
+      <button id="bCung">2 · Phát & thu trên máy này</button>
+      <button id="bPhat">▶ Chỉ phát</button>
+      <button id="bThu">● Thu</button>
+    </div>
+    <div id="trangThai" style="margin-top:8px"></div>
+    <div id="notDang"></div>
+    <div class="dim" id="mucThu"></div>
+  </section>
+
+  <section class="the" id="kq" hidden>
+    <h2>Kết quả</h2>
+    <p id="ketLuan"></p>
+    <p class="dim" id="ghiChu"></p>
+    <div class="bang"><table id="bTong"></table></div>
+    <p class="dim">Lệch = trung vị sai số các khung đo trong phần giữa mỗi nốt (bỏ 0,35 s đầu và 0,15 s cuối), chỉ tính khung đo đúng nốt (trong ±50 cent). Dao động = độ lệch chuẩn của các khung đó. Nhận = tỉ lệ khung có kết quả. Sai nốt = khung bắt sang nốt khác hoặc sai quãng tám (lệch quá 50 cent). Đạt khi: lệch lớn nhất ≤ 10 cent, sai nốt ≤ 5 %, nhận ≥ 80 %.</p>
+    <div class="row" style="margin:10px 0 6px">
+      <label class="o">Xem từng nốt của <select id="chonBo"></select></label>
+    </div>
+    <div class="bang"><table id="bNot"></table></div>
+    <div class="row" style="margin-top:10px">
+      <button id="bCsv">Tải CSV</button>
+      <button id="bWav" hidden>Tải bản thu (WAV)</button>
+      <audio id="nghe" controls hidden style="height:36px"></audio>
+    </div>
+  </section>
+</div>
+
+<script type="module">
+// ===================== Kiểm tra máy đo cao độ =====================
+// Phát chuỗi nốt đã biết tần số → thu (hoặc đưa thẳng tín hiệu số) → cho từng bộ dò cao độ của app đo → bảng sai số cent.
+// Bộ dò được TRÍCH NGUYÊN VĂN từ mã các trang (index, ky-thuat, cam-am, phat-am) lúc chạy, nên đo đúng mã đang dùng,
+// không phải bản sao. Đổi tên hàm dò ở các trang đó thì sửa bảng NGUON dưới đây.
+const $ = id => document.getElementById(id);
+const NOTE = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const ten = m => NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+const so = (v, d = 1) => Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '–';
+const dau = (v, d = 1) => Number.isFinite(v) ? (v > 0 ? '+' : v < 0 ? '−' : '±') + so(Math.abs(v), d) : '–';
+const nghi = () => new Promise(r => setTimeout(r, 0));
+const hzMidi = f => 69 + 12 * Math.log2(f / 440);
+
+const DUR = 2.0, GAP = 0.6, LEAD = 0.5, BO_DAU = 0.35, BO_CUOI = 0.15;
+const LECH = [0, 30, -20, 45, -45, 15, -10, 25];
+const VUNG = { nam: [48, 72], nu: [60, 84], tram: [40, 64] };
+const NGUONG = { lech: 10, sai: 5, nhan: 80 };
+
+function caiDat() { return { vung: $('vung').value, am: $('am').value, lech: $('lech').checked, rung: $('rung').checked }; }
+function dsNot(cd) {
+  const [a, b] = VUNG[cd.vung], ds = [];
+  for (let m = a; m <= b; m++) if (!NOTE[m % 12].includes('#')) ds.push(m);
+  return ds.map((m, i) => { const c = cd.lech ? LECH[i % LECH.length] : 0; return { midi: m, cent: c, hz: 440 * 2 ** ((m - 69 + c / 100) / 12), t: LEAD + i * (DUR + GAP) }; });
+}
+const tongDai = nots => LEAD + nots.length * (DUR + GAP) + 0.4;
+const tenNot = n => ten(n.midi) + (n.cent ? ' ' + dau(n.cent, 0) : '');
+function veMoTa() {
+  const nots = dsNot(caiDat());
+  $('moTa').textContent = `${nots.length} nốt, mỗi nốt ${so(DUR)} s, nghỉ ${so(GAP)} s, tổng ${Math.round(tongDai(nots))} s: ` + nots.map(n => `${tenNot(n)} (${so(n.hz, 2)} Hz)`).join(', ') + '.';
+}
+['vung', 'am', 'lech', 'rung'].forEach(id => $(id).onchange = veMoTa); veMoTa();
+
+// ---------- Tạo tín hiệu mẫu ----------
+// "Giống giọng": tổng các họa âm, biên độ giảm 1/k và nổi lên ở ba vùng formant của nguyên âm "a" (700, 1150, 2600 Hz).
+function tongHop(sr, cd) {
+  const nots = dsNot(cd), x = new Float32Array(Math.ceil(tongDai(nots) * sr));
+  const lor = (f, F, B) => 1 / (1 + ((f - F) / B) ** 2), TAU = 2 * Math.PI;
+  for (const n of nots) {
+    const s0 = Math.round(n.t * sr), L = Math.round(DUR * sr), R = Math.round(0.03 * sr);
+    const K = cd.am === 'sin' ? 1 : Math.max(1, Math.floor(Math.min(5000, sr * 0.45) / (n.hz * 1.02)));
+    const amp = new Float64Array(K);
+    for (let k = 1; k <= K; k++) { const f = k * n.hz; amp[k - 1] = cd.am === 'sin' ? 1 : (1 / k) * (0.25 + lor(f, 700, 110) + 0.6 * lor(f, 1150, 130) + 0.3 * lor(f, 2600, 220)); }
+    const tmp = new Float32Array(L); let ph = 0, pk = 1e-9;
+    for (let i = 0; i < L; i++) {
+      const f = cd.rung ? n.hz * 2 ** (30 * Math.sin(TAU * 5.5 * i / sr) / 1200) : n.hz;
+      ph += TAU * f / sr; if (ph > TAU) ph -= TAU;
+      let s = 0; for (let k = 0; k < K; k++) s += amp[k] * Math.sin((k + 1) * ph);
+      const env = Math.min(1, i / R, (L - 1 - i) / R);
+      tmp[i] = s * env; if (Math.abs(tmp[i]) > pk) pk = Math.abs(tmp[i]);
+    }
+    for (let i = 0; i < L; i++) x[s0 + i] = tmp[i] * 0.3 / pk;
+  }
+  return { x, nots };
+}
+
+// ---------- Nạp các bộ dò đúng như trong app ----------
+function trich(src, dau0, trang) {   // từ chỗ bắt đầu tới hết dòng chứa dấu } khớp với dấu { đầu tiên
+  const i = src.indexOf(dau0); if (i < 0) throw new Error(`không thấy "${dau0}" trong ${trang}`);
+  let k = src.indexOf('{', i), sau = 0;
+  for (; k < src.length; k++) { const c = src[k]; if (c === '{') sau++; else if (c === '}' && --sau === 0) break; }
+  const e = src.indexOf('\n', k); return src.slice(i, e < 0 ? src.length : e);
+}
+function dong(src, dau0, trang) { const i = src.indexOf(dau0); if (i < 0) throw new Error(`không thấy "${dau0}" trong ${trang}`); return src.slice(i, src.indexOf('\n', i)); }
+const nguonCache = {};
+async function nguon(f) { return nguonCache[f] || (nguonCache[f] = await (await fetch('./' + f, { cache: 'no-cache' })).text()); }
+
+// vung = khoảng tần số bộ dò được viết để đo (FMIN/FMAX trong mã trang); nốt ngoài khoảng này không tính vào kết luận.
+// Mỗi bộ dò: chạy trên bản thu x (tần số mẫu sr) và bản 16 kHz x16, trả về [{t, hz}] (hz = 0: không đo được).
+// "song" = mô phỏng đúng cách trang đọc mic: mỗi lần lấy đoạn cuối dài `len` mẫu (30 lần/giây).
+async function songSong(x, sr, len, fn) {
+  const out = []; let lan = 0;
+  for (let t = len / sr; t <= x.length / sr; t += 1 / 30) {
+    const e = Math.round(t * sr); out.push({ t: t - len / 2 / sr, hz: fn(x.subarray(e - len, e), t) || 0 });
+    if (++lan % 40 === 0) await nghi();
+  }
+  return out;
+}
+const BO = [
+  { id: 'thu', ten: 'Thu & nghe lại', noi: 'Thu âm, Hát theo (index)', vung: [26, 4300], async tao() {
+      const s = await nguon('index.html'), f = 'index.html';
+      const D = new Function(`${dong(s, 'const FMIN =', f)}\n${trich(s, 'const fyin = (() =>', f)}\n${trich(s, 'function detectPitch(', f)}\nreturn { detectPitch, FMIN, FMAX };`)();
+      return async (x, sr) => {
+        let lp = null;   // giống tick() của trang: giữ nốt vừa hát (hold) và kéo cú nhảy quãng tám về
+        return songSong(x, sr, 4096, (buf, t) => {
+          const { f: hz } = D.detectPitch(buf, sr, lp && t - lp.t < 0.25 ? lp.midi : 0);
+          if (!(hz > D.FMIN && hz < D.FMAX)) return 0;
+          let m = hzMidi(hz);
+          if (lp && t - lp.t < 0.2) { if (Math.abs(m - lp.midi - 12) < 0.8) m -= 12; else if (Math.abs(m - lp.midi + 12) < 0.8) m += 12; }
+          lp = { t, midi: m }; return 440 * 2 ** ((m - 69) / 12);
+        });
+      };
+    } },
+  { id: 'tap', ten: 'Bài tập thanh nhạc', noi: 'Luyện tập: Khởi động, Giữ nốt… (ky-thuat)', vung: [60, 1400], async tao() {
+      const s = await nguon('ky-thuat.html'), f = 'ky-thuat.html';
+      const D = new Function(`${trich(s, 'const fyin = (() =>', f)}\n${dong(s, 'const FMIN =', f)}\nreturn { fyin, FMIN, FMAX };`)();
+      return async (x, sr) => {
+        const need = 2048 + Math.ceil(sr / D.FMIN) + 1, len = Math.min(4096, need), h = [];   // giống readFrame()
+        return songSong(x, sr, len, buf => {
+          let r = 0; for (let i = 0; i < buf.length; i++) r += buf[i] * buf[i]; r = Math.sqrt(r / buf.length);
+          let m = 0;
+          if (r > 0.006) { const hz = D.fyin(buf, sr, D.FMIN, D.FMAX, Math.min(2048, buf.length >> 1)); if (hz > D.FMIN && hz < D.FMAX) m = hzMidi(hz); }
+          h.push(m); if (h.length > 3) h.shift();
+          if (m && h.length === 3 && h.every(v => v)) m = [...h].sort((a, b) => a - b)[1];
+          return m ? 440 * 2 ** ((m - 69) / 12) : 0;
+        });
+      };
+    } },
+  { id: 'camAm', ten: 'Cảm âm: ô "Giọng bạn"', noi: 'Luyện tập › Cảm âm, bàn phím (cam-am)', vung: [65, 1100], async tao() {
+      const s = await nguon('cam-am.html'), f = 'cam-am.html';
+      const D = new Function(`${dong(s, 'const YSR =', f)}\n${trich(s, 'function liveYin(', f)}\nreturn { liveYin };`)();
+      return async (x, sr) => songSong(x, sr, 4096, buf => D.liveYin(buf, sr));
+    } },
+  { id: 'doanNgan', ten: 'Phân tích đoạn ngân', noi: 'Thu âm › Phân tích đoạn ngân (cam-am)', vung: [65, 1100], async tao() {
+      const s = await nguon('cam-am.html'), f = 'cam-am.html';
+      const D = new Function(`${dong(s, 'const A4 =', f)}\n${dong(s, 'const YSR =', f)}\n${trich(s, 'function hermiteResample(', f)}\n${trich(s, 'async function to16k(', f)}\n${trich(s, 'function yinFrame(', f)}\n${trich(s, 'function cleanTrack(', f)}\n${trich(s, 'async function yinTrack(', f)}\nreturn { yinTrack, YW, YSR };`)();
+      return async (x, sr) => { const tr = await D.yinTrack(x, sr); return Array.from(tr.f0, (hz, k) => ({ t: k * tr.hop + D.YW / 2 / D.YSR, hz })); };
+    } },
+  { id: 'phatAm', ten: 'Phát âm (thanh điệu)', noi: 'Luyện tập › Phát âm (phat-am)', vung: [70, 500], async tao() {
+      const s = await nguon('phat-am.html'), f = 'phat-am.html';
+      const D = new Function(`${trich(s, 'function yin(buf, sr)', f)}\nreturn { yin };`)();
+      return async (x, sr) => songSong(x, sr, 2048, buf => {
+        let r = 0; for (let i = 0; i < buf.length; i++) r += buf[i] * buf[i]; r = Math.sqrt(r / buf.length);
+        return r > 0.006 ? D.yin(buf, sr) : 0;
+      });
+    } },
+  { id: 'cham', ten: 'Chấm điểm câu hát (pYIN)', noi: 'Bài hát › Danh sách bài (cham-diem.js)', vung: [40, 2100], async tao() {
+      if (!window.ChamDiem) throw new Error('không nạp được cham-diem.js');
+      return async (x, sr, x16) => { const F = window.ChamDiem.features(x16); return F.st.map((m, i) => ({ t: (i * 160 + 512) / 16000, hz: Number.isFinite(m) ? 440 * 2 ** ((m - 69) / 12) : 0 })); };
+    } },
+  { id: 'caSi', ten: 'Cao độ ca sĩ khi thêm bài', noi: 'Bài hát › Thêm bài (lib/cao-do.js)', vung: [65, 1100], async tao() {
+      const { doCaoDo } = await import('./lib/cao-do.js');
+      return async (x, sr, x16) => Array.from(await doCaoDo(x16), (m, i) => ({ t: i * 0.01, hz: Number.isFinite(m) ? 440 * 2 ** ((m - 69) / 12) : 0 }));
+    } }
+];
+
+async function ve16k(x, sr) {
+  if (sr === 16000) return x;
+  const C = window.OfflineAudioContext || window.webkitOfflineAudioContext, oc = new C(1, Math.ceil(x.length * 16000 / sr), 16000);
+  const b = oc.createBuffer(1, x.length, sr); b.getChannelData(0).set(x);
+  const s = oc.createBufferSource(); s.buffer = b; s.connect(oc.destination); s.start();
+  return (await oc.startRendering()).getChannelData(0).slice();
+}
+
+// ---------- Tìm chỗ bắt đầu trong bản thu ----------
+// Mức to mỗi 10 ms; nền = mức của 10 % khung nhỏ nhất, đỉnh = 95 %; bắt đầu = khung đầu tiên vượt 40 % khoảng nền→đỉnh (theo dB) liền 150 ms.
+function timDau(x, sr) {
+  const h = Math.round(sr / 100), n = Math.floor(x.length / h), db = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let s = 0; for (let k = 0; k < h; k++) { const v = x[i * h + k]; s += v * v; } db[i] = 10 * Math.log10(s / h + 1e-12); }
+  const so_ = Array.from(db).sort((a, b) => a - b), nen = so_[Math.floor(n * 0.1)], dinh = so_[Math.floor(n * 0.95)];
+  if (!(dinh - nen > 12)) return { t0: null, nen, dinh };
+  const thr = nen + 0.4 * (dinh - nen);
+  for (let i = 0, run = 0; i < n; i++) { run = db[i] > thr ? run + 1 : 0; if (run >= 15) return { t0: (i - 14) / 100, nen, dinh }; }
+  return { t0: null, nen, dinh };
+}
+
+// ---------- Chấm từng nốt ----------
+const trungVi = a => { if (!a.length) return NaN; const b = [...a].sort((p, q) => p - q), k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; };
+const dlc = a => { if (a.length < 2) return NaN; const m = a.reduce((p, q) => p + q, 0) / a.length; return Math.sqrt(a.reduce((p, q) => p + (q - m) ** 2, 0) / (a.length - 1)); };
+function chamNot(kq, n, a, b) {
+  const kh = kq.filter(p => p.t >= a && p.t <= b), co = kh.filter(p => p.hz > 0);
+  const e = co.map(p => 1200 * Math.log2(p.hz / n.hz)), dung = e.filter(v => Math.abs(v) <= 50);
+  const hz = trungVi(co.map(p => p.hz));
+  return { tong: kh.length, nhan: co.length, dung: dung.length, lech: trungVi(dung), dd: dlc(dung), hzDo: hz, lechTatCa: trungVi(e) };
+}
+const ngoaiVung = (b, n) => n.hz < b.vung[0] * 1.03 || n.hz > b.vung[1] / 1.03;
+function chamHet(kqs, nots, t0, lo) {
+  // lo = số nốt đầu bị lỡ (bấm Thu muộn): nốt i nằm ở t0 + (i − lo)·(DUR + GAP)
+  return kqs.map((kq, j) => nots.map((n, i) => { if (i < lo) return null; if (ngoaiVung(BO[j], n)) return { ngoai: true }; const a = t0 + (i - lo) * (DUR + GAP) + BO_DAU; return chamNot(kq, n, a, a + DUR - BO_DAU - BO_CUOI); }));
+}
+function tomTat(r) {
+  const ok = r.filter(v => v && !v.ngoai), lech = ok.map(v => v.lech), coLech = lech.filter(Number.isFinite);
+  let lon = 0, notLon = -1; ok.forEach(v => { if (Number.isFinite(v.lech) && Math.abs(v.lech) >= Math.abs(lon)) { lon = v.lech; notLon = r.indexOf(v); } });
+  const tong = ok.reduce((p, v) => p + v.tong, 0), nhan = ok.reduce((p, v) => p + v.nhan, 0), dung = ok.reduce((p, v) => p + v.dung, 0);
+  const t = { lechTB: coLech.length ? coLech.reduce((p, v) => p + Math.abs(v), 0) / coLech.length : NaN, lon, notLon,
+    dd: trungVi(ok.map(v => v.dd).filter(Number.isFinite)), nhan: tong ? 100 * nhan / tong : 0, sai: nhan ? 100 * (nhan - dung) / nhan : NaN,
+    thieu: ok.length - coLech.length, ngoai: r.filter(v => v && v.ngoai).length };
+  const ly = [];
+  if (t.thieu) ly.push(`${t.thieu} nốt không đo được`);
+  if (!(Math.abs(t.lon) <= NGUONG.lech)) ly.push(`lệch ${dau(t.lon)} cent`);
+  if (!(t.sai <= NGUONG.sai)) ly.push(`sai nốt ${so(t.sai, 0)} %`);
+  if (!(t.nhan >= NGUONG.nhan)) ly.push(`chỉ nhận ${so(t.nhan, 0)} %`);
+  t.dat = !ly.length; t.lyDo = ly; return t;
+}
+
+// ---------- Chạy kiểm tra ----------
+let lanCuoi = null;
+async function phanTich(x, sr, cd, cheDo, bietDau) {
+  const nots = dsNot(cd);
+  say('Đang nạp các bộ dò từ mã của app…');
+  const may = [];
+  for (const b of BO) { try { may.push({ b, chay: await b.tao() }); } catch (e) { may.push({ b, loi: e.message || String(e) }); } }
+  let t0 = LEAD, thongTin = '';
+  if (!bietDau) {
+    const d = timDau(x, sr);
+    if (d.t0 == null) { say(`Không nghe thấy chuỗi nốt trong bản thu (tiếng nền ${so(d.nen, 0)} dB, to nhất ${so(d.dinh, 0)} dB). Tăng âm lượng máy phát, để hai máy gần nhau hơn.`, 'khong'); return; }
+    t0 = d.t0; thongTin = `Nghe thấy nốt đầu ở giây ${so(t0, 2)} của bản thu; tiếng nền ${so(d.nen, 0)} dB, tiếng nốt ${so(d.dinh, 0)} dB (chênh ${so(d.dinh - d.nen, 0)} dB).`;
+  }
+  const x16 = await ve16k(x, sr), kqs = [];
+  for (let i = 0; i < may.length; i++) {
+    const m = may[i]; say(`Đang đo bằng bộ dò ${i + 1}/${may.length}: ${m.b.ten}…`); await nghi();
+    if (m.loi) { kqs.push([]); continue; }
+    try { kqs.push(await m.chay(x, sr, x16)); } catch (e) { m.loi = e.message || String(e); kqs.push([]); }
+  }
+  // Bấm Thu muộn thì nốt nghe thấy đầu tiên không phải nốt 1: thử lỡ 0–3 nốt, chọn cách khớp nhiều nốt nhất.
+  let lo = 0;
+  if (!bietDau) {
+    let tot = -1;
+    for (let s = 0; s < Math.min(4, nots.length); s++) {
+      const r = chamHet(kqs, nots, t0, s); let k = 0;
+      r.forEach(a => a.forEach(v => { if (v && Math.abs(v.lechTatCa) < 50) k++; }));
+      if (k > tot) { tot = k; lo = s; }
+    }
+    if (lo) thongTin += ` Bản thu thiếu ${lo} nốt đầu (bấm Thu muộn), các nốt đó bỏ qua.`;
+    const het = t0 + (nots.length - lo) * (DUR + GAP) - GAP;
+    if (x.length / sr < het) thongTin += ` Bản thu dừng sớm ở giây ${so(x.length / sr, 1)}, các nốt cuối thiếu dữ liệu.`;
+  }
+  const r = chamHet(kqs, nots, t0, lo);
+  lanCuoi = { cd, cheDo, nots, may, r, tt: r.map(tomTat), x, sr, thongTin, luc: new Date() };
+  veKetQua(); say('Xong.', 'dat');
+}
+
+function veKetQua() {
+  const L = lanCuoi, { cd, nots, may, tt } = L;
+  $('kq').hidden = false;
+  const dat = tt.filter((t, i) => !may[i].loi && t.dat).length, coDo = may.filter(m => !m.loi).length;
+  $('ketLuan').innerHTML = `${L.cheDo}: <span class="${dat === coDo ? 'dat' : 'khong'}">${dat}/${coDo} bộ dò đạt</span>.`;
+  $('ghiChu').textContent = `${nots.length} nốt ${ten(nots[0].midi)}–${ten(nots[nots.length - 1].midi)}, tiếng ${cd.am === 'sin' ? 'sóng sin' : 'giống giọng'}${cd.lech ? ', có lệch cố ý' : ''}${cd.rung ? ', có rung ±30 cent (dao động sẽ khoảng 21 cent do chính độ rung)' : ''}. ${L.thongTin}`;
+  $('bTong').innerHTML = '<tr><th>Bộ dò (chỗ dùng)</th><th>Lệch TB</th><th>Lệch lớn nhất</th><th>Dao động</th><th>Nhận</th><th>Sai nốt</th><th>Kết luận</th></tr>' +
+    may.map((m, i) => {
+      if (m.loi) return `<tr><td>${m.b.ten}<small>${m.b.noi}</small></td><td colspan="6" class="khong" style="text-align:left">Không chạy được: ${m.loi}</td></tr>`;
+      const t = tt[i];
+      return `<tr><td>${m.b.ten}<small>${m.b.noi}</small></td><td>${so(t.lechTB)} c</td><td>${dau(t.lon)} c<small>${t.notLon >= 0 ? tenNot(nots[t.notLon]) : ''}</small></td><td>${so(t.dd)} c</td><td>${so(t.nhan, 0)} %</td><td>${so(t.sai, 1)} %</td>` +
+        `<td>${t.dat ? '<span class="dat">Đạt</span>' : '<span class="khong">Không đạt</span><small>' + t.lyDo.join(', ') + '</small>'}${t.ngoai ? `<small>${t.ngoai} nốt ngoài vùng đo ${m.b.vung.join('–')} Hz, không tính</small>` : ''}</td></tr>`;
+    }).join('');
+  const sel = $('chonBo'), cu = sel.value;
+  sel.innerHTML = may.map((m, i) => `<option value="${i}">${m.b.ten}</option>`).join(''); if (cu) sel.value = cu;
+  veNot();
+  if (L.cheDo !== 'Tín hiệu số') { const u = URL.createObjectURL(wav(L.x, L.sr)); $('nghe').src = u; $('nghe').hidden = false; $('bWav').hidden = false; }
+  else { $('nghe').hidden = true; $('bWav').hidden = true; }
+  if (window.NhatKy) NhatKy.ghi('đo', `Kiểm tra máy đo (${L.cheDo}): ${dat}/${coDo} bộ dò đạt. ` + may.map((m, i) => m.loi ? `${m.b.ten}: lỗi ${m.loi}` : `${m.b.ten}: lệch TB ${so(tt[i].lechTB)}c, lớn nhất ${dau(tt[i].lon)}c, dao động ${so(tt[i].dd)}c, nhận ${so(tt[i].nhan, 0)}%, sai nốt ${so(tt[i].sai)}%`).join('; ') + '. ' + L.thongTin, { caiDat: cd });
+  $('kq').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function veNot() {
+  const L = lanCuoi; if (!L) return; const i = +$('chonBo').value || 0, r = L.r[i];
+  $('bNot').innerHTML = '<tr><th>Nốt phát</th><th>Tần số thật</th><th>App đo được</th><th>Lệch</th><th>Dao động</th><th>Nhận</th><th>Sai nốt</th></tr>' +
+    L.nots.map((n, k) => {
+      const v = r[k];
+      if (v && v.ngoai) return `<tr><td>${tenNot(n)}</td><td>${so(n.hz, 2)} Hz</td><td colspan="5" class="dim" style="text-align:left">ngoài vùng đo của bộ này (${L.may[i].b.vung.join('–')} Hz), không tính</td></tr>`;
+      if (!v) return `<tr><td>${tenNot(n)}</td><td>${so(n.hz, 2)} Hz</td><td colspan="5" class="dim" style="text-align:left">không có trong bản thu</td></tr>`;
+      const m = hzMidi(v.hzDo), mr = Math.round(m);
+      const doDuoc = Number.isFinite(m) ? `${ten(mr)} ${dau(100 * (m - mr), 0)}<small>${so(v.hzDo, 2)} Hz</small>` : '–';
+      const lop = !Number.isFinite(v.lech) ? 'khong' : Math.abs(v.lech) <= NGUONG.lech ? '' : 'khong';
+      return `<tr><td>${tenNot(n)}</td><td>${so(n.hz, 2)} Hz</td><td>${doDuoc}</td><td class="${lop}">${dau(v.lech)} c</td><td>${so(v.dd)} c</td><td>${v.tong ? so(100 * v.nhan / v.tong, 0) : '–'} %</td><td>${v.nhan ? so(100 * (v.nhan - v.dung) / v.nhan, 0) : '–'} %</td></tr>`;
+    }).join('');
+}
+$('chonBo').onchange = veNot;
+
+function say(t, lop) { $('trangThai').textContent = t; $('trangThai').className = lop || ''; }
+
+// ---------- Âm thanh ----------
+let ctx = null;
+function ac() { if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; ctx = new C(); } if (ctx.state !== 'running') ctx.resume().catch(() => {}); return ctx; }
+let dangPhat = null, thu = null, hen = 0;
+function phat(onXong) {
+  const c = ac(), cd = caiDat(), { x, nots } = tongHop(c.sampleRate, cd);
+  const b = c.createBuffer(1, x.length, c.sampleRate); b.getChannelData(0).set(x);
+  const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination);
+  const bd = c.currentTime + 0.1; s.start(bd);
+  dangPhat = { s, bd, nots };
+  const veNotDang = () => {
+    if (!dangPhat) { $('notDang').textContent = ''; return; }
+    const t = c.currentTime - bd, n = nots.find(q => t >= q.t && t < q.t + DUR);
+    $('notDang').textContent = n ? `${tenNot(n)} · ${so(n.hz, 2)} Hz` : t < 0 ? '' : '…';
+    requestAnimationFrame(veNotDang);
+  };
+  veNotDang();
+  s.onended = () => { dangPhat = null; $('notDang').textContent = ''; onXong && onXong(); };
+  return tongDai(nots);
+}
+function dungPhat() { if (dangPhat) { try { dangPhat.s.stop(); } catch (_) {} dangPhat = null; } }
+async function batThu() {
+  const c = ac();
+  const stream = await moMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  if (c.state !== 'running') await c.resume().catch(() => {});
+  const src = c.createMediaStreamSource(stream), sp = c.createScriptProcessor(4096, 1, 1), mute = c.createGain(); mute.gain.value = 0;
+  const parts = []; let pk = 0, lanVe = 0;
+  sp.onaudioprocess = e => {
+    const d = new Float32Array(e.inputBuffer.getChannelData(0)); parts.push(d);
+    let s = 0, p = 0; for (let i = 0; i < d.length; i++) { s += d[i] * d[i]; p = Math.max(p, Math.abs(d[i])); } pk = Math.max(pk, p);
+    if (++lanVe % 3 === 0) $('mucThu').textContent = `Mức thu: ${so(10 * Math.log10(s / d.length + 1e-12), 0)} dB · đã thu ${so(parts.length * 4096 / c.sampleRate, 0)} s${pk > 0.98 ? ' · mic bị quá to (vỡ tiếng), giảm âm lượng máy phát' : ''}`;
+  };
+  src.connect(sp); sp.connect(mute); mute.connect(c.destination);
+  thu = { stream, src, sp, mute, parts, sr: c.sampleRate, nhan: stream.getAudioTracks()[0]?.label || '' };
+}
+function tatThu() {
+  if (!thu) return null;
+  const T = thu; thu = null;
+  try { T.src.disconnect(); T.sp.disconnect(); T.mute.disconnect(); } catch (_) {}
+  T.stream.getTracks().forEach(t => t.stop());
+  const n = T.parts.reduce((p, a) => p + a.length, 0), x = new Float32Array(n); let o = 0; for (const a of T.parts) { x.set(a, o); o += a.length; }
+  $('mucThu').textContent = '';
+  return { x, sr: T.sr, nhan: T.nhan };
+}
+function khoa(on) { ['bSo', 'bCung', 'bPhat'].forEach(id => $(id).disabled = on); }
+
+$('bSo').onclick = async () => {
+  khoa(true); $('bThu').disabled = true;
+  try { const cd = caiDat(), sr = 48000; say('Đang tạo tín hiệu…'); await nghi(); const { x } = tongHop(sr, cd); await phanTich(x, sr, cd, 'Tín hiệu số', true); }
+  catch (e) { say('Lỗi: ' + (e.message || e), 'khong'); console.error(e); }
+  khoa(false); $('bThu').disabled = false;
+};
+$('bCung').onclick = async () => {
+  khoa(true); $('bThu').disabled = true;
+  try { await batThu(); } catch (e) { say(loiMic(e), 'khong'); khoa(false); $('bThu').disabled = false; return; }
+  say('Đang phát và thu trên máy này. Để yên, không nói chuyện. Âm lượng máy nên ở mức vừa, không vỡ tiếng.');
+  const cd = caiDat();
+  setTimeout(() => phat(async () => {
+    await new Promise(r => setTimeout(r, 600));
+    const R = tatThu();
+    try { await phanTich(R.x, R.sr, cd, 'Cùng một máy' + (R.nhan ? ` (mic: ${R.nhan})` : ''), false); } catch (e) { say('Lỗi: ' + (e.message || e), 'khong'); console.error(e); }
+    khoa(false); $('bThu').disabled = false;
+  }), 400);
+};
+$('bPhat').onclick = () => {
+  if (dangPhat) { dungPhat(); $('bPhat').textContent = '▶ Chỉ phát'; say('Đã dừng phát.'); return; }
+  const d = phat(() => { $('bPhat').textContent = '▶ Chỉ phát'; say('Phát xong. Máy thu bấm ■ Dừng & phân tích.'); });
+  $('bPhat').textContent = '■ Dừng phát'; say(`Đang phát ${Math.round(d)} s. Để máy thu ở gần, phòng yên tĩnh.`);
+};
+$('bThu').onclick = async () => {
+  if (thu) {
+    clearTimeout(hen); $('bThu').textContent = '● Thu'; $('bThu').className = '';
+    const R = tatThu(); khoa(true);
+    try { await phanTich(R.x, R.sr, caiDat(), 'Hai máy' + (R.nhan ? ` (mic máy thu: ${R.nhan})` : ''), false); } catch (e) { say('Lỗi: ' + (e.message || e), 'khong'); console.error(e); }
+    khoa(false); return;
+  }
+  try { await batThu(); } catch (e) { say(loiMic(e), 'khong'); return; }
+  khoa(true); $('bPhat').disabled = false;   // cùng máy vẫn bấm Phát được (khi dùng tai nghe/loa ngoài)
+  $('bThu').textContent = '■ Dừng & phân tích'; $('bThu').className = 'rec';
+  say('Đang thu. Bây giờ bấm ▶ Chỉ phát trên máy kia. Phát xong thì bấm ■ Dừng & phân tích.');
+  hen = setTimeout(() => { if (thu) $('bThu').click(); }, (tongDai(dsNot(caiDat())) + 30) * 1000);   // tự dừng nếu quên
+};
+
+// ---------- Xuất ----------
+function wav(x, sr) {
+  const b = new ArrayBuffer(44 + x.length * 2), v = new DataView(b), w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + x.length * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, x.length * 2, true);
+  for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 32767, true);
+  return new Blob([b], { type: 'audio/wav' });
+}
+function taiVe(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
+const nhanFile = () => { const d = lanCuoi.luc, p = n => String(n).padStart(2, '0'); return `kiem-tra-may-do-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}`; };
+$('bCsv').onclick = () => {
+  const L = lanCuoi; if (!L) return;
+  const c = v => Number.isFinite(v) ? v.toFixed(2) : '';
+  const dongs = [['che_do', 'bo_do', 'not_phat', 'hz_that', 'cent_lech_co_y', 'hz_do_duoc', 'lech_cent', 'dao_dong_cent', 'khung', 'khung_nhan', 'khung_dung_not']];
+  L.may.forEach((m, i) => L.nots.forEach((n, k) => { const v0 = L.r[i][k], v = v0 && !v0.ngoai ? v0 : null; dongs.push([L.cheDo, m.b.ten, ten(n.midi), n.hz.toFixed(3), n.cent, v ? c(v.hzDo) : '', v ? c(v.lech) : '', v ? c(v.dd) : '', v ? v.tong : '', v ? v.nhan : '', v ? v.dung : '']); }));
+  const csv = '﻿' + dongs.map(r => r.map(x => /[",\n]/.test(String(x)) ? '"' + String(x).replace(/"/g, '""') + '"' : x).join(',')).join('\n');
+  taiVe(new Blob([csv], { type: 'text/csv' }), nhanFile() + '.csv');
+};
+$('bWav').onclick = () => lanCuoi && taiVe(wav(lanCuoi.x, lanCuoi.sr), nhanFile() + '.wav');
+window.KiemTra = { phanTich, tongHop, dsNot, BO, lanCuoi: () => lanCuoi };
+</script>
+</body>
+</html>
