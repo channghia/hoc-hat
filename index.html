@@ -81,6 +81,7 @@
 </style>
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
 </head>
 <body>
@@ -133,6 +134,7 @@
   <div class="panel">
     <h3>Bản thu đã lưu <button id="recClose">Xong</button></h3>
     <div id="list"></div>
+    <p style="margin:6px 0 0"><a href="./lich-su.html" style="color:var(--acc);font-weight:600">Số đo từng lần, đồ thị tiến bộ, so sánh, xuất CSV ›</a></p>
     <p class="small" style="margin:2px 0 0">Bản thu được giữ trong máy, ở trang này. Bấm "Lưu" để tải về hoặc "Lưu vào Tệp" trên iPhone. Safari có thể xoá dữ liệu của trang không mở trong 7 ngày, nên thêm trang vào Màn hình chính.</p>
   </div>
 </div>
@@ -663,7 +665,9 @@ $('recBtn').onclick = () => {
     $('playback').src = URL.createObjectURL(blob);
     $('playBtn').disabled = false; say(`Đã thu ${sec} giây và lưu lại. Bấm Nghe lại.`);
     lastTrace = trace;
-    saveRec(blob, +sec, { bai: BAI.id, nhacTu: recMusicAt, caoDo: trace });
+    const recId = Date.now();
+    saveRec(blob, +sec, { id: recId, bai: BAI.id, nhacTu: recMusicAt, caoDo: trace });
+    ghiLichSu(recId, trace, BAI, recMusicAt);
   };
   if (BAI.id && mu.src && mu.paused) { tuPhatNhac = true; $('musicBtn').onclick(); }
   rec.start(1000); recT0 = performance.now();
@@ -724,6 +728,13 @@ async function loadRecs() {
   try { recs = (await tx('readonly', s => s.getAll())) || []; recs.sort((a, b) => b.id - a.id); }
   catch (e) { log('Không đọc được bản thu đã lưu: ' + e.message); }
   $('recCount').textContent = recs.length || '';
+}
+// Ghi số đo bản thu vào Lịch sử tiến bộ (lib/lich-su.js, trang lich-su.html).
+function ghiLichSu(recId, tr, bai, nhacTu) {
+  if (!window.LichSu) return;
+  const m = LichSu.phanTichVet(tr); if (!m) return;
+  const g = bai && bai.id ? LichSu.soGiaiDieu(tr, bai.caoDo, nhacTu) : null;
+  LichSu.ghi({ id: recId, t: recId, loai: 'thu', nhom: bai && bai.id ? 'bai:' + bai.id : 'tu-do', ten: bai && bai.id ? (bai.ten || 'Bài hát') : 'Thu tự do', recId, ...m, ...(g || {}) });
 }
 async function saveRec(blob, dur, extra) {
   try {

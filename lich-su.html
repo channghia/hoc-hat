@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Lịch sử & tiến bộ · Học hát</title>
+<style>
+  [hidden] { display: none !important; }
+  * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { font: 15px/1.45 'Segoe UI', -apple-system, system-ui, 'Noto Sans', sans-serif; -webkit-text-size-adjust: 100%; }
+  #app { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); }
+  header { display: flex; align-items: center; gap: 10px; }
+  header b { font-size: 17px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .card h2 { margin: 0; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .card h2 .sp { margin-left: auto; }
+  .loc { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .loc label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--dim); font-weight: 600; }
+  select { font: inherit; font-size: 15px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 6px 8px; min-height: 40px; width: 100%; }
+  button { font: inherit; font-weight: 600; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: var(--r); min-height: 38px; padding: 0 12px; cursor: pointer; touch-action: manipulation; }
+  button.pri { background: var(--acc); border-color: var(--acc); color: var(--on-acc); }
+  button:disabled { opacity: .45; cursor: default; }
+  .small { color: var(--dim); font-size: 12.5px; line-height: 1.4; }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; touch-action: pan-y; }
+  #tip { position: absolute; pointer-events: none; background: var(--navy); color: #fff; font-size: 12.5px; line-height: 1.35; padding: 6px 8px; border-radius: 4px; white-space: nowrap; transform: translate(-50%, calc(-100% - 10px)); z-index: 2; }
+  #tip[hidden] { display: none; }
+  .leg { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12.5px; color: var(--dim); }
+  .leg i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+  .leg i.dot { width: 8px; height: 8px; border-radius: 50%; }
+  table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 12px; }
+  td.so { text-align: right; white-space: nowrap; }
+  .tot { color: #0A6B2E; font-weight: 600; } .kem { color: var(--bad); font-weight: 600; } .tb { color: var(--dim); }
+  .tbl { overflow-x: auto; }
+  #list .it { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  #list .it:last-child { border-bottom: 0; }
+  #list .it input { width: 22px; height: 22px; accent-color: var(--acc); margin: 0; }
+  #list .it .nm { font-weight: 600; font-size: 14px; }
+  #list .it .nm small { font-weight: 400; color: var(--dim); }
+  #list .it .so { font-size: 13px; color: var(--dim); grid-column: 2; }
+  #list .it .act { display: flex; gap: 6px; grid-row: 1 / span 2; grid-column: 3; }
+  #list .it .act button { min-height: 34px; padding: 0 10px; font-size: 13px; }
+  #list .it.chon { background: var(--acc-soft); }
+  .empty { padding: 18px 4px; color: var(--dim); }
+  .hang { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  p { margin: 0; }
+  details summary { cursor: pointer; color: var(--acc); font-weight: 600; font-size: 13.5px; }
+</style>
+<link rel="stylesheet" href="giao-dien.css">
+<script src="lib/nhat-ky.js"></script>
+<script src="lib/lich-su.js"></script>
+</head>
+<body>
+<div id="app">
+  <header><b>Lịch sử & tiến bộ</b></header>
+  <nav id="khung"></nav><script src="lib/khung.js"></script>
+
+  <div class="card">
+    <div class="loc">
+      <label>Loại<select id="fLoai"></select></label>
+      <label>Nhóm<select id="fNhom"></select></label>
+      <label>Chỉ số<select id="fCs"></select></label>
+      <label>Khoảng thời gian<select id="fNgay"><option value="7">7 ngày</option><option value="30">30 ngày</option><option value="90">90 ngày</option><option value="0">Tất cả</option></select></label>
+    </div>
+    <p class="small" id="csGiai"></p>
+  </div>
+
+  <div class="card" id="cmpCard" hidden>
+    <h2>So sánh 2 lần <span class="sp"><button id="cmpBo">Bỏ chọn</button></span></h2>
+    <div id="cmpVet"></div>
+    <div class="tbl" id="cmpTbl"></div>
+    <p class="small">Một lần so với một lần dễ bị lệch do ngẫu nhiên (hôm đó mệt, mic đặt khác). Xem thêm phần Xu hướng bên dưới, nó so nhiều lần.</p>
+  </div>
+
+  <div class="card">
+    <h2 id="chTitle">Đồ thị</h2>
+    <div class="leg" id="chLeg"></div>
+    <div class="chart" id="chart"><div id="tip" hidden></div></div>
+    <div class="hang"><button id="dlPng">Tải ảnh đồ thị</button><span class="small" id="chNote"></span></div>
+  </div>
+
+  <div class="card">
+    <h2>Xu hướng theo số liệu</h2>
+    <div id="xh"></div>
+  </div>
+
+  <div class="card">
+    <h2>Các lần đã ghi <span class="small" id="cnt"></span>
+      <span class="sp hang"><button id="csvLoc">Xuất CSV (đang lọc)</button><button id="csvAll">CSV tất cả</button></span></h2>
+    <p class="small">Đánh dấu 2 lần để so sánh. Mỗi lần thu ở Thu & nghe lại, Phân tích đoạn ngân, bài tập, câu hát và phát âm đều tự ghi vào đây.</p>
+    <div id="list"></div>
+  </div>
+  <audio id="au" preload="none"></audio>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const CS = LichSu.CS, LOAI = LichSu.LOAI, tenNot = LichSu.tenNot;
+// Thứ tự chỉ số hiện cho từng loại (chỉ hiện chỉ số có số liệu).
+const THU_TU = {
+  'thu': ['lechBai', 'dungBai', 'lech', 'lechDau', 'dung', 'chao', 'rungHz', 'rungCent', 'coRung', 'notThap', 'notCao', 'soNot', 'giay'],
+  'ngan': ['lech', 'lechDau', 'vaoMs', 'cpp', 'hnr', 'jitter', 'shimmer', 'h1h2', 'spr', 'rungHz', 'rungCent', 'dai', 'not'],
+  'bai-tap': ['diem', 'hoi', 'dung', 'lech', 'lechDau', 'chao', 'vaoMs', 'rungHz', 'rungCent', 'not'],
+  'bai-hat': ['diem', 'caoDo', 'nhip', 'khauHinh'],
+  'phat-am': ['diem', 'chu', 'thanh']
+};
+const C_A = '#257de0', C_B = '#f47230', C_LINE = '#075784', C_DOT = '#84b9f3';
+const q = new URLSearchParams(location.search);
+let ALL = LichSu.tatCa();
+const ST = { loai: q.get('loai'), nhom: q.get('nhom'), cs: q.get('cs'), ngay: 90, chon: [] };
+try { ST.ngay = +(localStorage.getItem('hh.ls.ngay') ?? 90); } catch (_) {}
+
+const pad = n => String(n).padStart(2, '0');
+const ngayGio = t => { const d = new Date(t); return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fmtSo = (v, f) => (+v).toLocaleString('vi-VN', { minimumFractionDigits: f, maximumFractionDigits: f });
+function fmt(k, v, donVi = true) {
+  if (v == null) return '–';
+  const c = CS[k] || { f: 1 };
+  if (c.not) return tenNot(v);
+  const s = (k === 'lechDau' && v > 0 ? '+' : '') + fmtSo(v, c.f ?? 1);
+  return donVi && c.dv ? s + (c.dv === '%' ? '%' : ' ' + c.dv) : s;
+}
+const tenCs = k => (CS[k] ? CS[k].ten : k) + (CS[k] && CS[k].dv ? ` (${CS[k].dv})` : '');
+const med = v => { const s = [...v].sort((a, b) => a - b); const n = s.length; return n ? (n % 2 ? s[n >> 1] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+
+// ---------- Lọc ----------
+function trongLoai() { return ALL.filter(x => x.loai === ST.loai); }
+function nhomCua(arr) {
+  const m = new Map();
+  for (const x of arr) { const g = m.get(x.nhom) || { id: x.nhom, ten: x.ten, n: 0, t: 0 }; g.n++; if (x.t >= g.t) { g.t = x.t; g.ten = x.ten; } m.set(x.nhom, g); }
+  return [...m.values()].sort((a, b) => b.n - a.n);
+}
+function dangLoc() {
+  const t0 = ST.ngay ? Date.now() - ST.ngay * 864e5 : 0;
+  return trongLoai().filter(x => (!ST.nhom || x.nhom === ST.nhom) && x.t >= t0).sort((a, b) => a.t - b.t);
+}
+function csCo(arr) { return (THU_TU[ST.loai] || Object.keys(CS)).filter(k => arr.some(x => typeof x[k] === 'number')); }
+
+function dungBoLoc() {
+  const loaiCo = Object.keys(LOAI).map(k => ({ k, n: ALL.filter(x => x.loai === k).length, t: Math.max(0, ...ALL.filter(x => x.loai === k).map(x => x.t)) }));
+  if (!ST.loai || !LOAI[ST.loai]) { const moi = loaiCo.filter(x => x.n).sort((a, b) => b.t - a.t)[0]; ST.loai = moi ? moi.k : 'thu'; }
+  $('fLoai').innerHTML = loaiCo.map(x => `<option value="${x.k}"${x.k === ST.loai ? ' selected' : ''}>${LOAI[x.k]} (${x.n})</option>`).join('');
+  const gs = nhomCua(trongLoai());
+  // Mặc định chọn nhóm nhiều lần nhất: so cùng một việc mới có nghĩa (khác bài tập thì không so được).
+  if (ST.nhom == null || (ST.nhom && !gs.some(g => g.id === ST.nhom))) ST.nhom = gs.length > 1 ? gs[0].id : '';
+  $('fNhom').innerHTML = `<option value="">Tất cả (${gs.reduce((a, g) => a + g.n, 0)})</option>` + gs.map(g => `<option value="${esc(g.id)}"${g.id === ST.nhom ? ' selected' : ''}>${esc(g.ten)} (${g.n})</option>`).join('');
+  $('fNhom').value = ST.nhom;
+  const cs = csCo(dangLoc().length ? dangLoc() : trongLoai());
+  if (!cs.includes(ST.cs)) ST.cs = cs[0] || null;
+  $('fCs').innerHTML = cs.map(k => `<option value="${k}"${k === ST.cs ? ' selected' : ''}>${tenCs(k)}</option>`).join('') || '<option>Chưa có số liệu</option>';
+  $('fNgay').value = String(ST.ngay);
+  const c = CS[ST.cs]; $('csGiai').textContent = c ? (c.giai || '') + ' ' + huongChu(ST.cs) : '';
+}
+function huongChu(k) {
+  const c = CS[k]; if (!c) return '';
+  return c.huong === 1 ? 'Cao hơn là tốt.' : c.huong === -1 ? (c.not ? 'Thấp hơn là mở rộng tầm giọng.' : 'Thấp hơn là tốt.') : c.huong === 'abs' ? 'Gần 0 là tốt.' : c.huong === 'khoang' ? `Trong khoảng ${fmtSo(c.khoang[0], 1)}–${fmtSo(c.khoang[1], 1)} ${c.dv} là thường gặp.` : 'Chỉ số này không có hướng tốt/xấu chung, chỉ xem thay đổi.';
+}
+const thuong = s => /^[A-Z]{2}/.test(s) ? s : s[0].toLowerCase() + s.slice(1);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- Đánh giá thay đổi ----------
+// Trả về [lớp, chữ]: dựa trên ngưỡng sai số ước lượng của từng chỉ số (lib/lich-su.js), không khen chê theo cảm tính.
+function danhGia(k, a, b, dao) {
+  const c = CS[k]; if (a == null || b == null || !c) return ['tb', ''];
+  const d = b - a, ng = c.nguong || 0;
+  if (Math.abs(d) < ng) return ['tb', `chưa khác (dưới ngưỡng ${fmtSo(ng, c.f ?? 1)}${c.dv && !c.not ? ' ' + c.dv : c.not ? ' bán cung' : ''})`];
+  const chac = dao != null && Math.abs(d) < dao ? ', chưa chắc vì các lần dao động ±' + fmtSo(dao, c.f ?? 1) : '';
+  let tot = null;
+  if (c.huong === 1) tot = d > 0; else if (c.huong === -1) tot = d < 0;
+  else if (c.huong === 'abs') { if (Math.abs(Math.abs(b) - Math.abs(a)) >= ng) tot = Math.abs(b) < Math.abs(a); else return ['tb', 'đổi phía nhưng độ lớn như cũ'];  }
+  else if (c.huong === 'khoang') { const kc = v => v < c.khoang[0] ? c.khoang[0] - v : v > c.khoang[1] ? v - c.khoang[1] : 0; if (kc(a) === kc(b)) return ['tb', 'đổi nhưng vẫn trong khoảng thường gặp']; tot = kc(b) < kc(a); }
+  if (tot == null) return ['tb', 'có thay đổi' + chac];
+  return [chac ? 'tb' : tot ? 'tot' : 'kem', (tot ? 'tốt hơn' : 'kém đi') + chac];
+}
+const hieu = (k, a, b) => a == null || b == null ? '–' : CS[k] && CS[k].not ? ((b - a > 0 ? '+' : '') + (b - a) + ' bán cung') : ((b - a > 0 ? '+' : '') + fmtSo(b - a, CS[k] ? CS[k].f ?? 1 : 1));
+
+// ---------- Đồ thị theo ngày ----------
+let chartPts = [];
+function veDoThi() {
+  const arr = dangLoc().filter(x => typeof x[ST.cs] === 'number'), box = $('chart'), k = ST.cs, c = CS[k] || {};
+  box.querySelectorAll('svg, .empty').forEach(e => e.remove()); chartPts = [];
+  $('chTitle').textContent = k ? `${tenCs(k)} theo ngày` : 'Đồ thị';
+  $('chLeg').innerHTML = arr.length ? `<span><i class="dot" style="background:${C_DOT}"></i>Mỗi lần</span><span><i style="background:${C_LINE}"></i>Trung vị trong ngày</span>` : '';
+  $('dlPng').disabled = !arr.length;
+  if (!arr.length) { box.insertAdjacentHTML('beforeend', '<div class="empty">Chưa có lần nào trong khoảng này. Thu âm, tập hoặc hát xong một lượt là có số liệu.</div>'); $('chNote').textContent = ''; return; }
+  const W = Math.max(280, box.clientWidth), H = 230, mL = 52, mR = 12, mT = 12, mB = 28;
+  let t0 = arr[0].t, t1 = arr[arr.length - 1].t; if (t1 - t0 < 864e5) { const m = (t0 + t1) / 2; t0 = m - 432e5 * 1.2; t1 = m + 432e5 * 1.2; }
+  const vs = arr.map(x => x[k]); let y0 = Math.min(...vs), y1 = Math.max(...vs);
+  if (c.not) { y0 = Math.floor(y0) - 1; y1 = Math.ceil(y1) + 1; } else { const p = (y1 - y0) * 0.12 || Math.max(1, Math.abs(y1) * 0.1); y0 -= p; y1 += p; if (c.dv === '%') { y0 = Math.max(0, y0); y1 = Math.min(100, y1); } }
+  if (c.dv === '' && !c.not && ['diem', 'caoDo', 'nhip', 'khauHinh', 'chu', 'thanh'].includes(k)) { y0 = Math.max(0, y0); y1 = Math.min(100, y1); }
+  const X = t => mL + (t - t0) / (t1 - t0) * (W - mL - mR), Y = v => mT + (1 - (v - y0) / (y1 - y0)) * (H - mT - mB);
+  // vạch trục: số đẹp
+  const ticks = []; if (c.not) { const st = Math.max(1, Math.ceil((y1 - y0) / 6)); for (let v = Math.ceil(y0); v <= y1; v += st) ticks.push(v); }
+  else { const raw = (y1 - y0) / 5, p10 = Math.pow(10, Math.floor(Math.log10(raw))), st = [1, 2, 2.5, 5, 10].map(m => m * p10).find(s => s >= raw); for (let v = Math.ceil(y0 / st) * st; v <= y1 + 1e-9; v += st) ticks.push(+v.toFixed(6)); }
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Segoe UI, -apple-system, system-ui, sans-serif" font-size="11">`;
+  s += `<rect width="${W}" height="${H}" fill="#FFFFFF"/>`;
+  for (const v of ticks) s += `<line x1="${mL}" x2="${W - mR}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E3E9EF" stroke-width="1"/><text x="${mL - 6}" y="${Y(v) + 4}" text-anchor="end" fill="#556D7E">${c.not ? tenNot(v) : fmtSo(v, Math.abs(ticks[1] - ticks[0]) < 1 ? 1 : 0)}</text>`;
+  if (c.huong === 'khoang') s += `<rect x="${mL}" width="${W - mL - mR}" y="${Y(Math.min(y1, c.khoang[1]))}" height="${Math.max(0, Y(Math.max(y0, c.khoang[0])) - Y(Math.min(y1, c.khoang[1])))}" fill="#E6F0F6" opacity=".7"/>`;
+  if (c.huong === 'abs' && y0 < 0 && y1 > 0) s += `<line x1="${mL}" x2="${W - mR}" y1="${Y(0)}" y2="${Y(0)}" stroke="#9AAAB6" stroke-width="1"/>`;
+  // nhãn ngày trục x
+  const nDay = (t1 - t0) / 864e5, stepD = nDay <= 8 ? 1 : nDay <= 31 ? 7 : nDay <= 120 ? 14 : 30;
+  const d0 = new Date(t0); d0.setHours(0, 0, 0, 0);
+  for (let d = new Date(d0); d.getTime() <= t1; d.setDate(d.getDate() + stepD)) { const x = X(d.getTime()); if (x < mL - 1) continue; s += `<line x1="${x}" x2="${x}" y1="${H - mB}" y2="${H - mB + 4}" stroke="#9AAAB6"/><text x="${x}" y="${H - 8}" text-anchor="middle" fill="#556D7E">${pad(d.getDate())}/${pad(d.getMonth() + 1)}</text>`; }
+  s += `<line x1="${mL}" x2="${W - mR}" y1="${H - mB}" y2="${H - mB}" stroke="#9AAAB6"/>`;
+  // trung vị theo ngày
+  const byDay = new Map(); for (const x of arr) { const kk = new Date(x.t).toDateString(); (byDay.get(kk) || byDay.set(kk, []).get(kk)).push(x); }
+  // điểm trung vị đặt ở thời điểm trung bình các lần trong ngày
+  const days = [...byDay.values()].map(xs => [xs.reduce((a, x) => a + x.t, 0) / xs.length, med(xs.map(x => x[k])), xs.length]).sort((a, b) => a[0] - b[0]);
+  if (days.length > 1) s += `<polyline fill="none" stroke="${C_LINE}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" points="${days.map(([t, v]) => X(t).toFixed(1) + ',' + Y(v).toFixed(1)).join(' ')}"/>`;
+  for (const [t, v] of days) s += `<circle cx="${X(t)}" cy="${Y(v)}" r="3.5" fill="${C_LINE}"/>`;
+  for (const x of arr) { const px = X(x.t), py = Y(x[k]); chartPts.push({ px, py, x }); s += `<circle cx="${px}" cy="${py}" r="4" fill="${C_DOT}" stroke="#FFFFFF" stroke-width="1.5" opacity=".9"/>`; }
+  s += '</svg>';
+  box.insertAdjacentHTML('afterbegin', s);
+  $('chNote').textContent = `${arr.length} lần, ${days.length} ngày. ${huongChu(k)}`;
+}
+function tipAt(ev) {
+  const svg = $('chart').querySelector('svg'); if (!svg || !chartPts.length) return;
+  const r = svg.getBoundingClientRect(), sx = svg.viewBox.baseVal.width / r.width, mx = (ev.clientX - r.left) * sx, my = (ev.clientY - r.top) * sx;
+  let best = null, bd = 1e9; for (const p of chartPts) { const d = Math.hypot(p.px - mx, (p.py - my) * 0.5); if (d < bd) { bd = d; best = p; } }
+  const tip = $('tip'); if (!best || bd > 40) { tip.hidden = true; return; }
+  tip.hidden = false; tip.style.left = best.px / sx + 'px'; tip.style.top = best.py / sx + 'px';
+  tip.innerHTML = `${ngayGio(best.x.t)} · ${esc(best.x.ten)}<br><b>${fmt(ST.cs, best.x[ST.cs])}</b>`;
+}
+$('chart').addEventListener('pointermove', tipAt); $('chart').addEventListener('pointerdown', tipAt);
+$('chart').addEventListener('pointerleave', () => { $('tip').hidden = true; });
+
+// ---------- Xu hướng: k lần đầu so với k lần gần nhất ----------
+function veXuHuong() {
+  const arr = dangLoc(), el = $('xh');
+  const nhieuNhom = !ST.nhom && nhomCua(arr).length > 1;
+  if (nhieuNhom) { el.innerHTML = '<p class="small">Đang gộp nhiều nhóm khác nhau (khác bài tập, khác bài hát…). Chọn một nhóm ở ô Nhóm để so sánh cho đúng.</p>'; return; }
+  if (arr.length < 4) { el.innerHTML = `<p class="small">Cần ít nhất 4 lần cùng nhóm trong khoảng thời gian này để so đầu với cuối (đang có ${arr.length}).</p>`; return; }
+  const k = Math.min(5, Math.floor(arr.length / 2)), dau = arr.slice(0, k), cuoi = arr.slice(-k);
+  const rows = [], tot = [], kem = [];
+  for (const c of csCo(arr)) {
+    const va = dau.map(x => x[c]).filter(v => typeof v === 'number'), vb = cuoi.map(x => x[c]).filter(v => typeof v === 'number');
+    if (va.length < 2 || vb.length < 2) continue;
+    const a = med(va), b = med(vb), all = arr.map(x => x[c]).filter(v => typeof v === 'number');
+    // dao động giữa các lần: nửa khoảng tứ phân vị của k lần gần nhất
+    const sb = [...vb].sort((p, q2) => p - q2), dao = sb.length >= 3 ? (sb[Math.floor(sb.length * 0.75)] - sb[Math.floor(sb.length * 0.25)]) / 2 : null;
+    const [cl, txt] = danhGia(c, a, b, dao);
+    if (cl === 'tot') tot.push(thuong(CS[c].ten)); if (cl === 'kem') kem.push(thuong(CS[c].ten));
+    rows.push(`<tr><td>${tenCs(c)}</td><td class="so">${fmt(c, a, false)}</td><td class="so">${fmt(c, b, false)}</td><td class="so">${hieu(c, a, b)}</td><td class="${cl}">${txt}</td></tr>`);
+  }
+  const d0 = ngayGio(dau[0].t), d1 = ngayGio(cuoi[cuoi.length - 1].t);
+  let tom = `${arr.length} lần từ ${d0} đến ${d1}. So trung vị ${k} lần đầu với ${k} lần gần nhất: `;
+  tom += !tot.length && !kem.length ? 'chưa chỉ số nào thay đổi vượt ngưỡng sai số.' : (tot.length ? `tốt hơn rõ ở ${tot.join(', ')}` : '') + (tot.length && kem.length ? '; ' : '') + (kem.length ? `kém đi ở ${kem.join(', ')}` : '') + '.';
+  el.innerHTML = `<p>${tom}</p><div class="tbl"><table><tr><th>Chỉ số</th><th class="so">${k} lần đầu</th><th class="so">${k} lần cuối</th><th class="so">Đổi</th><th>Đánh giá</th></tr>${rows.join('')}</table></div>` +
+    '<p class="small">Ngưỡng "chưa khác" là mức sai số đo ước lượng của app cho từng chỉ số. Ghi "chưa chắc" khi thay đổi nhỏ hơn độ dao động giữa các lần gần đây.</p>';
+}
+
+// ---------- Danh sách ----------
+function tomTat(x) {
+  const cs = (THU_TU[x.loai] || []).filter(k => typeof x[k] === 'number').slice(0, 4);
+  return cs.map(k => `${CS[k].ten}: ${fmt(k, x[k])}`).join(' · ');
+}
+function veDanhSach() {
+  const arr = dangLoc().slice().reverse(), L = $('list');
+  $('cnt').textContent = `(${arr.length})`;
+  if (!arr.length) { L.innerHTML = '<div class="empty">Chưa có lần nào.</div>'; return; }
+  L.innerHTML = arr.slice(0, 300).map(x => `<div class="it${ST.chon.includes(x.id) ? ' chon' : ''}" data-id="${x.id}">
+    <input type="checkbox" aria-label="Chọn để so sánh"${ST.chon.includes(x.id) ? ' checked' : ''}>
+    <div class="nm">${ngayGio(x.t)} <small>· ${esc(x.ten)}</small></div>
+    <div class="act">${x.recId ? '<button data-a="nghe">Nghe</button>' : ''}<button data-a="xoa">Xoá</button></div>
+    <div class="so">${tomTat(x) || '–'}</div></div>`).join('') + (arr.length > 300 ? `<p class="small">Hiện 300 lần gần nhất trên ${arr.length}. CSV có đủ.</p>` : '');
+}
+$('list').addEventListener('click', e => {
+  const it = e.target.closest('.it'); if (!it) return; const id = +it.dataset.id, x = ALL.find(r => r.id === id); if (!x) return;
+  const b = e.target.closest('button');
+  if (b && b.dataset.a === 'xoa') {
+    if (b.textContent !== 'Chắc?') { b.textContent = 'Chắc?'; setTimeout(() => { b.textContent = 'Xoá'; }, 2500); return; }
+    LichSu.xoa(id); ALL = LichSu.tatCa(); ST.chon = ST.chon.filter(v => v !== id); veTatCa(); return;
+  }
+  if (b && b.dataset.a === 'nghe') { nghe(x.recId, b); return; }
+  if (e.target.tagName === 'INPUT' || !b) {
+    if (ST.chon.includes(id)) ST.chon = ST.chon.filter(v => v !== id); else { ST.chon.push(id); if (ST.chon.length > 2) ST.chon.shift(); }
+    veDanhSach(); veSoSanh();
+  }
+});
+
+// ---------- Bản thu âm (IndexedDB 'hoc-hat', store 'recs' của trang Thu & nghe lại) ----------
+function moDb(ten, store, key) {
+  return new Promise((ok, no) => { const r = indexedDB.open(ten, 1); r.onupgradeneeded = () => r.result.createObjectStore(store, key ? { keyPath: key } : undefined); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+}
+const layHet = (d, st) => new Promise((ok, no) => { const q2 = d.transaction(st).objectStore(st).getAll(); q2.onsuccess = () => ok(q2.result || []); q2.onerror = () => no(q2.error); });
+const lay1 = (d, st, k) => new Promise((ok, no) => { const q2 = d.transaction(st).objectStore(st).get(k); q2.onsuccess = () => ok(q2.result); q2.onerror = () => no(q2.error); });
+let RECS = new Map(), SONGS = new Map();
+async function napRecs() {
+  try { const d = await moDb('hoc-hat', 'recs', 'id'); for (const r of await layHet(d, 'recs')) RECS.set(r.id, r); } catch (e) { window.NhatKy && NhatKy.ghi('lỗi', 'Lịch sử: không đọc được bản thu: ' + e.message); }
+}
+async function baiHat(id) {
+  if (!id) return null; if (SONGS.has(id)) return SONGS.get(id);
+  let s = null; try { const d = await moDb('hochat-luyenbai', 'songs', 'id'); s = await lay1(d, 'songs', id); } catch (_) {}
+  SONGS.set(id, s || null); return s || null;
+}
+// Bản thu cũ (trước khi có trang này) chưa có số đo: tính từ đường cao độ đã lưu kèm.
+async function boSungBanThuCu() {
+  const co = new Set(ALL.filter(x => x.recId).map(x => x.recId)); let n = 0;
+  for (const r of [...RECS.values()].sort((a, b) => a.id - b.id)) {
+    if (co.has(r.id) || !r.caoDo || r.caoDo.length < 20) continue;
+    const m = LichSu.phanTichVet(r.caoDo); if (!m) continue;
+    const s = await baiHat(r.bai), g = s ? LichSu.soGiaiDieu(r.caoDo, s.caoDo, r.nhacTu) : null;
+    LichSu.ghi({ id: r.id, t: r.id, loai: 'thu', nhom: r.bai ? 'bai:' + r.bai : 'tu-do', ten: r.bai ? (s && s.title || 'Bài hát') : 'Thu tự do', recId: r.id, ...m, ...(g || {}) }); n++;
+  }
+  if (n) { ALL = LichSu.tatCa(); window.NhatKy && NhatKy.ghi('đo', `Lịch sử: thêm số đo cho ${n} bản thu cũ`); }
+  return n;
+}
+let ngheBtn = null;
+function nghe(recId, b) {
+  const au = $('au'), r = RECS.get(recId);
+  if (ngheBtn === b && !au.paused) { au.pause(); return; }
+  if (!r) { b.textContent = 'Đã xoá'; b.disabled = true; return; }
+  if (ngheBtn) ngheBtn.textContent = ngheBtn.dataset.ten || 'Nghe';
+  au.src = URL.createObjectURL(new Blob([r.data], { type: r.type || 'audio/mp4' }));
+  au.play().then(() => { ngheBtn = b; b.dataset.ten = b.dataset.ten || b.textContent; b.textContent = 'Dừng'; }).catch(e => alertNho('Không phát được: ' + e.message));
+}
+$('au').onpause = $('au').onended = () => { if (ngheBtn) { ngheBtn.textContent = ngheBtn.dataset.ten || 'Nghe'; ngheBtn = null; } };
+const alertNho = t => window.Khung && Khung.toast ? Khung.toast(t, 5000) : console.warn(t);
+
+// ---------- So sánh 2 lần ----------
+async function veSoSanh() {
+  const card = $('cmpCard'), xs = ST.chon.map(id => ALL.find(x => x.id === id)).filter(Boolean).sort((a, b) => a.t - b.t);
+  if (xs.length < 2) { card.hidden = true; return; }
+  card.hidden = false;
+  const [A, B] = xs, khac = A.nhom !== B.nhom || A.loai !== B.loai;
+  const ks = [...new Set([...(THU_TU[A.loai] || []), ...(THU_TU[B.loai] || [])])].filter(k => typeof A[k] === 'number' || typeof B[k] === 'number');
+  let h = '';
+  if (khac) h += `<p class="small" style="color:var(--warn)">Hai lần thuộc hai nhóm khác nhau (${esc(A.ten)} / ${esc(B.ten)}), so sánh chỉ để tham khảo.</p>`;
+  const tot = [], kem = [];
+  h += `<table><tr><th>Chỉ số</th><th class="so">Lần trước<br>${ngayGio(A.t)}</th><th class="so">Lần sau<br>${ngayGio(B.t)}</th><th class="so">Đổi</th><th>Đánh giá</th></tr>`;
+  for (const k of ks) {
+    const [cl, txt] = danhGia(k, A[k], B[k]);
+    if (cl === 'tot') tot.push(thuong(CS[k].ten)); if (cl === 'kem') kem.push(thuong(CS[k].ten));
+    h += `<tr><td>${tenCs(k)}</td><td class="so">${fmt(k, A[k], false)}</td><td class="so">${fmt(k, B[k], false)}</td><td class="so">${hieu(k, A[k], B[k])}</td><td class="${cl}">${txt}</td></tr>`;
+  }
+  h += '</table>';
+  const tom = !tot.length && !kem.length ? 'Không chỉ số nào thay đổi vượt ngưỡng sai số.' : (tot.length ? `Lần sau tốt hơn ở ${tot.join(', ')}` : 'Lần sau') + (kem.length ? `${tot.length ? ';' : ''} kém đi ở ${kem.join(', ')}` : '') + '.';
+  $('cmpTbl').innerHTML = `<p>${tom}</p>` + h;
+  $('cmpVet').innerHTML = '';
+  if (A.recId && B.recId) {
+    if (!RECS.size) await napRecs();
+    const ra = RECS.get(A.recId), rb = RECS.get(B.recId);
+    if (ra && rb && ra.caoDo && rb.caoDo) veHaiVet(ra, rb, A, B);
+    else $('cmpVet').innerHTML = '<p class="small">Không còn âm thanh của một trong hai bản thu (đã xoá ở Thu & nghe lại) nên không vẽ chồng được.</p>';
+  }
+}
+// Vẽ chồng 2 đường cao độ. Cùng một bài hát và có mốc nhạc nền thì xếp theo giây của bài và vẽ thêm giai điệu ca sĩ (đã dời về quãng 8 của bạn).
+async function veHaiVet(ra, rb, A, B) {
+  const cungBai = ra.bai && ra.bai === rb.bai && ra.nhacTu != null && rb.nhacTu != null;
+  const sa = ra.caoDo.map(([t, m]) => [t + (cungBai ? ra.nhacTu : 0), m]), sb = rb.caoDo.map(([t, m]) => [t + (cungBai ? rb.nhacTu : 0), m]);
+  let ref = null;
+  if (cungBai) { const s = await baiHat(ra.bai); if (s && s.caoDo && s.caoDo.length) {
+    const t0 = Math.min(sa[0][0], sb[0][0]), t1 = Math.max(sa[sa.length - 1][0], sb[sb.length - 1][0]);
+    const r = (s.caoDo.map(p => Array.isArray(p) ? p : [p.t, p.midi])).filter(([t]) => t >= t0 && t <= t1);
+    if (r.length) { const dich = 12 * Math.round((med([...sa, ...sb].map(p => p[1])) - med(r.map(p => p[1]))) / 12); ref = r.map(([t, m]) => [t, m + dich]); } } }
+  const all = [...sa, ...sb, ...(ref || [])], tMin = Math.min(...all.map(p => p[0])), tMax = Math.max(...all.map(p => p[0]));
+  const ms = all.map(p => p[1]).sort((a, b) => a - b), y0 = Math.floor(ms[Math.floor(ms.length * 0.01)]) - 1, y1 = Math.ceil(ms[Math.floor(ms.length * 0.99)]) + 1;
+  const box = $('cmpVet'), W = Math.max(280, box.clientWidth || 600), H = 210, mL = 40, mR = 10, mT = 8, mB = 24;
+  const X = t => mL + (t - tMin) / Math.max(0.1, tMax - tMin) * (W - mL - mR), Y = m => mT + (1 - (m - y0) / Math.max(1, y1 - y0)) * (H - mT - mB);
+  const duong = (pts, mau, w, dash) => { let d = '', lt = -9, lm = 0; for (const [t, m] of pts) { if (m < y0 || m > y1) { lt = -9; continue; } d += (t - lt < 0.15 && Math.abs(m - lm) < 2 ? 'L' : 'M') + X(t).toFixed(1) + ' ' + Y(m).toFixed(1); lt = t; lm = m; } return `<path d="${d}" fill="none" stroke="${mau}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`; };
+  let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" font-family="Segoe UI, -apple-system, system-ui, sans-serif" font-size="11"><rect width="${W}" height="${H}" fill="#FFFFFF"/>`;
+  const st = Math.max(1, Math.ceil((y1 - y0) / 8));
+  for (let m = y0; m <= y1; m += st) s += `<line x1="${mL}" x2="${W - mR}" y1="${Y(m)}" y2="${Y(m)}" stroke="#E3E9EF"/><text x="${mL - 5}" y="${Y(m) + 4}" text-anchor="end" fill="#556D7E">${tenNot(m)}</text>`;
+  const stT = [1, 2, 5, 10, 15, 30, 60].find(v => (tMax - tMin) / v <= 8) || 120;
+  for (let t = Math.ceil(tMin / stT) * stT; t <= tMax; t += stT) s += `<text x="${X(t)}" y="${H - 7}" text-anchor="middle" fill="#556D7E">${t} s</text>`;
+  if (ref) s += duong(ref, '#B8C4CE', 4);
+  s += duong(sa, C_A, 2) + duong(sb, C_B, 2) + '</svg>';
+  box.innerHTML = `<div class="leg">${ref ? '<span><i style="background:#B8C4CE;height:4px"></i>Giai điệu ca sĩ</span>' : ''}<span><i style="background:${C_A}"></i>Lần trước ${ngayGio(A.t)}</span><span><i style="background:${C_B}"></i>Lần sau ${ngayGio(B.t)}</span></div>` + s +
+    `<div class="hang"><button data-r="${A.recId}">Nghe lần trước</button><button data-r="${B.recId}">Nghe lần sau</button><span class="small">${cungBai ? 'Trục ngang là giây của bài hát.' : 'Trục ngang là giây từ lúc bấm thu.'}</span></div>`;
+  box.querySelectorAll('button[data-r]').forEach(b => b.onclick = () => nghe(+b.dataset.r, b));
+}
+$('cmpBo').onclick = () => { ST.chon = []; veDanhSach(); veSoSanh(); };
+
+// ---------- Xuất CSV & ảnh ----------
+function taiFile(blob, ten) {
+  const f = new File([blob], ten, { type: blob.type });
+  if (/iP(hone|ad|od)/.test(navigator.userAgent) && navigator.canShare && navigator.canShare({ files: [f] })) { navigator.share({ files: [f] }).catch(() => {}); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = ten; document.body.appendChild(a); a.click(); a.remove();
+}
+const homNay = () => { const d = new Date(); return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`; };
+function xuatCsv(arr, ten) {
+  if (!arr.length) { alertNho('Không có dòng nào để xuất.'); return; }
+  const ks = Object.keys(CS).filter(k => arr.some(x => typeof x[k] === 'number'));
+  const o = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const iso = t => { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+  const rows = [['Thời gian', 'Loại', 'Nhóm', 'Tên', ...ks.map(tenCs)].map(o).join(',')];
+  for (const x of arr) rows.push([iso(x.t), LOAI[x.loai] || x.loai, x.nhom, x.ten, ...ks.map(k => x[k] == null ? '' : CS[k].not ? tenNot(x[k]) : x[k])].map(o).join(','));
+  taiFile(new Blob(['﻿' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }), ten);
+  window.NhatKy && NhatKy.ghi('bấm', `Xuất CSV ${arr.length} dòng: ${ten}`);
+}
+$('csvLoc').onclick = () => xuatCsv(dangLoc(), `lich-su-${ST.loai}-${homNay()}.csv`);
+$('csvAll').onclick = () => xuatCsv([...ALL].sort((a, b) => a.t - b.t), `lich-su-tat-ca-${homNay()}.csv`);
+$('dlPng').onclick = () => {
+  const svg = $('chart').querySelector('svg'); if (!svg) return;
+  const W = svg.viewBox.baseVal.width, H = svg.viewBox.baseVal.height, cv = document.createElement('canvas'), k = 2;
+  const tieuDe = `${$('chTitle').textContent} · ${$('fNhom').selectedOptions[0] ? $('fNhom').selectedOptions[0].textContent : ''}`;
+  cv.width = W * k; cv.height = (H + 28) * k; const g = cv.getContext('2d'); g.scale(k, k); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H + 28);
+  g.fillStyle = '#163C56'; g.font = '600 13px Segoe UI, -apple-system, system-ui, sans-serif'; g.fillText(tieuDe, 10, 18);
+  const img = new Image(); img.onload = () => { g.drawImage(img, 0, 28, W, H); cv.toBlob(b => taiFile(b, `do-thi-${ST.cs}-${homNay()}.png`), 'image/png'); };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+};
+
+// ---------- Điều khiển ----------
+function veTatCa() { dungBoLoc(); veDoThi(); veXuHuong(); veDanhSach(); veSoSanh(); }
+$('fLoai').onchange = e => { ST.loai = e.target.value; ST.nhom = null; ST.cs = null; ST.chon = []; veTatCa(); };
+$('fNhom').onchange = e => { ST.nhom = e.target.value; ST.chon = []; veTatCa(); };
+$('fCs').onchange = e => { ST.cs = e.target.value; dungBoLoc(); veDoThi(); };
+$('fNgay').onchange = e => { ST.ngay = +e.target.value; try { localStorage.setItem('hh.ls.ngay', ST.ngay); } catch (_) {} veTatCa(); };
+let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { veDoThi(); veSoSanh(); }, 200); });
+// Mở trang đã chọn sẵn một nhóm: chọn sẵn 2 lần gần nhất để thấy ngay so sánh lần trước với lần mới.
+dungBoLoc(); { const a = dangLoc(); if (ST.nhom && a.length >= 2) ST.chon = [a[a.length - 2].id, a[a.length - 1].id]; }
+veTatCa();
+napRecs().then(boSungBanThuCu).then(n => {
+  if (n && !q.get('loai')) { ST.loai = ST.nhom = ST.cs = null; ST.chon = []; dungBoLoc(); const a = dangLoc(); if (ST.nhom && a.length >= 2) ST.chon = [a[a.length - 2].id, a[a.length - 1].id]; }
+  if (n) veTatCa(); else veDanhSach();
+});
+</script>
+</body>
+</html>

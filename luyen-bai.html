@@ -97,6 +97,7 @@
 </style>
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
 </head>
 <body>
@@ -475,6 +476,7 @@ async function grade() {
     if (window.NhatKy) { const r = lastRes, w = tokens(S.lang, S.lines[i]).filter(t => !t.pn).map(t => t.s);
       NhatKy.ghi('chấm', r.error ? `Bài "${S.title}" câu ${i + 1}: ${r.error}` : `Bài "${S.title}" câu ${i + 1}: ${r.total} (cao độ ${r.pitch ?? '–'}, nhịp ${r.rhythm}, khẩu hình ${r.diction ?? '–'})`,
         r.error ? { cheDo: mode, tocDo: rate } : { cheDo: mode, tocDo: rate, coGiongTach: !!S.vocal, buGiong: r.warp, vaoCau: r.startLag, lechMs: r.devMs, chu: r.per.map((p, k) => `${w[k] || '?'} ${p.refNote != null ? noteName(p.refNote) + '→' + noteName(p.userNote) : '-'} cđ${p.pitch ?? '-'} kh${p.diction ?? '-'}`) }); }
+    if (!lastRes.error && window.LichSu) LichSu.ghi({ loai: 'bai-hat', nhom: S.id + '#' + (i + 1), ten: `${S.title} · câu ${i + 1}`, diem: lastRes.total, caoDo: lastRes.pitch, nhip: lastRes.rhythm, khauHinh: lastRes.diction });
     if (!lastRes.error && (S.best?.[i] ?? -1) < lastRes.total) { S.best = S.best || {}; S.best[i] = lastRes.total; dbPut(S); }
     hint('');
     showResult(lastRes);

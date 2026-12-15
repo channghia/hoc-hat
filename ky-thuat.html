@@ -110,6 +110,7 @@ document.documentElement.classList.add('sang');</script>
   html.sang #pBox { border-radius: 6px; background: #FFFFFF; border: 1px solid var(--line); }
 </style>
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
 <script src="lib/giong-mau.js"></script>
 </head>
@@ -276,20 +277,21 @@ const SECS = {
 };
 
 // ---------- Nhật ký tập ----------
-function logResult(key, score) {
-  window.NhatKy && NhatKy.ghi('chấm', `Bài ${key}: ${Math.round(score)}%`);
-  let a = []; try { a = JSON.parse(LS.get('hh.kt.log', '[]')); } catch (_) {}
-  a.push({ d: Date.now(), k: key, s: Math.round(score) }); LS.set('hh.kt.log', JSON.stringify(a.slice(-300)));
+// Mỗi lượt ghi vào Lịch sử tiến bộ chung (lib/lich-su.js). extra: số đo chi tiết của lượt (cent, độ chao, rung…).
+function logResult(key, score, extra) {
+  window.NhatKy && NhatKy.ghi('chấm', `Bài ${key}: ${Math.round(score)}${key === 'hiss' ? ' giây' : '%'}`);
+  window.LichSu && LichSu.ghi({ loai: 'bai-tap', nhom: key, ten: EX[key] ? EX[key].name : key, [key === 'hiss' ? 'hoi' : 'diem']: Math.round(score), ...(extra || {}) });
 }
 function logSummary() {
-  let a = []; try { a = JSON.parse(LS.get('hh.kt.log', '[]')); } catch (_) {}
+  const a = window.LichSu ? LichSu.tatCa().filter(x => x.loai === 'bai-tap') : [];
   const day = t => new Date(t).toDateString(), today = day(Date.now());
-  const days = new Set(a.filter(x => Date.now() - x.d < 7 * 864e5).map(x => day(x.d)));
-  const t = a.filter(x => day(x.d) === today);
-  const by = {}; t.forEach(x => { (by[x.k] = by[x.k] || []).push(x.s); });
+  const days = new Set(a.filter(x => Date.now() - x.t < 7 * 864e5).map(x => day(x.t)));
+  const t = a.filter(x => day(x.t) === today);
+  const by = {}; t.forEach(x => { const v = x.nhom === 'hiss' ? x.hoi : x.diem; if (v != null) (by[x.nhom] = by[x.nhom] || []).push(v); });
   const best = LS.get('hh.kt.hissBest', '');
   let h = `<h4>Bạn đã tập</h4><p>7 ngày qua: <b>${days.size}</b> ngày có tập.${best ? ` Kỷ lục xì hơi: <b>${best} giây</b>.` : ''}</p>`;
   h += Object.keys(by).length ? '<ul>' + Object.keys(by).map(k => `<li>${EX[k] ? EX[k].name : k}: ${by[k].length} lượt, tốt nhất ${Math.max(...by[k])}${k === 'hiss' ? ' giây' : '%'}</li>`).join('') + '</ul>' : '<p class="small">Hôm nay chưa tập bài nào.</p>';
+  h += '<p><a href="./lich-su.html?loai=bai-tap">Đồ thị tiến bộ từng bài, so sánh các lượt, xuất CSV ›</a></p>';
   return h;
 }
 
@@ -745,7 +747,7 @@ function startPat() {
       if (cur.glide) tg = targetAt(rep, Math.max(0, x)); else { const n = rep.notes.find(n => x >= n.s && x < n.e); if (n) tg = n.m; }
       readout(fr.m, tg);
     } else if (!rep.res) {
-      rep.res = scoreRep(rep); showRepRes(rep, reps); logResult(cur.key, rep.res.score);
+      rep.res = scoreRep(rep); showRepRes(rep, reps); logResult(cur.key, rep.res.score, chiTietRep(rep));
       // Mỗi lần bấm Bắt đầu chỉ chạy MỘT lượt rồi dừng, để người học nghỉ, lấy hơi.
       // Không tự đổi nốt gốc (user 14/12): muốn lên hay xuống thì tự bấm − +.
       const msg = 'Xong lượt. Nghỉ rồi bấm Bắt đầu để hát lại, hoặc đổi nốt gốc bằng − +.';
@@ -771,6 +773,10 @@ function scoreRep(rep) {
     return { c, pts: ac <= 30 ? 1 : ac <= 60 ? 0.6 : ac <= 100 ? 0.25 : 0 };
   });
   return { score: 100 * notes.reduce((a, n) => a + n.pts, 0) / notes.length, notes };
+}
+function chiTietRep(rep) {
+  const hit = (rep.res.notes || []).filter(n => !n.miss); if (!hit.length) return {};
+  return { lechDau: hit.reduce((a, n) => a + n.c, 0) / hit.length, lech: hit.reduce((a, n) => a + Math.abs(n.c), 0) / hit.length, not: rep.notes && rep.notes[0] ? rep.notes[0].m : null };
 }
 function showRepRes(rep, reps) {
   const r = rep.res, s = Math.round(r.score), cls = s >= 80 ? 'ok' : s >= 55 ? 'warn' : 'bad';
@@ -869,7 +875,7 @@ function holdResult(st, early) {
     h += Math.abs(lc - med) > 20 ? `Lúc to nhất cao độ ${lc > med ? 'bị phô lên' : 'bị tụt xuống'} ${Math.abs(lc - med)} cent.` : 'Cao độ giữ được khi to lên, tốt.';
     h += '<br>';
   }
-  if (!early) logResult(cur.key, inb);
+  if (!early) logResult(cur.key, inb, { dung: inb, lechDau: med, chao: sd, not: st.tg, rungHz: vib ? vib.rate : null, rungCent: vib ? vib.ext : null });
   $('pRes').innerHTML = h;
   phase(early ? '' : 'Xong. Bấm Bắt đầu để tập lại.');
 }
@@ -959,7 +965,7 @@ function startEar() {
       const x = f.t - st.s0; if (x >= 0 && x <= st.D) st.fr.push({ x, m: f.m });
       readout(f.m, mode === 'int' ? null : st.tg);
     } else if (!st.res) {
-      st.res = earScore(st); logResult(cur.key, st.res.score); earShow(st, rounds);
+      st.res = earScore(st); logResult(cur.key, st.res.score, st.res.miss ? {} : { lechDau: st.res.med, dung: st.res.inb * 100, vaoMs: st.res.entry == null ? null : st.res.entry * 1000, not: st.tg }); earShow(st, rounds);
       if (mode === 'int') { const t = ctx.currentTime + 0.15; voice(t, t + 1, [[t, st.tg]], 0.26); }
       waitUntil = now + (mode === 'int' ? 2 : 1.3);
       if (k >= N) { drawEar(st, now); earSummary(rounds); stopRun(); return; }

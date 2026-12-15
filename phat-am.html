@@ -96,6 +96,7 @@
 </style>
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
 </head>
 <body>
@@ -541,6 +542,7 @@ async function stopTest() {
   const k = key(testing.i, testing.p);
   if (res.total != null && (best[k] == null || res.total > best[k])) { best[k] = res.total; localStorage.setItem('pa.best', JSON.stringify(best)); }
   window.NhatKy && NhatKy.ghi('chấm', `Phát âm (${lang}) "${testing.item[0]}"${testing.p != null ? ' phần ' + (testing.p + 1) : ''}: ${res.total ?? 'chưa chấm được'}`, { nghe: res.text && res.text.heard, chu: res.text && res.text.score, thanh: res.tone && res.tone.score, tungAm: res.tone && res.tone.syl && res.tone.syl.map(s => s.ch + ':' + (s.miss ? 'thiếu' : (s.got ?? '-') + '/' + (s.exp ?? '-'))), loiNhanDang: recogErr || undefined });
+  if (res.total != null && window.LichSu) LichSu.ghi({ loai: 'phat-am', nhom: lang + ':' + k, ten: testing.item[0] + (testing.p != null ? ' · phần ' + (testing.p + 1) : ''), diem: res.total, chu: res.text && res.text.score, thanh: res.tone && res.tone.score });
   showResult(testing.item, res);
   testing = null;
     const sc = $('list').scrollTop; render(); $('list').scrollTop = sc;

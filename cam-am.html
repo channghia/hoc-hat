@@ -129,6 +129,7 @@ header #btnMon { min-height: 40px; padding: 0 10px; white-space: nowrap; }
 @media (max-height: 640px) { #rNote { font-size: 26px; } button { min-height: 34px; } }
 </style>
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
 <script src="lib/giong-em.js"></script>
 </head>
@@ -598,6 +599,11 @@ function soVocalSet(note) {
   const avg = f => +(best.list.reduce((s, x) => s + (x[f] || 0), 0) / best.list.length).toFixed(1);
   return { not: best.list[0].not, cach: best.k, so_giong: best.list.length, rung_tb: avg('rung'), troi_tb: avg('troi'), vao_ms_tb: Math.round(avg('vao_ms')), chi_tiet: best.list };
 }
+function ghiNgan(d) {
+  const m = nameMidi(d.not_chuan);
+  LichSu.ghi({ loai: 'ngan', nhom: d.not_chuan, ten: 'Ngân ' + d.not_chuan, not: m, lech: d.lech_tb, lechDau: 1200 * Math.log2(d.hz / midiHz(m)), dai: d.dai,
+    vaoMs: d.vao_on_dinh_ms, cpp: d.cpp, hnr: d.hnr, jitter: d.jitter, shimmer: d.shimmer, h1h2: d.h1h2, spr: d.spr, rungHz: d.vib_hz, rungCent: d.vib_hz != null ? d.vib_cent : null });
+}
 function ghiDo(loai, nhan, d) {
   if (!d || !window.NhatKy) return;
   const v = soVocalSet(d.not);
@@ -726,9 +732,9 @@ function onSel() {
 }
 $('target').onchange = () => { if (L.cands) { L.cands = null; $('btnAuto').textContent = 'Tự tìm theo nốt đích'; } onSel(); };
 
-async function loadAudio(data, sr, name) {
+async function loadAudio(data, sr, name, tuMic) {
   stopAll();
-  Object.assign(L, { data, sr, name, tr: null, s0: 0, s1: 0, st: null, cands: null, ci: 0 });
+  Object.assign(L, { data, sr, name, tr: null, s0: 0, s1: 0, st: null, cands: null, ci: 0, tuMic: !!tuMic });
   $('btnAuto').textContent = 'Tự tìm đoạn ổn định';
   $('fileName').textContent = name; $('waveHint').hidden = true; $('btnAuto').disabled = true;
   setView(0, data.length / sr); onSel();
@@ -756,7 +762,10 @@ function autoFind(next) {
   L.s0 = r.t0; L.s1 = r.t1;
   setView(0, L.data.length / L.sr); onSel();       // giữ nguyên toàn bộ bản ghi trên màn hình
   $('btnAuto').textContent = `Đoạn ổn định ${L.ci + 1}/${L.cands.length} ›`;
-  ghiDo('đo', `Xem đoạn ${L.ci + 1}/${L.cands.length} (${r.t0.toFixed(2)}–${r.t1.toFixed(2)} s)`, measure(L.tr, r.t0, r.t1, r, L.refMidi));
+  const dm = measure(L.tr, r.t0, r.t1, r, L.refMidi);
+  ghiDo('đo', `Xem đoạn ${L.ci + 1}/${L.cands.length} (${r.t0.toFixed(2)}–${r.t1.toFixed(2)} s)`, dm);
+  // Bản thu từ micro: ghi đoạn ổn định nhất (đoạn 1) vào Lịch sử tiến bộ, mỗi bản thu một lần. File mở từ máy thì không ghi.
+  if (L.tuMic && !next && dm && window.LichSu) { L.tuMic = false; ghiNgan(dm); }
   toast(`Quét cả ${(L.data.length / L.sr).toFixed(1)} s: nhận ${L.cands.length} đoạn trong ±${BAND} cent, loại ${(L.cands.loai || []).length}. Bấm tiếp để xem đoạn kế.`);
 }
 $('btnAuto').onclick = () => autoFind(L.cands && L.cands.length > 0);
@@ -898,7 +907,7 @@ async function stopRec() {
   const out = new Float32Array(r.len); let o = 0; for (const c of r.chunks) { out.set(c, o); o += c.length; }
   if (r.len < r.sr * 0.3) { toast('Bản thu quá ngắn'); return; }
   const d = new Date(), nm = `thu-${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}${String(d.getSeconds()).padStart(2, '0')}`;
-  await loadAudio(out, r.sr, nm);
+  await loadAudio(out, r.sr, nm, true);
 }
 $('btnRec').onclick = async () => {
   if (rec) { stopRec(); return; }
