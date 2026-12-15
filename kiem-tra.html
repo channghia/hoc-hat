@@ -100,7 +100,7 @@ td small { display: block; color: var(--dim); font-size: 12px; }
     <p id="ketLuan"></p>
     <p class="dim" id="ghiChu"></p>
     <div class="bang"><table id="bTong"></table></div>
-    <p class="dim">Lệch = trung vị sai số các khung đo trong phần giữa mỗi nốt (bỏ 0,35 s đầu và 0,15 s cuối), chỉ tính khung đo đúng nốt (trong ±50 cent). Dao động = độ lệch chuẩn của các khung đó. Nhận = tỉ lệ khung có kết quả. Sai nốt = khung bắt sang nốt khác hoặc sai quãng tám (lệch quá 50 cent). Đạt khi: lệch lớn nhất ≤ 10 cent, sai nốt ≤ 5 %, nhận ≥ 80 %.</p>
+    <p class="dim">Lệch = trung vị sai số các khung đo trong phần giữa mỗi nốt (bỏ 0,35 s đầu và 0,15 s cuối; khi bật rung thì lấy trung bình trên đúng 8 chu kỳ rung), chỉ tính khung đo đúng nốt (trong ±50 cent). Dao động = độ lệch chuẩn của các khung đó. Nhận = tỉ lệ khung có kết quả. Sai nốt = khung bắt sang nốt khác hoặc sai quãng tám (lệch quá 50 cent). Đạt khi: lệch lớn nhất ≤ 10 cent, sai nốt ≤ 5 %, nhận ≥ 80 %.</p>
     <div class="row" style="margin:10px 0 6px">
       <label class="o">Xem từng nốt của <select id="chonBo"></select></label>
     </div>
@@ -123,6 +123,7 @@ td small { display: block; color: var(--dim); font-size: 12px; }
       <input type="file" id="fileCsv" accept=".csv,text/csv" multiple hidden>
       <button id="bChonHet">Chọn tất cả</button>
       <button id="bXoaLan">Xoá các lần đang chọn</button>
+      <label class="o">Gộp <select id="locRung"><option value="">mọi lần</option><option value="0">chỉ lần không rung</option><option value="1">chỉ lần có rung</option></select></label>
     </div>
     <div id="dsLan"></div>
   </section>
@@ -248,7 +249,7 @@ const BO = [
       const D = new Function(`${dong(s, 'const A4 =', f)}\n${dong(s, 'const YSR =', f)}\n${trich(s, 'function hermiteResample(', f)}\n${trich(s, 'async function to16k(', f)}\n${trich(s, 'function yinFrame(', f)}\n${trich(s, 'function cleanTrack(', f)}\n${trich(s, 'async function yinTrack(', f)}\nreturn { yinTrack, YW, YSR };`)();
       return async (x, sr) => { const tr = await D.yinTrack(x, sr); return Array.from(tr.f0, (hz, k) => ({ t: k * tr.hop + D.YW / 2 / D.YSR, hz })); };
     } },
-  { id: 'phatAm', ten: 'Phát âm (thanh điệu)', noi: 'Luyện tập › Phát âm (phat-am)', vung: [70, 500], async tao() {
+  { id: 'phatAm', ten: 'Phát âm (thanh điệu)', noi: 'Luyện tập › Phát âm (phat-am)', vung: [70, 1100], async tao() {
       const s = await nguon('phat-am.html'), f = 'phat-am.html';
       const D = new Function(`${trich(s, 'function yin(buf, sr)', f)}\nreturn { yin };`)();
       return async (x, sr) => songSong(x, sr, 2048, buf => {
@@ -289,16 +290,20 @@ function timDau(x, sr) {
 // ---------- Chấm từng nốt ----------
 const trungVi = a => { if (!a.length) return NaN; const b = [...a].sort((p, q) => p - q), k = b.length >> 1; return b.length % 2 ? b[k] : (b[k - 1] + b[k]) / 2; };
 const dlc = a => { if (a.length < 2) return NaN; const m = a.reduce((p, q) => p + q, 0) / a.length; return Math.sqrt(a.reduce((p, q) => p + (q - m) ** 2, 0) / (a.length - 1)); };
-function chamNot(kq, n, a, b) {
+const RUNG_HZ = 5.5;
+function chamNot(kq, n, a, b, rung) {
+  // Có rung: lấy TRUNG BÌNH trên đúng số nguyên chu kỳ rung (trung vị trên 8,25 chu kỳ lệch được 5–10 cent dù bộ dò đúng,
+  // đo thử 15/12: có rung + vang phòng thì cả 7 bộ, kể cả pYIN, đều lệch 6–10 cent theo trung vị).
+  if (rung) b = a + Math.floor((b - a) * RUNG_HZ) / RUNG_HZ;
   const kh = kq.filter(p => p.t >= a && p.t <= b), co = kh.filter(p => p.hz > 0);
   const e = co.map(p => 1200 * Math.log2(p.hz / n.hz)), dung = e.filter(v => Math.abs(v) <= 50);
-  const hz = trungVi(co.map(p => p.hz));
-  return { tong: kh.length, nhan: co.length, dung: dung.length, lech: trungVi(dung), dd: dlc(dung), hzDo: hz, lechTatCa: trungVi(e) };
+  const hz = trungVi(co.map(p => p.hz)), tb = dung.length ? dung.reduce((p, q) => p + q, 0) / dung.length : NaN;
+  return { tong: kh.length, nhan: co.length, dung: dung.length, lech: rung ? tb : trungVi(dung), dd: dlc(dung), hzDo: hz, lechTatCa: trungVi(e) };
 }
 const ngoaiVung = (b, n) => n.hz < b.vung[0] * 1.03 || n.hz > b.vung[1] / 1.03;
-function chamHet(kqs, nots, t0, lo) {
+function chamHet(kqs, nots, t0, lo, rung) {
   // lo = số nốt đầu bị lỡ (bấm Thu muộn): nốt i nằm ở t0 + (i − lo)·(DUR + GAP)
-  return kqs.map((kq, j) => nots.map((n, i) => { if (i < lo) return null; if (ngoaiVung(BO[j], n)) return { ngoai: true }; const a = t0 + (i - lo) * (DUR + GAP) + BO_DAU; return chamNot(kq, n, a, a + DUR - BO_DAU - BO_CUOI); }));
+  return kqs.map((kq, j) => nots.map((n, i) => { if (i < lo) return null; if (ngoaiVung(BO[j], n)) return { ngoai: true }; const a = t0 + (i - lo) * (DUR + GAP) + BO_DAU; return chamNot(kq, n, a, a + DUR - BO_DAU - BO_CUOI, rung); }));
 }
 function tomTat(r) {
   const ok = r.filter(v => v && !v.ngoai), lech = ok.map(v => v.lech), coLech = lech.filter(Number.isFinite);
@@ -339,7 +344,7 @@ async function phanTich(x, sr, cd, cheDo, bietDau) {
   if (!bietDau) {
     let tot = -1;
     for (let s = 0; s < Math.min(4, nots.length); s++) {
-      const r = chamHet(kqs, nots, t0, s); let k = 0;
+      const r = chamHet(kqs, nots, t0, s, cd.rung); let k = 0;
       r.forEach(a => a.forEach(v => { if (v && Math.abs(v.lechTatCa) < 50) k++; }));
       if (k > tot) { tot = k; lo = s; }
     }
@@ -347,7 +352,7 @@ async function phanTich(x, sr, cd, cheDo, bietDau) {
     const het = t0 + (nots.length - lo) * (DUR + GAP) - GAP;
     if (x.length / sr < het) thongTin += ` Bản thu dừng sớm ở giây ${so(x.length / sr, 1)}, các nốt cuối thiếu dữ liệu.`;
   }
-  const r = chamHet(kqs, nots, t0, lo);
+  const r = chamHet(kqs, nots, t0, lo, cd.rung);
   lanCuoi = { cd, cheDo, nots, may, r, tt: r.map(tomTat), x, sr, thongTin, luc: new Date() };
   veKetQua(); say('Xong.', 'dat');
 }
@@ -494,8 +499,8 @@ const nhanFile = () => { const d = lanCuoi.luc, p = n => String(n).padStart(2, '
 $('bCsv').onclick = () => {
   const L = lanCuoi; if (!L) return;
   const c = v => Number.isFinite(v) ? v.toFixed(2) : '';
-  const dongs = [['che_do', 'bo_do', 'not_phat', 'hz_that', 'cent_lech_co_y', 'hz_do_duoc', 'lech_cent', 'dao_dong_cent', 'khung', 'khung_nhan', 'khung_dung_not']];
-  L.may.forEach((m, i) => L.nots.forEach((n, k) => { const v0 = L.r[i][k], v = v0 && !v0.ngoai ? v0 : null; dongs.push([L.cheDo, m.b.ten, ten(n.midi), n.hz.toFixed(3), n.cent, v ? c(v.hzDo) : '', v ? c(v.lech) : '', v ? c(v.dd) : '', v ? v.tong : '', v ? v.nhan : '', v ? v.dung : '']); }));
+  const dongs = [['che_do', 'bo_do', 'not_phat', 'hz_that', 'cent_lech_co_y', 'hz_do_duoc', 'lech_cent', 'dao_dong_cent', 'khung', 'khung_nhan', 'khung_dung_not', 'tieng', 'rung']];
+  L.may.forEach((m, i) => L.nots.forEach((n, k) => { const v0 = L.r[i][k], v = v0 && !v0.ngoai ? v0 : null; dongs.push([L.cheDo, m.b.ten, ten(n.midi), n.hz.toFixed(3), n.cent, v ? c(v.hzDo) : '', v ? c(v.lech) : '', v ? c(v.dd) : '', v ? v.tong : '', v ? v.nhan : '', v ? v.dung : '', L.cd.am, L.cd.rung ? 1 : 0]); }));
   const csv = '﻿' + dongs.map(r => r.map(x => /[",\n]/.test(String(x)) ? '"' + String(x).replace(/"/g, '""') + '"' : x).join(',')).join('\n');
   taiVe(new Blob([csv], { type: 'text/csv' }), nhanFile() + '.csv');
 };
@@ -535,12 +540,18 @@ function napCsv(text, ten) {
     const midi = NOTE.indexOf(m[1]) + 12 * (+m[2] + 1);
     if (!nhom.has(che)) nhom.set(che, []);
     if (r[c('khung')] === '') continue;   // ngoài vùng đo hoặc không có trong bản thu
-    nhom.get(che).push({ bo: r[c('bo_do')], midi, cent: so_(r[c('cent_lech_co_y')]) || 0, hz: so_(r[c('hz_that')]), hzDo: so_(r[c('hz_do_duoc')]), lech: so_(r[c('lech_cent')]),
+    if (c('rung') >= 0 && r[c('rung')] !== '') nhom.get(che).rung = r[c('rung')] === '1';
+    if (c('tieng') >= 0 && r[c('tieng')]) nhom.get(che).am = r[c('tieng')];
+    nhom.get(che).push({ dd: so_(r[c('dao_dong_cent')]), bo: r[c('bo_do')], midi, cent: so_(r[c('cent_lech_co_y')]) || 0, hz: so_(r[c('hz_that')]), hzDo: so_(r[c('hz_do_duoc')]), lech: so_(r[c('lech_cent')]),
       tong: so_(r[c('khung')]), nhan: so_(r[c('khung_nhan')]), dung: so_(r[c('khung_dung_not')]) });
   }
   const tg = /(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(ten), luc = tg ? new Date(+tg[1], tg[2] - 1, +tg[3], +tg[4], +tg[5]).toISOString() : new Date().toISOString();
   const a = docKho(); let n = 0;
-  for (const [che, dong] of nhom) if (dong.length) { a.push({ id: 'csv-' + ten + '-' + che, luc, cheDo: che, nguon: ten, chon: true, dong }); n++; }
+  for (const [che, dong] of nhom) if (dong.length) {
+    // File CSV cũ không ghi cài đặt: đoán có rung khi dao động trung vị > 12 cent (rung ±30 cent cho dao động ≈ 21 cent, không rung ≈ 0–3 cent)
+    const rung = dong.rung ?? (trungVi(dong.map(d => d.dd).filter(Number.isFinite)) > 12);
+    a.push({ id: 'csv-' + ten + '-' + che, luc, cheDo: che, nguon: ten, chon: true, cd: { am: dong.am || 'giong', rung }, dong: [...dong] }); n++;
+  }
   const seen = new Set(); ghiKho(a.filter(x => !seen.has(x.id) && seen.add(x.id)));   // nạp lại cùng file không nhân đôi
   return n;
 }
@@ -552,7 +563,7 @@ function loaiO(d) {
   return { loi: 'không đo được' };
 }
 function veNhiet() {
-  const a = docKho(), chon = a.filter(x => x.chon !== false);
+  const a = docKho(), loc = $('locRung').value, chon = a.filter(x => x.chon !== false && (!loc || !!(x.cd && x.cd.rung) === (loc === '1')));
   $('nhietTrong').hidden = a.length > 0;
   $('dsLan').innerHTML = a.slice().reverse().map(x => {
     const d = new Date(x.luc), p = n => String(n).padStart(2, '0');
@@ -575,6 +586,7 @@ function veNhiet() {
     return `<td class="o ${mx <= 5 ? 'c0' : mx <= 10 ? 'c1' : 'c2'}" title="${tip}">${so(mx, 0)}</td>`;
   }).join('') + '</tr>').join('');
 }
+$('locRung').onchange = veNhiet;
 $('bNap').onclick = () => $('fileCsv').click();
 $('fileCsv').onchange = async e => {
   const fs = [...e.target.files]; e.target.value = ''; let n = 0;

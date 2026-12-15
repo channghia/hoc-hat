@@ -457,9 +457,9 @@ function classify(c, w = 0.13) {
   return { d, best: bestT };
 }
 
-// Dò cao độ YIN
+// Dò cao độ YIN, 70–1100 Hz (tới C6: đọc lời bài theo giai điệu giọng nữ; trước 15/12 chỉ tới 500 Hz ≈ B4)
 function yin(buf, sr) {
-  const W = buf.length >> 1, tMin = Math.floor(sr / 500), tMax = Math.min(W, Math.floor(sr / 70));
+  const W = buf.length >> 1, tMin = Math.floor(sr / 1100), tMax = Math.min(W, Math.floor(sr / 70));
   const d = new Float32Array(tMax + 1);
   for (let tau = 1; tau <= tMax; tau++) { let s = 0; for (let i = 0; i < W; i++) { const x = buf[i] - buf[i + tau]; s += x * x; } d[tau] = s; }
   let run = 0;
