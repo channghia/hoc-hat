@@ -474,6 +474,9 @@ const fyin = (() => {
     for (let t = minTau; t < maxTau; t++) if (d[t] < 0.2) { while (t + 1 < maxTau && d[t + 1] < d[t]) t++; tau = t; break; }
     // Không có điểm nào dưới ngưỡng (giọng hơi khàn, có hơi): lấy điểm thấp nhất nếu vẫn đủ rõ, để đường cao độ không đứt.
     if (tau < 0) { let m = minTau; for (let t = minTau; t < maxTau; t++) if (d[t] < d[m]) m = t; if (d[m] < (loose || 0.35)) tau = m; }
+    // Chống đọc cao lên một quãng tám: khi họa âm bậc 2 trội hơn âm gốc (mic đặt lệch, loa nhỏ) YIN thấy đáy ở NỬA chu kỳ thật.
+    // Quanh 2 lần chu kỳ vừa chọn mà có đáy sâu hơn hẳn (dưới 30 %, và đáy vừa chọn không quá sâu: > 0,08; tránh nhầm do làm tròn chu kỳ) thì đó mới là chu kỳ thật. (Đo trên trang Kiểm tra máy đo 15/12.)
+    if (tau >= 1 && tau * 2 + 3 <= maxTau && d[tau] > 0.08) { const t2 = tau * 2; let k2 = t2 - 2; for (let j = t2 - 1; j <= t2 + 2; j++) if (d[j] < d[k2]) k2 = j; if (d[k2] < 0.3 * d[tau]) tau = k2; }
     if (tau < 1) return 0;
     const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
     return sr / (den ? tau + (a - c) / (2 * den) : tau);
@@ -513,17 +516,19 @@ function tick() {
     else if (performance.now() - lastClip > 1500) $('meterFill').style.background = ''; }
   const now = performance.now() / 1000;
   if (f > FMIN && f < FMAX) {
-    let midi = 69 + 12 * Math.log2(f / 440);
-    // Bộ dò đôi khi nhảy nhầm một quãng tám trong một khung: kéo về gần nốt vừa hát.
+    let midi = 69 + 12 * Math.log2(f / 440); const tho = midi;
+    // Bộ dò đôi khi nhảy nhầm một quãng tám trong một khung: kéo về gần nốt vừa hát. Chỉ kéo khi chính số đo thô vừa nhảy
+    // (khung trước đo thô vẫn ở quãng cũ); nếu không, một khung sai ở đầu nốt sẽ kéo sai CẢ NỐT lên một quãng tám
+    // (lỗi đo thật 15/12: F4 −20 cent hiện thành F5, cả 45/45 khung).
     const lp = hist[hist.length - 1];
-    if (lp && now - lp.t < 0.2) { if (Math.abs(midi - lp.midi - 12) < 0.8) midi -= 12; else if (Math.abs(midi - lp.midi + 12) < 0.8) midi += 12; }
+    if (lp && now - lp.t < 0.2 && Math.abs(midi - (lp.tho ?? lp.midi)) > 6) { if (Math.abs(midi - lp.midi - 12) < 0.8) midi -= 12; else if (Math.abs(midi - lp.midi + 12) < 0.8) midi += 12; }
     const r = Math.round(midi), c = Math.round((midi - r) * 100);
     $('note').textContent = NOTE[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
     $('cents').textContent = (c > 0 ? '+' : '') + c;
     $('cents').className = Math.abs(c) <= 15 ? 'ok' : Math.abs(c) <= 30 ? 'warn' : 'bad';
     $('hz').textContent = f.toFixed(1) + ' Hz';
     $('mark').style.left = (50 + c) + '%';
-    hist.push({ t: now, midi });
+    hist.push({ t: now, midi, tho });
     center += (midi - center) * 0.05;
     if (rec && rec.state === 'recording') trace.push([+(now - recT0 / 1000).toFixed(3), +midi.toFixed(2)]);
     if (playing && pbRef) pbTrace.push([$('playback').currentTime, midi]);

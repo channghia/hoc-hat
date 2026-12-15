@@ -80,6 +80,9 @@
       const m = mins.find(m => m.v < TH[k]);
       if (m) m.p += TW[k]; else mins[gi].p += TW[k] * 0.01;
     }
+    // Chống đọc cao lên một quãng tám (họa âm bậc 2 trội hơn âm gốc): ứng viên có đáy sâu hơn hẳn (dưới 30 %, và đáy vừa chọn không quá sâu: > 0,08; tránh nhầm do làm tròn chu kỳ) ở 2 lần chu kỳ
+    // thì nhường xác suất cho ứng viên đó. (Đo trên trang Kiểm tra máy đo 15/12.)
+    for (const m of mins) { if (!(m.p > 0) || !(m.v > 0.08)) continue; const m2 = mins.find(q => Math.abs(q.tau - 2 * m.tau) <= 2 && q.v < 0.3 * m.v); if (m2) { m2.p += m.p; m.p = 0; } }
     return mins.filter(m => m.p > 1e-4).map(m => [69 + 12 * Math.log2(SR / m.tau / 440), m.p]);
   }
   // Viterbi trên lưới nốt × {có tiếng, không tiếng}. cands[i] = null khi khung im lặng.

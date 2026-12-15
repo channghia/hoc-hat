@@ -531,6 +531,9 @@ const fyin = (() => {
     }
     let tau = -1;
     for (let t = minTau; t < maxTau; t++) if (d[t] < 0.15) { while (t + 1 < maxTau && d[t + 1] < d[t]) t++; tau = t; break; }
+    // Chống đọc cao lên một quãng tám: khi họa âm bậc 2 trội hơn âm gốc (mic đặt lệch, loa nhỏ) YIN thấy đáy ở NỬA chu kỳ thật.
+    // Quanh 2 lần chu kỳ vừa chọn mà có đáy sâu hơn hẳn (dưới 30 %, và đáy vừa chọn không quá sâu: > 0,08; tránh nhầm do làm tròn chu kỳ) thì đó mới là chu kỳ thật. (Đo trên trang Kiểm tra máy đo 15/12.)
+    if (tau >= 1 && tau * 2 + 3 <= maxTau && d[tau] > 0.08) { const t2 = tau * 2; let k2 = t2 - 2; for (let j = t2 - 1; j <= t2 + 2; j++) if (d[j] < d[k2]) k2 = j; if (d[k2] < 0.3 * d[tau]) tau = k2; }
     if (tau < 1) return 0;
     const a = d[tau - 1], b = d[tau], c = d[tau + 1], den = a - 2 * b + c;
     return sr / (den ? tau + (a - c) / (2 * den) : tau);

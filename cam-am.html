@@ -792,6 +792,10 @@ function liveYin(x, sr) {
     if (d[t] < 0.15 && d[t] <= d[t - 1] && d[t] <= d[t + 1]) { best = t; bv = d[t]; break; }
     if (d[t] < bv) { bv = d[t]; best = t; }
   }
+  // Chống đọc cao lên một quãng tám: khi họa âm bậc 2 trội hơn âm gốc (mic đặt lệch, loa nhỏ) YIN thấy đáy ở NỬA chu kỳ thật.
+  // Quanh 2 lần chu kỳ vừa chọn mà có đáy sâu hơn hẳn (dưới 30 %, và đáy vừa chọn không quá sâu: > 0,08; tránh nhầm do làm tròn chu kỳ) thì đó mới là chu kỳ thật. (Đo trên trang Kiểm tra máy đo 15/12.)
+  if (best >= 1 && best * 2 + 3 <= tmax + 1 && d[best] > 0.08) { const t2 = best * 2; let k2 = t2 - 2; for (let j = t2 - 1; j <= t2 + 2; j++) if (d[j] < d[k2]) k2 = j; if (d[k2] < 0.3 * d[best]) best = k2; }
+  if (best >= 1) bv = d[best];
   if (best < 1 || bv > 0.3) return 0;
   const p = d[best - 1], q = d[best], r = d[best + 1], den = p - 2 * q + r;
   return sr / (best + (den ? 0.5 * (p - r) / den : 0));

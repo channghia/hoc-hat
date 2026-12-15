@@ -39,6 +39,13 @@ td small { display: block; color: var(--dim); font-size: 12px; }
 .dat { color: var(--ok); font-weight: 700; } .khong { color: var(--bad); font-weight: 700; } .vang { color: var(--warn); font-weight: 700; }
 #ketLuan { font-weight: 600; }
 [hidden] { display: none !important; }
+#bdn table td, #bdn table th { text-align: center; padding: 5px 4px; min-width: 44px; }
+#bdn table td:first-child, #bdn table th:first-child { text-align: left; min-width: 130px; position: sticky; left: 0; background: var(--card); z-index: 1; }
+#bdn td.o { font-weight: 600; font-size: 12.5px; border: 1px solid #fff; }
+.c0 { background: #D7F0E2; color: #14583A; } .c1 { background: #F3EBC4; color: #6B5310; } .c2 { background: #F8D7B0; color: #7A3E08; }
+.c3 { background: #F2B8B5; color: #7A120C; } .cx { background: #F1F4F7; color: var(--mute); }
+.chip { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; margin-right: 4px; }
+#dsLan label { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
 </style>
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/nhat-ky.js"></script>
@@ -71,6 +78,7 @@ td small { display: block; color: var(--dim); font-size: 12px; }
       <label class="o">Tiếng <select id="am">
         <option value="giong">Giống giọng (nhiều họa âm)</option>
         <option value="sin">Sóng sin (một tần số)</option>
+        <option value="goc-yeu">Âm gốc yếu (khó: họa âm bậc 2 trội, như mic đặt lệch)</option>
       </select></label>
       <label class="o"><input type="checkbox" id="lech" checked> Lệch cố ý (0, +30, −20, +45 … cent)</label>
       <label class="o"><input type="checkbox" id="rung"> Rung ±30 cent, 5,5 lần/giây</label>
@@ -102,6 +110,21 @@ td small { display: block; color: var(--dim); font-size: 12px; }
       <button id="bWav" hidden>Tải bản thu (WAV)</button>
       <audio id="nghe" controls hidden style="height:36px"></audio>
     </div>
+  </section>
+
+  <section class="the" id="bdn">
+    <h2>Bản đồ nhiệt các lần đo</h2>
+    <p class="dim">Hàng là bộ dò, cột là nốt. Mỗi ô gộp mọi lần đo đang chọn bên dưới: số là độ lệch lớn nhất (cent) qua các lần; ô đỏ ghi số lần lỗi trên số lần đo, "8va" là đọc sai một quãng tám (gấp đôi hoặc một nửa tần số). Nhìn một lần để thấy lỗi tập trung ở vùng nốt nào, bộ dò nào.</p>
+    <p class="dim"><span class="chip c0">≤ 5 c</span><span class="chip c1">5–10 c</span><span class="chip c2">&gt; 10 c</span><span class="chip c3">lỗi</span><span class="chip cx">không có số</span></p>
+    <div class="bang"><table id="bNhiet"></table></div>
+    <p class="dim" id="nhietTrong">Chưa có lần đo nào. Mỗi lần đo xong sẽ tự lưu vào đây (trên máy này), hoặc nạp file CSV đã tải trước đó.</p>
+    <div class="row" style="margin:10px 0 4px">
+      <button id="bNap">Nạp file CSV</button>
+      <input type="file" id="fileCsv" accept=".csv,text/csv" multiple hidden>
+      <button id="bChonHet">Chọn tất cả</button>
+      <button id="bXoaLan">Xoá các lần đang chọn</button>
+    </div>
+    <div id="dsLan"></div>
   </section>
 </div>
 
@@ -147,6 +170,9 @@ function tongHop(sr, cd) {
     const K = cd.am === 'sin' ? 1 : Math.max(1, Math.floor(Math.min(5000, sr * 0.45) / (n.hz * 1.02)));
     const amp = new Float64Array(K);
     for (let k = 1; k <= K; k++) { const f = k * n.hz; amp[k - 1] = cd.am === 'sin' ? 1 : (1 / k) * (0.25 + lor(f, 700, 110) + 0.6 * lor(f, 1150, 130) + 0.3 * lor(f, 2600, 220)); }
+    // "Âm gốc yếu": âm gốc còn 30 %, các họa âm lẻ khác còn 60 %. Họa âm bậc 2 trội, bộ dò dễ đọc ra gấp đôi tần số
+    // (cao lên một quãng tám) — đúng kiểu lỗi đo thật 15/12 khi mic đặt lệch (F4 −20 cent thành F5).
+    if (cd.am === 'goc-yeu') for (let k = 1; k <= K; k++) if (k % 2) amp[k - 1] *= k === 1 ? 0.3 : 0.6;
     const tmp = new Float32Array(L); let ph = 0, pk = 1e-9;
     for (let i = 0; i < L; i++) {
       const f = cd.rung ? n.hz * 2 ** (30 * Math.sin(TAU * 5.5 * i / sr) / 1200) : n.hz;
@@ -191,9 +217,9 @@ const BO = [
         return songSong(x, sr, 4096, (buf, t) => {
           const { f: hz } = D.detectPitch(buf, sr, lp && t - lp.t < 0.25 ? lp.midi : 0);
           if (!(hz > D.FMIN && hz < D.FMAX)) return 0;
-          let m = hzMidi(hz);
-          if (lp && t - lp.t < 0.2) { if (Math.abs(m - lp.midi - 12) < 0.8) m -= 12; else if (Math.abs(m - lp.midi + 12) < 0.8) m += 12; }
-          lp = { t, midi: m }; return 440 * 2 ** ((m - 69) / 12);
+          let m = hzMidi(hz); const tho = m;   // giống hệt đoạn kéo quãng tám trong tick() của index.html
+          if (lp && t - lp.t < 0.2 && Math.abs(m - lp.tho) > 6) { if (Math.abs(m - lp.midi - 12) < 0.8) m -= 12; else if (Math.abs(m - lp.midi + 12) < 0.8) m += 12; }
+          lp = { t, midi: m, tho }; return 440 * 2 ** ((m - 69) / 12);
         });
       };
     } },
@@ -331,7 +357,7 @@ function veKetQua() {
   $('kq').hidden = false;
   const dat = tt.filter((t, i) => !may[i].loi && t.dat).length, coDo = may.filter(m => !m.loi).length;
   $('ketLuan').innerHTML = `${L.cheDo}: <span class="${dat === coDo ? 'dat' : 'khong'}">${dat}/${coDo} bộ dò đạt</span>.`;
-  $('ghiChu').textContent = `${nots.length} nốt ${ten(nots[0].midi)}–${ten(nots[nots.length - 1].midi)}, tiếng ${cd.am === 'sin' ? 'sóng sin' : 'giống giọng'}${cd.lech ? ', có lệch cố ý' : ''}${cd.rung ? ', có rung ±30 cent (dao động sẽ khoảng 21 cent do chính độ rung)' : ''}. ${L.thongTin}`;
+  $('ghiChu').textContent = `${nots.length} nốt ${ten(nots[0].midi)}–${ten(nots[nots.length - 1].midi)}, tiếng ${cd.am === 'sin' ? 'sóng sin' : cd.am === 'goc-yeu' ? 'âm gốc yếu' : 'giống giọng'}${cd.lech ? ', có lệch cố ý' : ''}${cd.rung ? ', có rung ±30 cent (dao động sẽ khoảng 21 cent do chính độ rung)' : ''}. ${L.thongTin}`;
   $('bTong').innerHTML = '<tr><th>Bộ dò (chỗ dùng)</th><th>Lệch TB</th><th>Lệch lớn nhất</th><th>Dao động</th><th>Nhận</th><th>Sai nốt</th><th>Kết luận</th></tr>' +
     may.map((m, i) => {
       if (m.loi) return `<tr><td>${m.b.ten}<small>${m.b.noi}</small></td><td colspan="6" class="khong" style="text-align:left">Không chạy được: ${m.loi}</td></tr>`;
@@ -344,6 +370,7 @@ function veKetQua() {
   veNot();
   if (L.cheDo !== 'Tín hiệu số') { const u = URL.createObjectURL(wav(L.x, L.sr)); $('nghe').src = u; $('nghe').hidden = false; $('bWav').hidden = false; }
   else { $('nghe').hidden = true; $('bWav').hidden = true; }
+  luuLan(L);
   if (window.NhatKy) NhatKy.ghi('đo', `Kiểm tra máy đo (${L.cheDo}): ${dat}/${coDo} bộ dò đạt. ` + may.map((m, i) => m.loi ? `${m.b.ten}: lỗi ${m.loi}` : `${m.b.ten}: lệch TB ${so(tt[i].lechTB)}c, lớn nhất ${dau(tt[i].lon)}c, dao động ${so(tt[i].dd)}c, nhận ${so(tt[i].nhan, 0)}%, sai nốt ${so(tt[i].sai)}%`).join('; ') + '. ' + L.thongTin, { caiDat: cd });
   $('kq').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -366,10 +393,17 @@ function say(t, lop) { $('trangThai').textContent = t; $('trangThai').className 
 
 // ---------- Âm thanh ----------
 let ctx = null;
-function ac() { if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; ctx = new C(); } if (ctx.state !== 'running') ctx.resume().catch(() => {}); return ctx; }
+// Mỗi lượt thử dùng một AudioContext MỚI (moi = true khi không còn gì đang phát/thu). Safari iPhone: sau khi tắt mic,
+// context cũ không nhận được tiếng từ mic mở lại (thu toàn im lặng) nên trước đây phải tải lại trang mới thử tiếp được.
+function ac(moi) {
+  if (moi && ctx && !thu && !dangPhat) { try { ctx.close(); } catch (_) {} ctx = null; }
+  if (!ctx) { const C = window.AudioContext || window.webkitAudioContext; ctx = new C(); }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  return ctx;
+}
 let dangPhat = null, thu = null, hen = 0;
 function phat(onXong) {
-  const c = ac(), cd = caiDat(), { x, nots } = tongHop(c.sampleRate, cd);
+  const c = ac(true), cd = caiDat(), { x, nots } = tongHop(c.sampleRate, cd);
   const b = c.createBuffer(1, x.length, c.sampleRate); b.getChannelData(0).set(x);
   const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination);
   const bd = c.currentTime + 0.1; s.start(bd);
@@ -386,7 +420,7 @@ function phat(onXong) {
 }
 function dungPhat() { if (dangPhat) { try { dangPhat.s.stop(); } catch (_) {} dangPhat = null; } }
 async function batThu() {
-  const c = ac();
+  const c = ac(true);
   const stream = await moMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
   if (c.state !== 'running') await c.resume().catch(() => {});
   const src = c.createMediaStreamSource(stream), sp = c.createScriptProcessor(4096, 1, 1), mute = c.createGain(); mute.gain.value = 0;
@@ -466,7 +500,94 @@ $('bCsv').onclick = () => {
   taiVe(new Blob([csv], { type: 'text/csv' }), nhanFile() + '.csv');
 };
 $('bWav').onclick = () => lanCuoi && taiVe(wav(lanCuoi.x, lanCuoi.sr), nhanFile() + '.wav');
-window.KiemTra = { phanTich, tongHop, dsNot, BO, lanCuoi: () => lanCuoi };
+
+// ---------- Lưu các lần đo và bản đồ nhiệt ----------
+// Mỗi lần đo lưu ở localStorage 'hh.kiemTra' (tối đa 60 lần). Nạp được file CSV đã tải trước đây (cùng cột với nút Tải CSV).
+const KHO = 'hh.kiemTra';
+const docKho = () => { try { const a = JSON.parse(localStorage.getItem(KHO) || '[]'); return Array.isArray(a) ? a : []; } catch (_) { return []; } };
+const ghiKho = a => { try { localStorage.setItem(KHO, JSON.stringify(a.slice(-60))); } catch (_) { say('Bộ nhớ trình duyệt đầy, không lưu thêm được lần đo.', 'khong'); } };
+const r2 = v => Number.isFinite(v) ? Math.round(v * 100) / 100 : null;
+function luuLan(L) {
+  const dong = [];
+  L.may.forEach((m, i) => L.nots.forEach((n, k) => {
+    const v = L.r[i][k]; if (!v || v.ngoai) return;
+    dong.push({ bo: m.b.ten, midi: n.midi, cent: n.cent, hz: r2(n.hz), hzDo: r2(v.hzDo), lech: r2(v.lech), tong: v.tong, nhan: v.nhan, dung: v.dung });
+  }));
+  const a = docKho(); a.push({ id: Date.now() + '-' + Math.random().toString(36).slice(2, 6), luc: L.luc.toISOString(), cheDo: L.cheDo, cd: L.cd, chon: true, dong }); ghiKho(a); veNhiet();
+}
+function tachCsv(t) {   // CSV có ngoặc kép
+  const out = []; let row = [], f = '', q = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true; else if (c === ',') { row.push(f); f = ''; } else if (c === '\n' || c === '\r') { if (c === '\r' && t[i + 1] === '\n') i++; row.push(f); out.push(row); row = []; f = ''; }
+    else f += c;
+  }
+  if (f || row.length) { row.push(f); out.push(row); }
+  return out.filter(r => r.length > 1);
+}
+function napCsv(text, ten) {
+  const R = tachCsv(text.replace(/^﻿/, '')), h = R.shift() || [], c = k => h.indexOf(k);
+  if (c('bo_do') < 0 || c('not_phat') < 0) throw new Error(`${ten}: không phải file CSV của trang Kiểm tra máy đo`);
+  const so_ = v => v === '' || v == null ? null : +v, nhom = new Map();
+  for (const r of R) {
+    const che = r[c('che_do')] || ten, m = /^([A-G]#?)(-?\d)$/.exec(r[c('not_phat')]); if (!m) continue;
+    const midi = NOTE.indexOf(m[1]) + 12 * (+m[2] + 1);
+    if (!nhom.has(che)) nhom.set(che, []);
+    if (r[c('khung')] === '') continue;   // ngoài vùng đo hoặc không có trong bản thu
+    nhom.get(che).push({ bo: r[c('bo_do')], midi, cent: so_(r[c('cent_lech_co_y')]) || 0, hz: so_(r[c('hz_that')]), hzDo: so_(r[c('hz_do_duoc')]), lech: so_(r[c('lech_cent')]),
+      tong: so_(r[c('khung')]), nhan: so_(r[c('khung_nhan')]), dung: so_(r[c('khung_dung_not')]) });
+  }
+  const tg = /(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/.exec(ten), luc = tg ? new Date(+tg[1], tg[2] - 1, +tg[3], +tg[4], +tg[5]).toISOString() : new Date().toISOString();
+  const a = docKho(); let n = 0;
+  for (const [che, dong] of nhom) if (dong.length) { a.push({ id: 'csv-' + ten + '-' + che, luc, cheDo: che, nguon: ten, chon: true, dong }); n++; }
+  const seen = new Set(); ghiKho(a.filter(x => !seen.has(x.id) && seen.add(x.id)));   // nạp lại cùng file không nhân đôi
+  return n;
+}
+// Phân loại một ô của một lần đo: số lệch (cent) hoặc lỗi
+function loaiO(d) {
+  if (!d.nhan) return { loi: 'không nhận' };
+  if (Number.isFinite(d.lech) && d.lech !== null) return { lech: Math.abs(d.lech) };
+  if (d.hzDo && d.hz) { const k = 12 * Math.log2(d.hzDo / d.hz); if (Math.abs(Math.abs(k) - 12) < 1.5) return { loi: k > 0 ? 'cao 1 quãng tám' : 'thấp 1 quãng tám', qt: true }; return { loi: `sai nốt (${dau(100 * k, 0)} c)` }; }
+  return { loi: 'không đo được' };
+}
+function veNhiet() {
+  const a = docKho(), chon = a.filter(x => x.chon !== false);
+  $('nhietTrong').hidden = a.length > 0;
+  $('dsLan').innerHTML = a.slice().reverse().map(x => {
+    const d = new Date(x.luc), p = n => String(n).padStart(2, '0');
+    return `<label><input type="checkbox" data-id="${x.id}"${x.chon !== false ? ' checked' : ''}> ${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())} · ${x.cheDo.replace(/[<>&]/g, '')}${x.nguon ? ' · từ ' + x.nguon.replace(/[<>&]/g, '') : ''}${x.cd ? ' · ' + (x.cd.am === 'sin' ? 'sóng sin' : x.cd.am === 'goc-yeu' ? 'âm gốc yếu' : 'giống giọng') + (x.cd.rung ? ', rung' : '') : ''}</label>`;
+  }).join('');
+  $('dsLan').querySelectorAll('input').forEach(i => i.onchange = () => { const b = docKho(); const x = b.find(y => y.id === i.dataset.id); if (x) x.chon = i.checked; ghiKho(b); veNhiet(); });
+  if (!chon.length) { $('bNhiet').innerHTML = ''; return; }
+  const boTen = BO.map(b => b.ten), notSet = new Set(), O = new Map();
+  for (const x of chon) for (const d of x.dong) {
+    if (!boTen.includes(d.bo)) boTen.push(d.bo);
+    notSet.add(d.midi); const k = d.bo + '|' + d.midi; if (!O.has(k)) O.set(k, []); O.get(k).push(loaiO(d));
+  }
+  const nots = [...notSet].sort((p, q) => p - q);
+  const dongBo = boTen.filter(b => nots.some(m => O.has(b + '|' + m)));
+  $('bNhiet').innerHTML = `<tr><th>Bộ dò · ${chon.length} lần đo</th>${nots.map(m => `<th>${ten(m)}</th>`).join('')}</tr>` + dongBo.map(b => '<tr><td>' + b + '</td>' + nots.map(m => {
+    const v = O.get(b + '|' + m); if (!v) return '<td class="o cx" title="không có số (ngoài vùng đo hoặc chưa đo)">·</td>';
+    const loi = v.filter(z => z.loi), qt = loi.filter(z => z.qt).length, lech = v.filter(z => z.lech != null).map(z => z.lech), mx = lech.length ? Math.max(...lech) : NaN;
+    const tip = `${b} · ${ten(m)}: ${v.length} lần đo` + (loi.length ? `; lỗi ${loi.length} lần (${loi.map(z => z.loi).join(', ')})` : '') + (lech.length ? `; lệch lớn nhất ${so(mx)} cent` : '');
+    if (loi.length) return `<td class="o c3" title="${tip}">${qt ? '8va ' : '✕ '}${loi.length}/${v.length}</td>`;
+    return `<td class="o ${mx <= 5 ? 'c0' : mx <= 10 ? 'c1' : 'c2'}" title="${tip}">${so(mx, 0)}</td>`;
+  }).join('') + '</tr>').join('');
+}
+$('bNap').onclick = () => $('fileCsv').click();
+$('fileCsv').onchange = async e => {
+  const fs = [...e.target.files]; e.target.value = ''; let n = 0;
+  for (const f of fs) { try { n += napCsv(await f.text(), f.name); } catch (err) { say(err.message || String(err), 'khong'); } }
+  veNhiet(); if (n) say(`Đã nạp ${n} lần đo từ ${fs.length} file.`, 'dat');
+};
+$('bChonHet').onclick = () => { const b = docKho(); const het = b.every(x => x.chon !== false); b.forEach(x => x.chon = !het); ghiKho(b); veNhiet(); };
+$('bXoaLan').onclick = () => {
+  const b = docKho(), giu = b.filter(x => x.chon === false), xoa = b.length - giu.length;
+  if (!xoa) return; if (!confirm(`Xoá ${xoa} lần đo đang chọn khỏi máy này?`)) return; ghiKho(giu); veNhiet();
+};
+veNhiet();
+window.KiemTra = { napCsv, veNhiet,  phanTich, tongHop, dsNot, BO, lanCuoi: () => lanCuoi };
 </script>
 </body>
 </html>
