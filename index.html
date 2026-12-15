@@ -294,7 +294,7 @@ async function start(deviceId) {
     const ex = externalAudio(tr.label, outDef && outDef.label);
     log(`Thiết bị ngoài: ${ex.ok ? 'có' : 'chưa'} (${ex.why}) · ra: "${outDef ? outDef.label : '?'}"`);
     hasExt = ex.ok || confirmed().includes(curMic);
-    if (hasExt !== lastExt) { lastExt = hasExt; setMonitoring(hasExt); }
+    if (hasExt !== lastExt) { lastExt = hasExt; setMonitoring(hasExt && !(window.Khung && Khung.muonMon() === '0')); }
     const bt = /airpods|bluetooth|buds|hands-free/.test(l);
     if (bt) say('Đang dùng tai nghe Bluetooth: trễ cao, nên dùng tai nghe có dây hoặc USB.', 'bad');
     else if (!hasExt) askHeadset();
@@ -412,7 +412,18 @@ function setMon() {
 function setMonitoring(on) {
   monitoring = on; setMon(); $('volRow').classList.toggle('locked', !on);
   log('Nghe giọng: ' + (on ? 'bật' : 'tắt'));
+  if (window.Khung) Khung.veMon();
 }
+// Nút 🎧 chung ở thanh đầu trang (lib/khung.js) điều khiển đường nghe giọng của trang này.
+if (window.Khung) Khung.giaoMon({
+  async bat() {
+    if (!ready) throw { name: 'NotReadableError', message: 'micro chưa mở xong' };
+    try { localStorage.setItem('hh.tainghe', JSON.stringify([...new Set([...confirmed(), curMic])])); } catch (_) {}
+    hasExt = lastExt = true; setMonitoring(true); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  },
+  tat() { setMonitoring(false); },
+  dang: () => monitoring
+});
 // Nhớ mức nghe giọng: tai nghe kín ít bị tiếng qua xương át hơn, nhưng thường vẫn cần to hơn 100%.
 try { const v = localStorage.getItem('hh.monVol'); if (v) $('monVol').value = v; } catch (_) {}
 showVol();
