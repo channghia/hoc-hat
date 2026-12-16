@@ -1,0 +1,201 @@
+# Mỗi điểm: dòng "## bài|tên|công thức|giải thích", sau đó các câu "chữ Hán|nghĩa".
+# Câu lấy từ đề cương HSK1 (2025), bỏ hoặc sửa câu có từ ngoài HSK1.
+
+## 1|Câu với 是|A + 是 + B|"A là B". Phủ định thêm 不 trước 是: A 不是 B. 是 không dùng trước tính từ (không nói 我是忙).
+我是学生。|Tôi là học sinh.
+她不是老师。|Cô ấy không phải là giáo viên.
+我们都是大学生。|Chúng tôi đều là sinh viên.
+
+## 1|Câu hỏi với 吗|Câu kể + 吗？|Thêm 吗 vào cuối câu kể là thành câu hỏi có/không. Trật tự từ giữ nguyên.
+你是学生吗？|Bạn là học sinh à?
+你们是学生吗？|Các bạn là học sinh phải không?
+老师，您好！|Em chào thầy ạ!
+
+## 1|Câu tính từ|Chủ ngữ + 很 + tính từ|Tính từ làm vị ngữ trực tiếp, KHÔNG có 是. Câu khẳng định thường thêm 很 (lúc này 很 nhẹ, không hẳn là "rất").
+我很好。|Tôi khỏe.
+大家好！|Chào mọi người!
+他是学生，我也是学生。|Anh ấy là học sinh, tôi cũng là học sinh.
+
+## 2|Hỏi bằng từ để hỏi|Đặt từ để hỏi vào đúng chỗ của thông tin cần hỏi|Khác tiếng Anh: không đảo từ để hỏi lên đầu câu, và không thêm 吗. Hỏi tên ở đâu thì từ để hỏi nằm ở đó.
+你叫什么名字？|Bạn tên là gì?
+那个人是谁？|Người kia là ai?
+你是哪国人？|Bạn là người nước nào?
+那是什么？|Đó là cái gì?
+
+## 2|Hỏi lại với 呢|..., 你呢？|"Còn bạn thì sao?" Hỏi lại cùng câu hỏi trước đó, không cần nhắc lại.
+我是中国人，你呢？|Tôi là người Trung Quốc, còn bạn?
+我很好，你呢？|Tôi khỏe, còn bạn?
+
+## 2|Sở hữu với 的|Người + 的 + vật|"của". Trật tự ngược tiếng Việt: 我的书 = sách của tôi. Với người thân, bạn bè thân có thể bỏ 的: 我妈妈.
+这是你的手机吗？|Đây là điện thoại của bạn à?
+她是我的好朋友。|Cô ấy là bạn thân của tôi.
+我的中文老师是中国人。|Thầy dạy tiếng Trung của tôi là người Trung Quốc.
+
+## 3|Số đếm|十, 百, 千 ghép như tiếng Việt|58 = 五十八, 106 = 一百零六 (số 0 ở giữa đọc 零), 2350 = 两千三百五十. Trước lượng từ, 2 là 两 (两个), không phải 二.
+一百零六|một trăm linh sáu
+两千三百五十|hai nghìn ba trăm năm mươi
+我吃了两个包子。|Tôi đã ăn hai cái bánh bao.
+
+## 3|Lượng từ|Số + lượng từ + danh từ|Đếm danh từ luôn cần lượng từ ở giữa (như "cái, con, quyển" tiếng Việt). Không biết dùng gì thì dùng 个.
+这本书是中文书。|Quyển sách này là sách tiếng Trung.
+你家有几口人？|Nhà bạn có mấy người?
+这只小猫真漂亮。|Con mèo nhỏ này thật đẹp.
+前边有一家书店。|Phía trước có một hiệu sách.
+
+## 3|Hỏi số: 几 và 多少|几 + lượng từ (số nhỏ); 多少 (số bất kỳ)|几 dùng khi đoán số nhỏ hơn 10, luôn có lượng từ. 多少 dùng cho số lớn hoặc không đoán được, lượng từ có thể bỏ.
+现在几点？|Bây giờ mấy giờ?
+她今年几岁？|Năm nay cô ấy mấy tuổi?
+这件衣服多少钱？|Chiếc áo này bao nhiêu tiền?
+你弟弟多大？|Em trai bạn bao nhiêu tuổi?
+
+## 3|Câu danh từ|Chủ ngữ + số / ngày / giá|Nói tuổi, ngày, giờ, giá tiền có thể không cần 是.
+我今年十二，我哥哥十五。|Năm nay tôi mười hai, anh tôi mười lăm.
+今天我们学习第六课。|Hôm nay chúng ta học bài thứ sáu.
+
+## 4|Câu với 有|A + 有 + B; phủ định: 没有|"có". Phủ định của 有 luôn là 没有, KHÔNG bao giờ là 不有.
+我有哥哥，没有姐姐。|Tôi có anh trai, không có chị gái.
+我有两个姐姐，还有一个哥哥。|Tôi có hai chị gái, còn có một anh trai.
+我没有妹妹。|Tôi không có em gái.
+
+## 4|都 và 和|A 和 B 都 + động từ|和 nối hai danh từ ("và"), không nối hai câu. 都 ("đều") đứng sau chủ ngữ, trước động từ.
+我和姐姐都喜欢唱歌。|Tôi và chị gái đều thích hát.
+我们都学习汉语。|Chúng tôi đều học tiếng Trung.
+他们都是中国学生。|Họ đều là học sinh Trung Quốc.
+
+## 4|它 và 它们|它 = nó (con vật, đồ vật)|他, 她, 它 đều đọc tā. Chỉ khác chữ: 亻 người nam, 女 người nữ, 它 con vật hay đồ vật.
+你看，它正在吃饭呢。|Nhìn kìa, nó đang ăn.
+这些小狗真漂亮，它们叫什么名字？|Mấy chú chó nhỏ này thật đẹp, chúng tên là gì?
+
+## 5|Ngày tháng|năm 年 + tháng 月 + ngày 日/号 + thứ 星期|Đi từ lớn đến nhỏ, ngược tiếng Việt. Nói thường dùng 号, viết dùng 日. Thứ hai là 星期一 ... thứ bảy 星期六, chủ nhật 星期日 hoặc 星期天.
+今天几月几号？|Hôm nay là ngày mấy tháng mấy?
+明天星期三。|Ngày mai là thứ tư.
+一年有十二个月。|Một năm có mười hai tháng.
+
+## 5|Giờ giấc|số + 点 + số + 分; 半 = rưỡi|两点 (không nói 二点), 七点零五 (7 giờ 05), 九点二十, 十点半. Thời gian đứng TRƯỚC động từ.
+现在八点二十分。|Bây giờ là tám giờ hai mươi phút.
+现在十二点半。|Bây giờ là mười hai giờ rưỡi.
+我们十二点下课。|Chúng tôi tan học lúc mười hai giờ.
+
+## 6|想 và 要|想/要 + động từ|想: muốn (mong muốn nhẹ). 要: muốn, định (dứt khoát hơn), cũng có nghĩa "cần". Phủ định "không muốn" thường dùng 不想.
+我想买一些水果。|Tôi muốn mua một ít hoa quả.
+你想喝茶吗？|Bạn muốn uống trà không?
+我要学习汉语。|Tôi muốn học tiếng Trung.
+我不想吃面条儿。|Tôi không muốn ăn mì.
+
+## 6|Gợi ý với 吧|Câu + 吧|Đặt cuối câu để rủ, đề nghị: "nhé, đi".
+我们吃饭吧。|Chúng ta ăn cơm đi.
+喝杯茶吧。|Uống cốc trà đi.
+休息一下吧。|Nghỉ một chút đi.
+
+## 7|Này, kia|这/那 + (số) + lượng từ + danh từ|这 (này) và 那 (kia) đứng trước lượng từ: 这本书, 那个人. Số nhiều: 这些, 那些.
+这个杯子多少钱？|Cái cốc này bao nhiêu tiền?
+那个手机多少钱？|Cái điện thoại kia bao nhiêu tiền?
+我不认识那些人。|Tôi không quen những người kia.
+
+## 7|Nói giá tiền|số + 块 (钱)|Nói thường dùng 块, viết trên bảng giá dùng 元. 钱 ở cuối có thể bỏ.
+这本书二十四块。|Quyển sách này hai mươi tư đồng.
+包子三块钱一个。|Bánh bao ba đồng một cái.
+这件衣服三百元。|Chiếc áo này ba trăm đồng.
+
+## 7|Mức độ|很 / 非常 / 太…了 / 真 + tính từ|太…了: "quá...", thường có 了 ở cuối. 有点儿 + tính từ: "hơi..." (thường ý không hài lòng).
+太贵了！|Đắt quá!
+这里的水果很便宜。|Hoa quả ở đây rất rẻ.
+我想买便宜的手机。|Tôi muốn mua điện thoại rẻ.
+
+## 8|Ở đâu: 在|Người/vật + 在 + nơi chốn|在 làm động từ: "ở". Hỏi: ... 在哪儿？
+你在哪儿？|Bạn ở đâu?
+她在那个房间。|Cô ấy ở trong phòng kia.
+我的手机在房间里。|Điện thoại của tôi ở trong phòng.
+
+## 8|Làm gì ở đâu|Chủ ngữ + 在 + nơi chốn + động từ|Nơi chốn đứng TRƯỚC động từ, ngược tiếng Việt ("tôi làm việc ở bệnh viện" = 我在医院工作).
+我妈妈在医院工作。|Mẹ tôi làm việc ở bệnh viện.
+你在哪儿学习中文？|Bạn học tiếng Trung ở đâu?
+我想在中国工作。|Tôi muốn làm việc ở Trung Quốc.
+
+## 8|Từ chỉ phương hướng|danh từ + 上/下/里/外/前/后 (+边)|"trên bàn" = 桌子上 (bàn + trên), ngược tiếng Việt.
+桌子上有一本中文书。|Trên bàn có một quyển sách tiếng Trung.
+学校外边有一家书店。|Bên ngoài trường có một hiệu sách.
+电影院在医院的后边。|Rạp phim ở phía sau bệnh viện.
+
+## 8|Nơi nào có gì|Nơi chốn + 有/是 + vật|有: ở đó có (không biết rõ là gì). 是: ở đó là (cái duy nhất, xác định).
+书店里的人很多。|Trong hiệu sách rất đông người.
+超市后边是一家饭店。|Phía sau siêu thị là một nhà hàng.
+前边是不是电影院？|Phía trước có phải là rạp phim không?
+
+## 9|Đi đâu làm gì|去 + nơi + việc làm|Hai động từ nối tiếp, việc sau là mục đích của việc trước.
+晚上我们去电影院看电影。|Tối nay chúng tôi đi rạp xem phim.
+他去医院看病了。|Anh ấy đi bệnh viện khám bệnh rồi.
+我来中国学汉语。|Tôi đến Trung Quốc học tiếng Trung.
+
+## 9|Đi bằng gì|坐/开 + xe + 去 + nơi|Phương tiện đứng TRƯỚC 去. Hỏi: 你怎么去…？
+你怎么去学校？|Bạn đi đến trường bằng gì?
+我坐飞机去中国。|Tôi đi Trung Quốc bằng máy bay.
+爸爸开车上班。|Bố lái xe đi làm.
+
+## 10|Đang làm gì|在/正在 + động từ (+呢)|在 hoặc 正在 trước động từ, 呢 ở cuối câu; dùng một trong ba cũng được.
+他们在做什么？|Họ đang làm gì?
+学生们正在上课。|Các học sinh đang học.
+外边正在下雨呢。|Bên ngoài đang mưa.
+
+## 10|Động từ tách được|上课, 睡觉, 下班... có thể chèn từ vào giữa|Những từ này là động từ + tân ngữ, nên có thể tách: 上中文课 (học môn tiếng Trung), 睡一觉 (ngủ một giấc).
+今天我上中文课。|Hôm nay tôi học môn tiếng Trung.
+下了班你做什么？|Tan làm rồi bạn làm gì?
+上课不要说话。|Trong giờ học đừng nói chuyện.
+
+## 11|会, 能, 可以|会: biết (do học). 能: có thể (khả năng, điều kiện). 可以: được phép|Ba từ đều dịch "có thể" nhưng khác nhau. Lái xe được vì đã học: 会. Hôm nay đi được không: 能. Ở đây có được ăn không: 可以.
+我会说中文。|Tôi biết nói tiếng Trung.
+他不会开车。|Anh ấy không biết lái xe.
+她生病了，不能来上课。|Cô ấy bị ốm, không thể đến lớp.
+这儿不可以吃东西。|Ở đây không được ăn.
+我可以问一个问题吗？|Tôi có thể hỏi một câu không?
+
+## 11|Câu hỏi chính phản|động từ + 不 + động từ|Hỏi bằng cách ghép khẳng định và phủ định, không thêm 吗.
+你想不想学中文？|Bạn có muốn học tiếng Trung không?
+今天冷不冷？|Hôm nay có lạnh không?
+你明天能不能去？|Ngày mai bạn có đi được không?
+她是不是老师？|Cô ấy có phải là giáo viên không?
+
+## 11|也 và 还|..., 也... / ..., 还...|也: "cũng" (người khác cũng vậy). 还: "còn" (thêm một việc nữa).
+我喜欢唱歌，我弟弟也喜欢唱歌。|Tôi thích hát, em trai tôi cũng thích hát.
+我会说汉语，还会唱中文歌。|Tôi biết nói tiếng Trung, còn biết hát bài tiếng Trung.
+这个房间很大，还很漂亮。|Căn phòng này rất rộng, còn rất đẹp.
+我想吃面条儿，还想吃包子。|Tôi muốn ăn mì, còn muốn ăn bánh bao.
+
+## 12|Hỏi thế nào|... 怎么样？|Hỏi ý kiến, tình trạng: "... thế nào?".
+明天天气怎么样？|Thời tiết ngày mai thế nào?
+那个饭店怎么样？|Nhà hàng đó thế nào?
+这儿的菜真好吃。|Món ăn ở đây thật ngon.
+
+## 12|Hơi..., thật...|有点儿 / 真 / 非常 + tính từ|有点儿 "hơi" (thường không hài lòng), 真 "thật là", 非常 "vô cùng".
+今天天气有点儿冷。|Hôm nay trời hơi lạnh.
+房间里太热了。|Trong phòng nóng quá.
+我非常喜欢学中文。|Tôi vô cùng thích học tiếng Trung.
+你女儿真漂亮！|Con gái bạn thật xinh!
+
+## 13|了 (đã xong)|động từ + 了 + số lượng + danh từ|了 sau động từ: việc đã xảy ra xong. Phủ định dùng 没 (没有), và bỏ 了.
+我买了一些苹果。|Tôi đã mua một ít táo.
+今天我们学了十个汉字。|Hôm nay chúng tôi đã học mười chữ Hán.
+我没看电视。|Tôi đã không xem tivi.
+
+## 13|了 (đã thay đổi)|Câu + 了|了 cuối câu: tình hình đã khác trước, "rồi".
+八点了，起床吧。|Tám giờ rồi, dậy đi.
+她病了，在家休息呢。|Cô ấy ốm rồi, đang nghỉ ở nhà.
+下雨了。|Mưa rồi.
+
+## 13|Đừng: 不要|不要 + động từ|Khuyên, cấm: "đừng". Lịch sự hơn thêm 请 ở đầu.
+请大家不要说话。|Mọi người vui lòng đừng nói chuyện.
+您请坐。|Mời ông ngồi.
+
+## 14|Làm thử một chút: 一下|động từ + 一下|Làm nhanh, làm thử, làm cho nhẹ nhàng lịch sự hơn.
+请问一下，医院在哪儿？|Cho hỏi một chút, bệnh viện ở đâu?
+我想看一下那件衣服。|Tôi muốn xem chiếc áo kia một chút.
+请写一下你的名字。|Hãy viết tên của bạn.
+
+## 14|Hai tân ngữ|给/问 + người + vật|"đưa ai cái gì", "hỏi ai câu gì": người đứng trước, vật đứng sau.
+老师给我一本书。|Thầy giáo đưa tôi một quyển sách.
+我问你一个问题。|Tôi hỏi bạn một câu.
+
+## 14|Nói với ai: 对 và 和|对/和 + người + động từ|"nói với ai": người đứng TRƯỚC động từ.
+我对老师说“谢谢”。|Tôi nói "cảm ơn" với thầy.
+喂，请问，老师在吗？|Alô, xin hỏi thầy có ở đó không?
+我再问一个问题，可以吗？|Tôi hỏi thêm một câu nữa được không?

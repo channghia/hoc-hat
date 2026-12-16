@@ -1,0 +1,314 @@
+# 1|Chào hỏi
+你好|xin chào
+你|bạn, anh, chị (ngôi thứ hai)
+您|ngài, ông, bà (lịch sự)
+我|tôi
+你们|các bạn
+我们|chúng tôi, chúng ta
+他|anh ấy, ông ấy
+她|cô ấy, chị ấy
+他们|họ (nam hoặc chung)
+她们|họ (toàn nữ)
+大家|mọi người
+老师|thầy giáo, cô giáo
+学生|học sinh, sinh viên
+同学|bạn học
+谢谢|cảm ơn
+不客气|không có gì
+对不起|xin lỗi
+没关系|không sao
+再见|tạm biệt
+是|là
+不|không (phủ định)
+吗|không? (cuối câu hỏi có/không)
+好|tốt, hay, được
+很|rất
+也|cũng
+# 2|Tên và quê
+叫|gọi, tên là
+名字|tên
+什么|cái gì
+谁|ai
+哪|nào
+国|nước, quốc gia
+中国|Trung Quốc
+人|người
+认识|quen biết
+高兴|vui
+朋友|bạn bè
+男|nam
+女|nữ
+先生|ông, ngài (gọi nam giới)
+女士|bà, quý cô (gọi nữ giới)
+呢|thì sao? (hỏi lại); đang (cuối câu)
+的|của
+男朋友|bạn trai
+女朋友|bạn gái
+汉语|tiếng Hán, tiếng Trung
+中文|tiếng Trung
+请问|xin hỏi
+# 3|Con số và tuổi
+一|một
+二|hai
+三|ba
+四|bốn
+五|năm
+六|sáu
+七|bảy
+八|tám
+九|chín
+十|mười
+零|số không
+百|trăm
+千|nghìn
+两|hai (đứng trước lượng từ)
+几|mấy (số nhỏ)
+多少|bao nhiêu
+个|cái, chiếc (lượng từ chung)
+岁|tuổi
+多|nhiều; bao (多大: bao nhiêu tuổi)
+第|thứ (第一: thứ nhất)
+# 4|Gia đình
+家|nhà, gia đình; lượng từ cho cửa hàng
+家人|người nhà
+爸爸|bố
+妈妈|mẹ
+哥哥|anh trai
+姐姐|chị gái
+弟弟|em trai
+妹妹|em gái
+儿子|con trai
+女儿|con gái
+孩子|đứa trẻ, con cái
+小朋友|bạn nhỏ, em bé
+有|có
+没有|không có; chưa
+口|miệng; lượng từ đếm người trong nhà
+和|và; với
+都|đều
+们|(hậu tố số nhiều)
+狗|con chó
+猫|con mèo
+它|nó (con vật, đồ vật)
+它们|chúng nó (con vật, đồ vật)
+只|con (lượng từ cho con vật)
+# 5|Ngày giờ
+今天|hôm nay
+明天|ngày mai
+昨天|hôm qua
+年|năm
+今年|năm nay
+明年|năm sau
+去年|năm ngoái
+月|tháng
+日|ngày
+号|ngày (trong tháng); số
+星期|tuần, thứ
+星期日|chủ nhật
+星期天|chủ nhật
+现在|bây giờ
+点|giờ (lượng từ)
+分|phút; xu (một phần mười hào)
+分钟|phút (khoảng thời gian)
+半|rưỡi, một nửa
+小时|tiếng đồng hồ
+时候|lúc, khi
+时间|thời gian
+上午|buổi sáng
+下午|buổi chiều
+中午|buổi trưa
+早上|sáng sớm
+晚上|buổi tối
+白天|ban ngày
+天|ngày; trời
+一半|một nửa
+# 6|Ăn uống
+吃|ăn
+喝|uống
+饭|cơm, bữa ăn
+米饭|cơm (gạo)
+面条儿|mì sợi
+包子|bánh bao
+饺子|sủi cảo
+面包|bánh mì
+鸡蛋|trứng gà
+菜|món ăn, rau
+茶|trà
+水|nước
+牛奶|sữa bò
+水果|hoa quả
+苹果|quả táo
+早饭|bữa sáng
+午饭|bữa trưa
+晚饭|bữa tối
+做饭|nấu cơm
+好吃|ngon
+想|muốn; nhớ, nghĩ
+要|muốn, cần, sẽ
+杯子|cái cốc
+吧|nhé, đi (gợi ý)
+饭店|nhà hàng, khách sạn
+# 7|Mua sắm
+买|mua
+卖|bán
+钱|tiền
+块|đồng (tiền, nói)
+元|đồng (tiền, viết)
+贵|đắt
+便宜|rẻ
+东西|đồ vật
+商店|cửa hàng
+超市|siêu thị
+衣服|quần áo
+件|chiếc (lượng từ cho áo, việc)
+本|quyển (lượng từ cho sách)
+这|này, đây
+那|kia, đó
+这个|cái này
+那个|cái kia
+这些|những cái này
+那些|những cái kia
+一些|một vài, một ít
+些|một số (lượng từ chỉ nhiều)
+一点儿|một chút
+太|quá
+穿|mặc, đi (giày)
+哪个|cái nào
+哪些|những cái nào
+有的|có cái, có người
+有些|một số, có chút
+# 8|Ở đâu
+在|ở; đang
+哪儿|ở đâu
+哪里|ở đâu
+这儿|ở đây
+那儿|ở kia
+这里|ở đây
+那里|ở kia
+学校|trường học
+医院|bệnh viện
+书店|hiệu sách
+店|cửa hàng, quán
+电影院|rạp chiếu phim
+公司|công ty
+房间|căn phòng
+上|trên; lên
+下|dưới; xuống
+里|trong
+外|ngoài
+前|trước
+后|sau
+边|bên, phía
+外边|bên ngoài
+这边|bên này
+那边|bên kia
+桌子|cái bàn
+椅子|cái ghế
+大学|trường đại học
+小学|trường tiểu học
+中学|trường trung học
+住|ở, sống
+# 9|Đi lại
+去|đi
+来|đến
+回|về
+到|đến (nơi)
+坐|ngồi; đi (xe, máy bay)
+开|mở; lái
+开车|lái xe
+车|xe
+出租车|taxi
+火车|tàu hỏa
+飞机|máy bay
+怎么|thế nào, làm sao
+见|gặp
+上学|đi học
+# 10|Một ngày
+起床|thức dậy
+睡觉|đi ngủ
+睡|ngủ
+上班|đi làm
+下班|tan làm
+上课|vào lớp, lên lớp
+下课|tan học
+工作|làm việc; công việc
+学习|học tập
+学|học
+休息|nghỉ ngơi
+读书|đọc sách, đi học
+读|đọc
+看|xem, nhìn
+听|nghe
+说|nói
+写|viết
+做|làm
+正在|đang
+课|bài học, tiết học
+书|sách
+字|chữ
+汉字|chữ Hán
+大学生|sinh viên
+小学生|học sinh tiểu học
+中学生|học sinh trung học
+# 11|Sở thích và khả năng
+喜欢|thích
+爱|yêu
+唱|hát
+歌|bài hát
+电影|phim
+电视|tivi
+玩|chơi
+好玩儿|vui, hay (để chơi)
+好看|đẹp, hay (để xem)
+好听|hay (để nghe)
+会|biết (làm, do học mà biết)
+能|có thể (đủ khả năng, điều kiện)
+可以|có thể, được phép
+说话|nói chuyện
+看见|nhìn thấy
+听见|nghe thấy
+# 12|Thời tiết và tính chất
+天气|thời tiết
+冷|lạnh
+热|nóng
+下雨|mưa
+雨|mưa
+雪|tuyết
+非常|vô cùng, rất
+真|thật
+有点儿|hơi, có chút
+大|to, lớn
+小|nhỏ
+少|ít
+新|mới
+早|sớm; chào buổi sáng
+晚|muộn
+怎么样|thế nào
+漂亮|đẹp
+忙|bận
+还|còn, vẫn
+# 13|Sức khỏe
+病|bệnh; ốm
+生病|bị ốm
+看病|khám bệnh
+医生|bác sĩ
+了|rồi (đã xong, đã đổi)
+不要|đừng
+没事|không sao, không có việc gì
+觉得|cảm thấy
+事|việc
+一下|một chút, thử (làm gì đó)
+再|lại, nữa
+# 14|Gọi điện, hỏi han
+打电话|gọi điện thoại
+电话|điện thoại
+手机|điện thoại di động
+电脑|máy tính
+喂|alô
+请|mời; xin
+问|hỏi
+问题|câu hỏi, vấn đề
+知道|biết (thông tin)
+给|cho, đưa
+找|tìm
+对|đúng; với, đối với
