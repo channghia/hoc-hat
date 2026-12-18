@@ -1056,7 +1056,7 @@ const MO_CAM = {
   tho: 'Hơi đi qua chỗ môi dưới chạm răng trên. Giữ sườn mở lâu nhất có thể, cuối hơi bụng thóp vào.',
   xiCho: 'Sườn và bụng nở khi hít.', lay: 'Sườn và bụng nở khi hít.',
   xi: 'Mép lưỡi chạm răng hàm trên hai bên (xem đầu ở hình Nhìn thẳng); hơi mát ở đầu lưỡi, sau răng cửa. Cuối hơi bụng thóp vào.',
-  ngan: 'Cảm giác rung do xương và mô truyền đi: nốt thấp thấy rung ở ngực, nốt cao thấy rung ở mặt quanh mũi. Tiếng vẫn do dây thanh tạo ra. Cuối hơi bụng thóp vào.'
+  ngan: 'Nốt dưới khoảng D4 (300 Hz) thường thấy rung ở ngực: rung do xương và mô truyền đi, tiếng vẫn do dây thanh tạo ra (Sundberg 1983). Rung ở mặt khi lên cao thì nhiều người kể nhưng đo đạc chưa chắc chắn, nên hình không tô. Cuối hơi bụng thóp vào.'
 };
 function moChu(pha) { if (pha === moPha) return; moPha = pha; $('pMoChu').innerHTML = (MoPhong.LOI[pha] || pha) + (MO_CAM[pha] ? ' <b style="color:#D63384">Chỗ hồng:</b> ' + MO_CAM[pha] : ''); }
 function moPhongNghi() {
@@ -1113,7 +1113,7 @@ function moPhongNgan(now, c, refEnd, s0, D, tg) {
   moChu('ngan');
   MoPhong.ve({ vol: 0.9 - 0.6 * x, khi: -(0.2 + 0.25 * to), duong: 'mieng', am: 'a', thanh: 1, cao, to,
     hoanh: Math.max(0, 0.6 * (1 - x * 1.3)), suon: Math.max(0, 0.6 * (1 - x)), suonTrong: Math.max(0, (x - 0.6) / 0.4) * 0.7,
-    bung: Math.max(Math.max(0, (x - 0.45) / 0.55) * 0.8, cur.messa ? 0.6 * to : 0), cam: [cao < 0.45 ? 'nguc' : 'mat', ...(x > 0.6 ? ['bung'] : [])] });
+    bung: Math.max(Math.max(0, (x - 0.45) / 0.55) * 0.8, cur.messa ? 0.6 * to : 0), cam: [...(440 * Math.pow(2, (tg - 69) / 12) < 300 ? ['nguc'] : []), ...(x > 0.6 ? ['bung'] : [])] });
 }
 
 // ===== Nhịp thở (không cần mic) =====
