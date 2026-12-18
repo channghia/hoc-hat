@@ -67,6 +67,11 @@ document.documentElement.classList.add('sang');</script>
   #pSide b { font-size: 22px; font-variant-numeric: tabular-nums; }
   #pPhase { font-size: 15px; font-weight: 700; min-height: 22px; }
   #pBox { flex: 1; min-height: 180px; position: relative; background: #101215; border-radius: 12px; overflow: hidden; }
+  /* Mô phỏng cơ thể (lib/mo-phong.js): phổi, cơ hoành, lưỡi, thanh quản */
+  #pMo { width: 100%; aspect-ratio: 480 / 272; max-height: 42vh; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  #pMoChu { font-size: 13px; line-height: 1.4; color: var(--dim); min-height: 3.6em; margin-top: 4px; }
+  #pMoChu b { color: var(--text); }
+  #prac.coMo.tho #pBox { flex: 0 0 150px; min-height: 150px; }
   #pc { position: absolute; inset: 0; width: 100%; height: 100%; }
   .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   .row .b { background: #333a44; min-height: 40px; padding: 0 12px; font-size: 14px; }
@@ -113,6 +118,7 @@ document.documentElement.classList.add('sang');</script>
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
 <script src="lib/giong-mau.js"></script>
+<script src="lib/mo-phong.js"></script>
 </head>
 <body>
 <div id="app">
@@ -130,6 +136,7 @@ document.documentElement.classList.add('sang');</script>
   <div id="pInfo"></div>
   <div id="pRead"><div id="pNote">–</div><div id="pSide"><b id="pCents">–</b><div id="pExtra"></div></div></div>
   <div id="pPhase"></div>
+  <div id="pMoKhung" hidden><div id="pMo"></div><div id="pMoChu"></div></div>
   <div id="pBox"><canvas id="pc"></canvas></div>
   <div class="row" id="pCtl"></div>
   <button id="pGo">Bắt đầu</button>
@@ -213,6 +220,8 @@ const EX = {
   vibtrain: { t: 'pat', name: 'Rung có chủ ý: chậm rồi nhanh', sub: 'Đưa giọng qua lại nửa cung, nhanh dần, hàm thả lỏng.', steps: [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0], durs: [0.5, 0.5, 0.4, 0.4, 0.3, 0.3, 0.24, 0.24, 0.19, 0.19, 0.16, 0.16, 0.7], vow: 'a' },
   vibcheck: { t: 'hold', name: 'Đo độ rung', sub: 'Ngân dài một nốt, app đo tốc độ và biên độ rung.', len: 8, vib: true }
 };
+// Bài đã có mô phỏng cơ thể (lib/mo-phong.js). Làm dần từng bài theo ý user (18/12).
+const MO_BAI = { breath: 1 };
 
 // ---------- Bài học ----------
 const SECS = {
@@ -595,6 +604,7 @@ function openEx(key) {
   cur = Object.assign({ key }, EX[key]); stopRun();
   $('pTitle').textContent = cur.name; $('pRes').innerHTML = ''; readout(0); $('pExtra').textContent = ''; phase('');
   $('pRead').style.display = cur.t === 'breath' ? 'none' : '';
+  moPhongMo();
   const steps = cur.steps || [0], lo = Math.min(...steps), hi = Math.max(...steps);
   const mid = Math.round((S.lo + S.hi) / 2) - 5;
   if (cur.t === 'pat') {
@@ -1028,6 +1038,33 @@ function drawEar(st, now) {
   if (x >= 0 && x <= st.D) { g.strokeStyle = '#4fc3a1'; g.lineWidth = 2; g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), H); g.stroke(); }
 }
 
+// ===== Mô phỏng cơ thể (lib/mo-phong.js) =====
+var moPha = '';
+function moPhongMo() {
+  const co = !!(window.MoPhong && MO_BAI[cur.key]);
+  $('pMoKhung').hidden = !co; $('prac').classList.toggle('coMo', co); $('prac').classList.toggle('tho', cur.t === 'breath');
+  if (!co) return;
+  MoPhong.gan($('pMo')); moPhongNghi();
+}
+function moChu(pha) { if (pha === moPha) return; moPha = pha; $('pMoChu').innerHTML = MoPhong.LOI[pha] || pha; }
+function moPhongNghi() {
+  if ($('pMoKhung').hidden) return;
+  moPha = ''; $('pMoChu').innerHTML = 'Bấm <b>Bắt đầu</b>: hình sẽ chạy theo từng nhịp, cho thấy phổi, cơ hoành, sườn, lưỡi và thanh quản đang làm gì.';
+  const ve = () => { if (run || $('pMoKhung').hidden || $('prac').hidden) return; MoPhong.ve({ vol: 0.4, am: 'nghi' }); };
+  ve();
+}
+// Nhịp thở: hít bằng mũi (a giây) → giữ (b) → thở ra "fff" (c). Thể tích phổi 0,3 → 1 → 0,3.
+function moPhongTho(u, a, b, c) {
+  if ($('pMoKhung').hidden) return;
+  const em = x => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
+  if (u < a) { const p = u / a; moChu('hit');
+    MoPhong.ve({ vol: 0.3 + 0.7 * em(p), khi: 0.35 + 0.6 * Math.sin(Math.PI * p), duong: 'mui', am: 'nghi', hoanh: 1, suon: 1 }); }
+  else if (u < a + b) { moChu('giu'); MoPhong.ve({ vol: 1, khi: 0, am: 'nghi', hoanh: 0.6, suon: 0.6 }); }
+  else { const p = (u - a - b) / c; moChu('tho');
+    // Thở ra chậm: cơ hít vào nhả dần (hãm), cuối hơi cơ bụng mới vào cuộc.
+    MoPhong.ve({ vol: 1 - 0.7 * p, khi: -0.45, duong: 'mieng', am: 'f', hoanh: Math.max(0, 0.6 - p), suon: Math.max(0, 0.6 - p * 0.9), bung: Math.max(0, (p - 0.6) / 0.4) * 0.8 }); }
+}
+
 // ===== Nhịp thở (không cần mic) =====
 function startBreath() {
   const [a, b, c] = ($('pBr') ? $('pBr').value : '4,4,8').split(',').map(Number), cyc = a + b + c, t0 = performance.now(), N = 6;
@@ -1035,11 +1072,12 @@ function startBreath() {
   const loop = () => {
     raf = khung(loop);
     const t = (performance.now() - t0) / 1000, k = Math.floor(t / cyc), u = t - k * cyc;
-    if (k >= N) { phase('Xong 6 vòng. Thấy thư giãn, sườn nở đều là tốt.', 'ok'); logResult('breath', 100); drawBreath(null); stopRun(); return; }
+    if (k >= N) { phase('Xong 6 vòng. Thấy thư giãn, sườn nở đều là tốt.', 'ok'); logResult('breath', 100); drawBreath(null); moPhongNghi(); stopRun(); return; }
     let st, p, left;
     if (u < a) { st = 'Hít vào'; p = u / a; left = a - u; } else if (u < a + b) { st = 'Giữ'; p = 1; left = a + b - u; } else { st = 'Thở ra "fff"'; p = 1 - (u - a - b) / c; left = cyc - u; }
     phase(`Vòng ${k + 1}/${N} · ${st}`, 'ok');
     drawBreath({ p, st, n: Math.ceil(left) });
+    moPhongTho(u, a, b, c);
   };
   loop();
 }
