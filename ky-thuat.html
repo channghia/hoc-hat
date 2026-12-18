@@ -1055,7 +1055,7 @@ const MO_CAM = {
   giu: 'Sườn vẫn mở, cổ họng thả lỏng.',
   tho: 'Hơi đi qua chỗ môi dưới chạm răng trên. Giữ sườn mở lâu nhất có thể, cuối hơi bụng thóp vào.',
   xiCho: 'Sườn và bụng nở khi hít.', lay: 'Sườn và bụng nở khi hít.',
-  xi: 'Mép lưỡi chạm răng hàm trên hai bên (xem hình lưỡi nhìn từ trước); hơi mát ở đầu lưỡi, sau răng cửa. Cuối hơi bụng thóp vào.',
+  xi: 'Mép lưỡi chạm răng hàm trên hai bên (xem đầu ở hình Nhìn thẳng); hơi mát ở đầu lưỡi, sau răng cửa. Cuối hơi bụng thóp vào.',
   ngan: 'Cảm giác rung do xương và mô truyền đi: nốt thấp thấy rung ở ngực, nốt cao thấy rung ở mặt quanh mũi. Tiếng vẫn do dây thanh tạo ra. Cuối hơi bụng thóp vào.'
 };
 function moChu(pha) { if (pha === moPha) return; moPha = pha; $('pMoChu').innerHTML = (MoPhong.LOI[pha] || pha) + (MO_CAM[pha] ? ' <b style="color:#D63384">Chỗ hồng:</b> ' + MO_CAM[pha] : ''); }
