@@ -635,7 +635,7 @@ function openEx(key) {
     $('pInfo').innerHTML = 'Bấm Bắt đầu và <b>im lặng 1 giây</b> để app nghe tiếng ồn phòng. Khi thấy "Xì!", hít sâu rồi xì <b>"sss"</b> nhỏ và đều tới khi hết hơi. Đưa máy cách miệng khoảng một gang tay.';
     $('pCtl').innerHTML = ''; const b = LS.get('hh.kt.hissBest', ''); if (b) $('pRes').innerHTML = `Kỷ lục của bạn: <b>${b} giây</b>. Mục tiêu tốt: 20 giây, rồi 30 giây trở lên.`;
   } else {
-    $('pInfo').innerHTML = 'Theo vòng tròn: <b>hít</b> bằng mũi khi vòng nở, <b>giữ</b> nhẹ (không khoá cổ), <b>thở ra</b> chậm qua môi hé khi vòng thu. Tay đặt ở eo để cảm nhận sườn nở.';
+    $('pInfo').innerHTML = 'Theo vòng tròn: <b>hít vào bằng mũi</b> khi vòng nở, <b>giữ</b> nhẹ (không khoá cổ), rồi <b>thở ra bằng miệng thành tiếng "fff"</b> (môi dưới chạm nhẹ răng trên) khi vòng thu. Vì sao thở ra bằng miệng: khe hẹp ở môi cản bớt hơi nên hơi ra chậm và đều, và tiếng "fff" cho bạn nghe được hơi có đều hay không. Thở ra bằng mũi thì không nghe được, khó tự kiểm tra. Tay đặt ở eo để cảm nhận sườn nở.';
     $('pCtl').innerHTML = `<span class="lbl">Nhịp</span><select id="pBr"><option value="4,4,8">4 – 4 – 8</option><option value="4,7,8">4 – 7 – 8 (thư giãn)</option><option value="3,0,6">3 – 0 – 6 (nhẹ)</option><option value="5,5,10">5 – 5 – 10 (khó)</option></select>`;
   }
   showRoot();
