@@ -221,7 +221,7 @@ const EX = {
   vibcheck: { t: 'hold', name: 'Đo độ rung', sub: 'Ngân dài một nốt, app đo tốc độ và biên độ rung.', len: 8, vib: true }
 };
 // Bài đã có mô phỏng cơ thể (lib/mo-phong.js). Làm dần từng bài theo ý user (18/12).
-const MO_BAI = { breath: 1 };
+const MO_BAI = { breath: 1, hiss: 1 };
 
 // ---------- Bài học ----------
 const SECS = {
@@ -667,6 +667,7 @@ $('pGo').onclick = async () => {
   if (cur.t === 'pat') startPat(); else if (cur.t === 'hold') startHold(); else if (cur.t === 'ear') startEar(); else if (cur.t === 'hiss') startHiss(); else startBreath();
 };
 function stopRun(user) {
+  if (cur && cur.t === 'hiss' && $('pMoKhung') && !$('pMoKhung').hidden) moPhongNghi();
   phien++; if (raf) cancelAnimationFrame(raf); raf = 0; if (ctx) tatBus();
   if (run && run.stopped) run.stopped();
   if (run && run.summary && user) run.summary();
@@ -925,6 +926,7 @@ function startHiss() {
         if (now - last > 0.6) { ended = last; hissResult(pts.filter(p => p.x <= ended - began), ended - began); stopRun(); return; } }
     }
     drawHiss(pts, began ? now - began : 0);
+    moPhongXi(now - t0, began ? now - began : -1, began && now - last < 0.15);
   };
   loop();
 }
@@ -1062,7 +1064,30 @@ function moPhongTho(u, a, b, c) {
   else if (u < a + b) { moChu('giu'); MoPhong.ve({ vol: 1, khi: 0, am: 'nghi', hoanh: 0.6, suon: 0.6 }); }
   else { const p = (u - a - b) / c; moChu('tho');
     // Thở ra chậm: cơ hít vào nhả dần (hãm), cuối hơi cơ bụng mới vào cuộc.
-    MoPhong.ve({ vol: 1 - 0.7 * p, khi: -0.45, duong: 'mieng', am: 'f', hoanh: Math.max(0, 0.6 - p), suon: Math.max(0, 0.6 - p * 0.9), bung: Math.max(0, (p - 0.6) / 0.4) * 0.8 }); }
+    MoPhong.ve({ vol: 1 - 0.7 * p, khi: -0.45, duong: 'mieng', am: 'f', hoanh: Math.max(0, 0.6 - p), suon: Math.max(0, 0.6 - p * 0.9), suonTrong: Math.max(0, (p - 0.65) / 0.35) * 0.8, bung: Math.max(0, (p - 0.55) / 0.45) * 0.9 }); }
+}
+
+// Xì "sss": 1 giây nghe ồn (thở nhẹ) → hít sâu bằng mũi rồi đặt lưỡi → xì: phổi xẹp dần, cuối hơi cơ bụng co.
+var moXi = null;
+function moPhongXi(t, x, dangXi) {
+  if ($('pMoKhung').hidden) return;
+  const em = u => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, u)));
+  if (t < 0.05 || !moXi) moXi = { vol: 0.4, v0: 0 };
+  const m = moXi;
+  if (t < 1) { moChu('xiNghe'); m.vol = 0.4 + 0.04 * Math.sin(t * 2.5); MoPhong.ve({ vol: m.vol, am: 'nghi', khi: 0 }); return; }
+  if (x < 0) {
+    const u = (t - 1) / 2.5;
+    if (u < 1) { moChu('xiCho'); m.vol = 0.4 + 0.6 * em(u); MoPhong.ve({ vol: m.vol, khi: 0.4 + 0.5 * Math.sin(Math.PI * u), duong: 'mui', am: 'nghi', hoanh: 1, suon: 1 }); }
+    else { moChu('xiCho'); m.vol = 1; MoPhong.ve({ vol: 1, khi: 0, am: 's', hoanh: 0.6, suon: 0.6 }); }
+    return;
+  }
+  if (!m.v0) m.v0 = Math.max(0.6, m.vol);
+  // Hơi giảm dần theo thời gian xì; thang thời gian lấy theo kỷ lục (tối thiểu 20 giây) để hình không hết hơi quá sớm.
+  const T = Math.max(20, +LS.get('hh.kt.hissBest', 0) || 0), conLai = Math.exp(-x / (T / 2.2));
+  m.vol = 0.1 + (m.v0 - 0.1) * conLai;
+  const sau = 1 - conLai;   // 0 lúc đầu → gần 1 khi sắp hết hơi
+  moChu('xi');
+  MoPhong.ve({ vol: m.vol, khi: dangXi ? -0.55 : 0, duong: 'mieng', am: 's', hoanh: Math.max(0, 0.6 - sau * 1.2), suon: Math.max(0, 0.6 - sau), suonTrong: Math.min(1, Math.max(0, (sau - 0.5) / 0.4)), bung: Math.min(1, Math.max(0.1, (sau - 0.3) / 0.5)) });
 }
 
 // ===== Nhịp thở (không cần mic) =====
