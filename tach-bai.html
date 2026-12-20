@@ -99,7 +99,7 @@
     <label class="pick" id="pick">
       <input type="file" id="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov">
       <b>Chọn file nhạc</b>
-      <span>mp3, m4a, mp4, video… hoặc kéo thả file vào đây. Chọn xong app tự tách giọng, dò cao độ ca sĩ, chép lời rồi mở trang Hát theo.</span>
+      <span>mp3, m4a, mp4, video… hoặc kéo thả file vào đây. Chọn xong app tự tách giọng, dò cao độ ca sĩ, chép lời, lưu vào Kho bài rồi mở Thu âm.</span>
     </label>
     <div class="ask" id="ask" hidden>
       <b>Lần đầu cần tải mô hình về máy</b> <span class="note" id="askFile"></span>
@@ -110,8 +110,13 @@
     <details id="opts">
       <summary>Tùy chọn (chỉnh trước khi chọn file): link YouTube, dán lời gốc, ngôn ngữ, kiểu tách</summary>
       <div class="optBody">
+ <div class="row">
+      <input type="search" id="ytQ" placeholder="Tìm trên YouTube: tên bài, ca sĩ" enterkeyhint="search" style="flex:1;min-width:220px;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:7px 10px">
+      <button id="ytTim">Tìm</button>
+    </div>
+    <div id="ytKQ" style="display:flex;flex-direction:column;gap:6px"></div>
     <div class="row">
-      <input type="text" id="yt" placeholder="Dán link YouTube" inputmode="url" style="flex:1;min-width:220px;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:7px 10px">
+      <input type="text" id="yt" placeholder="hoặc dán link YouTube" inputmode="url" style="flex:1;min-width:220px;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:7px 10px">
       <button id="ytGo">Lấy bài và tách</button>
     </div>
     <div class="ask" id="ytWarn" hidden>
@@ -168,7 +173,7 @@
   <section id="outS" hidden>
     <h2>3. Kiểm tra đầu ra <span class="sp"></span><button id="again">Tách bài khác</button></h2>
     <div class="ask" id="toPT">
-      <div class="hen"><b id="henMsg">Xong. Đang lưu bài...</b><span class="sp" style="flex:1"></span><button class="pri" id="ptGo">Hát theo</button><button id="paGo" hidden>Luyện phát âm lời</button><button id="henStop" hidden>Ở lại xem đồ thị, sửa lời</button></div>
+      <div class="hen"><b id="henMsg">Xong. Đang lưu bài...</b><span class="sp" style="flex:1"></span><button class="pri" id="ptGo">Thu âm</button><button id="paGo" hidden>Luyện phát âm lời</button><button id="henStop" hidden>Ở lại xem đồ thị, sửa lời</button></div>
       <p class="note" id="ptMsg" style="margin:0"></p>
     </div>
     <dl class="info" id="info"></dl>
@@ -220,7 +225,8 @@ const HELPER = 'http://127.0.0.1:17890';
 const ytMsg = (t, bad) => { $('ytMsg').hidden = !t; $('ytMsg').textContent = t || ''; $('ytMsg').className = bad ? 'note err' : 'note'; };
 $('ytAgree').onchange = () => { $('ytOk').disabled = !$('ytAgree').checked; };
 $('ytNo').onclick = () => { $('ytWarn').hidden = true; };
-$('ytOk').onclick = () => { localStorage.setItem('hh.ytOk', '1'); $('ytWarn').hidden = true; layBai(); };
+let choLam = 'tai';   // việc đang chờ đồng ý / chờ trình trợ giúp: 'tai' (tải link) hoặc 'tim' (tìm theo từ khoá)
+$('ytOk').onclick = () => { localStorage.setItem('hh.ytOk', '1'); $('ytWarn').hidden = true; (choLam === 'tim' ? timBai : layBai)(); };
 $('ytHelpNo').onclick = () => { $('ytHelp').hidden = true; clearInterval(waitT); };
 // Bộ cài: Windows là file .bat tải bộ cài PowerShell từ cùng chỗ với trang; Mac là một lệnh dán vào Terminal
 const BASE = new URL('./', location.href).href;
@@ -235,13 +241,43 @@ $('dlBat').onclick = () => {
     'pause', ''].join('\r\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bat], { type: 'application/octet-stream' })); a.download = 'cai-tro-giup.bat'; a.click();
 };
-const ping = async () => { try { const r = await fetch(HELPER + '/ping', { signal: AbortSignal.timeout(2000) }); return (await r.json()).ok; } catch { return false; } };
+// Trả số phiên bản trình trợ giúp (0 = chưa chạy). Tìm theo từ khoá cần bản 3 trở lên.
+const ping = async () => { try { const r = await fetch(HELPER + '/ping', { signal: AbortSignal.timeout(2000) }); const j = await r.json(); return j.ok ? (j.version || 1) : 0; } catch { return 0; } };
 let waitT = 0;
 function choTroGiup() {
   $('ytHelp').hidden = false; clearInterval(waitT);
-  waitT = setInterval(async () => { if (await ping()) { clearInterval(waitT); $('ytHelp').hidden = true; layBai(); } }, 2500);
+  waitT = setInterval(async () => { const v = await ping(); if (v && (choLam !== 'tim' || v >= 3)) { clearInterval(waitT); $('ytHelp').hidden = true; (choLam === 'tim' ? timBai : layBai)(); } }, 2500);
 }
-$('ytGo').onclick = () => layBai();
+$('ytGo').onclick = () => { choLam = 'tai'; layBai(); };
+// Tìm trên YouTube bằng từ khoá qua trình trợ giúp (yt-dlp "ytsearch"), không cần khoá API. Chọn kết quả là tải và tách luôn.
+$('ytTim').onclick = () => { choLam = 'tim'; timBai(); };
+$('ytQ').onkeydown = e => { if (e.key === 'Enter') { choLam = 'tim'; timBai(); } };
+async function timBai() {
+  const tu = $('ytQ').value.trim(); if (!tu) return ytMsg('Nhập tên bài hoặc ca sĩ để tìm.', true);
+  if (localStorage.getItem('hh.ytOk') !== '1') { $('ytAgree').checked = false; $('ytOk').disabled = true; $('ytWarn').hidden = false; return; }
+  const v = await ping();
+  if (!v) { ytMsg(''); return choTroGiup(); }
+  if (v < 3) { ytMsg('Trình trợ giúp trên máy là bản cũ, chưa tìm được bằng từ khoá. Chạy lại bộ cài bên dưới một lần để cập nhật (dán link thì vẫn dùng được).', true); return choTroGiup(); }
+  $('ytTim').disabled = true; ytMsg('Đang tìm…'); $('ytKQ').innerHTML = '';
+  try {
+    const r = await fetch(HELPER + '/tim?q=' + encodeURIComponent(tu)); const j = await r.json();
+    if (!r.ok) throw new Error(j.error || 'Lỗi ' + r.status);
+    if (!j.ketQua.length) { ytMsg('Không thấy kết quả nào.'); return; }
+    ytMsg('Chọn một bài để tải và tách:');
+    const dai = s => s ? Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0') : '';
+    for (const k of j.ketQua) {
+      const b = document.createElement('button'); b.type = 'button';
+      b.style.cssText = 'display:flex;gap:10px;align-items:center;text-align:left;padding:6px;border:1px solid var(--line);border-radius:var(--r);background:var(--card);font-weight:400';
+      const img = document.createElement('img'); img.src = 'https://i.ytimg.com/vi/' + encodeURIComponent(k.id) + '/mqdefault.jpg'; img.alt = ''; img.loading = 'lazy'; img.style.cssText = 'width:96px;height:54px;object-fit:cover;border-radius:4px;flex:0 0 96px';
+      const t = document.createElement('div'); t.style.cssText = 'flex:1;font-size:14px;line-height:1.3';
+      const tt = document.createElement('b'); tt.textContent = k.title; const sm = document.createElement('small'); sm.style.cssText = 'display:block;color:var(--dim)'; sm.textContent = [k.kenh, dai(k.dai)].filter(Boolean).join(' · ') + (k.dai > 1200 ? ' · dài quá 20 phút, không tải được' : '');
+      t.append(tt, sm); b.append(img, t);
+      b.onclick = () => { $('yt').value = k.url; $('ytKQ').innerHTML = ''; choLam = 'tai'; layBai(); };
+      $('ytKQ').appendChild(b);
+    }
+  } catch (e) { ytMsg('Không tìm được: ' + (e.message || e), true); }
+  finally { $('ytTim').disabled = false; }
+}
 $('yt').onkeydown = e => { if (e.key === 'Enter') layBai(); };
 async function layBai() {
   const url = $('yt').value.trim();
@@ -409,6 +445,8 @@ async function batDau(f) {
   $('askList').innerHTML = need.map(([n, mb]) => `<li>${n}: khoảng ${mb} MB</li>`).join('') + (need.length > 1 ? `<li><b>Tổng: khoảng ${sum} MB</b></li>` : '');
   $('ask').hidden = false; $('ask').scrollIntoView({ block: 'nearest' });
 }
+// Kho bài › + Thêm bài › Dán link YouTube (?youtube=1): mở sẵn ô dán link
+if (/[?&]youtube=1/.test(location.search)) { $('opts').open = true; setTimeout(() => $('ytQ').focus(), 50); }
 // Trang Bài hát chọn file rồi chuyển sang đây (?tu-dong=1): file nằm tạm trong kho 'hochat-tam', lấy ra rồi xoá
 if (/[?&]tu-dong=1/.test(location.search)) (async () => {
   history.replaceState(null, '', location.pathname);
@@ -475,13 +513,13 @@ async function run() {
 }
 // Xong: tự lưu vào Bài hát, 5 giây sau tự mở trang Hát theo. Bấm hay chạm bất kỳ đâu (trừ nút Hát) là ở lại trang này.
 let henT = 0;
-function huyHen() { if (!henT) return; clearInterval(henT); henT = 0; $('henStop').hidden = true; $('henMsg').textContent = 'Đã lưu vào Bài hát.'; }
+function huyHen() { if (!henT) return; clearInterval(henT); henT = 0; $('henStop').hidden = true; $('henMsg').textContent = 'Đã lưu vào Kho bài.'; }
 async function tuLuuVaMo() {
   huyHen();
   $('henMsg').textContent = 'Xong. Đang lưu bài...'; $('henStop').hidden = true;
-  try { await luuBai(); } catch (e) { $('henMsg').textContent = 'Không tự lưu được: ' + (e && e.message || e) + '. Bấm Hát theo để thử lại.'; return; }
+  try { await luuBai(); } catch (e) { $('henMsg').textContent = 'Không tự lưu được: ' + (e && e.message || e) + '. Bấm Thu âm để thử lại.'; return; }
   let n = 5; $('henStop').hidden = false;
-  const ve = () => { $('henMsg').textContent = 'Đã lưu vào Bài hát. Mở trang Hát theo sau ' + n + ' giây'; };
+  const ve = () => { $('henMsg').textContent = 'Đã lưu vào Kho bài. Mở Thu âm sau ' + n + ' giây'; };
   ve();
   henT = setInterval(() => { if (--n <= 0) { clearInterval(henT); henT = 0; guiBai('pt'); } else ve(); }, 1000);
 }
@@ -576,7 +614,7 @@ $('editBtn').onclick = () => {
   $('editBtn').textContent = 'Sửa lời'; $('editBtn').classList.remove('pri');
   $('lyrCount').textContent = R.lines.filter(l => l.loai === 'loi').length + ' câu, đã sửa tay';
   makeDl(R); renderLyrics(); draw();
-  if (R.baiId) luuBai().then(() => { $('ptMsg').textContent = 'Đã cập nhật lời đã sửa vào Bài hát.'; }).catch(() => {});
+  if (R.baiId) luuBai().then(() => { $('ptMsg').textContent = 'Đã cập nhật lời đã sửa vào Kho bài.'; }).catch(() => {});
 };
 
 // ---- Đưa bài vào Phòng thu: lưu vào kho bài 'hochat-luyenbai' (dùng chung với trang Bài hát), mở ./?bai=<id> ----
@@ -607,7 +645,7 @@ async function guiBai(mo) {
   try {
     const s = await luuBai();
     if (mo) { stop(); location.href = (mo === 'pa' ? './phat-am.html' : './') + '?bai=' + encodeURIComponent(s.id); return; }
-    $('ptMsg').innerHTML = 'Đã lưu. <a href="./luyen-bai.html">Mở mục Bài hát</a> hoặc <a href="./?bai=' + encodeURIComponent(s.id) + '">mở trang Hát theo</a>.';
+    $('ptMsg').innerHTML = 'Đã lưu. <a href="./luyen-bai.html?thu-muc=' + encodeURIComponent('bai:' + s.id) + '">Mở trong Kho bài</a> hoặc <a href="./?bai=' + encodeURIComponent(s.id) + '">mở Thu âm</a>.';
   } catch (e) { $('ptMsg').textContent = 'Không lưu được: ' + (e && e.message || e); }
   $('ptGo').disabled = $('paGo').disabled = false;
 }

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#FFFFFF">
+<title>Ghép bài · Học hát</title>
+<style>
+  * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body { font: 16px/1.4 -apple-system, system-ui, sans-serif; }
+  #app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; gap: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); max-width: 980px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; }
+  header b { font-size: 17px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 6px; cursor: pointer; touch-action: manipulation; }
+  .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .top a { color: var(--acc); font-weight: 600; font-size: 14px; text-decoration: none; }
+  .top h2 { margin: 0; font-size: 18px; color: var(--text); flex: 1; }
+  .loc { display: flex; gap: 6px; overflow-x: auto; flex: 0 0 auto; padding-bottom: 2px; }
+  .loc button { flex: 0 0 auto; font-size: 13px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff; color: var(--dim); }
+  .loc button.on { border-color: var(--acc); color: var(--acc); background: var(--acc-soft); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 10px; padding: 8px 6px 0 0; }
+  .th { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px; display: flex; flex-direction: column; gap: 3px; cursor: pointer; text-align: left; font-weight: 400; color: var(--text); }
+  .th.sel { border: 2px solid var(--acc); background: var(--acc-soft); }
+  .th canvas { width: 100%; height: 40px; display: block; }
+  .th .l { font-size: 12px; line-height: 1.25; height: 30px; overflow: hidden; }
+  .th .m { font-size: 11px; color: var(--dim); display: flex; justify-content: space-between; gap: 4px; }
+  .th .m b.g { color: #1E7A4E; } .th .m b.y { color: var(--warn); } .th .m b.r { color: var(--bad); }
+  .th .n { position: absolute; top: -9px; right: -7px; min-width: 26px; height: 26px; border-radius: 13px; background: var(--acc); color: #fff; font-size: 14px; font-weight: 700; display: grid; place-items: center; padding: 0 6px; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+  .th .k { position: absolute; top: -9px; right: -7px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); background: #fff; }
+  .th .pl { position: absolute; left: 4px; top: 4px; width: 26px; height: 26px; border-radius: 50%; background: rgba(255,255,255,.9); border: 1px solid var(--line); font-size: 11px; color: var(--acc); display: grid; place-items: center; padding: 0; }
+  .hint { font-size: 12px; color: var(--dim); }
+  .seq { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px; position: sticky; bottom: 0; box-shadow: 0 -4px 10px rgba(22,60,86,.08); }
+  .seq .h { display: flex; justify-content: space-between; font-size: 14px; color: var(--text); font-weight: 600; }
+  .seq .h span { color: var(--dim); font-weight: 400; }
+  #strip { display: flex; gap: 6px; flex-wrap: wrap; min-height: 30px; max-height: 120px; overflow-y: auto; }
+  #strip .chip { font-size: 12px; padding: 5px 8px; border-radius: 4px; background: var(--acc-soft); color: var(--acc); font-weight: 600; white-space: nowrap; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; display: flex; align-items: center; gap: 4px; }
+  #strip .chip em { font-style: normal; color: var(--dim); font-weight: 400; }
+  #strip .chip.drag { background: var(--acc); color: #fff; cursor: grabbing; } #strip .chip.drag em { color: #fff; }
+  #strip .chip button { background: transparent; color: inherit; padding: 0 2px; font-size: 13px; min-height: 0; }
+  #strip .empty { font-size: 13px; color: var(--mute); }
+  .opt { display: flex; gap: 6px; font-size: 13px; color: var(--dim); align-items: center; flex-wrap: wrap; }
+  .opt button { font-size: 12px; padding: 4px 9px; border-radius: 12px; background: #EDF1F5; color: var(--dim); }
+  .opt button.on { background: var(--acc); color: #fff; }
+  .opt select { font: inherit; font-size: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px; color: var(--text); background: #fff; }
+  .acts { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .acts button { min-height: 44px; background: #EDF1F5; color: var(--text); font-size: 14px; }
+  .acts button.p { background: var(--acc); color: #fff; }
+  .acts button:disabled { opacity: .45; }
+  #msg { font-size: 13px; color: var(--dim); min-height: 18px; }
+  #msg.bad { color: var(--bad); } #msg.warn { color: var(--warn); }
+  .empty2 { padding: 24px 10px; text-align: center; color: var(--dim); font-size: 14px; background: #fff; border: 1px dashed var(--line); border-radius: 6px; }
+  .empty2 a { color: var(--acc); font-weight: 600; }
+</style>
+<link rel="stylesheet" href="giao-dien.css">
+<script src="lib/nhat-ky.js"></script>
+<script src="lib/kho.js"></script>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></i><b>Thu âm</b></div>
+  </header>
+  <nav id="khung"></nav><script src="lib/khung.js"></script>
+  <div class="top"><a id="back" href="./luyen-bai.html">‹ Kho bài</a><h2 id="title">Ghép bài</h2></div>
+  <div class="loc" id="loc"></div>
+  <div class="grid" id="grid"></div>
+  <div class="hint">Chạm một bản thu để thêm vào bản ghép, nó nhận số thứ tự tiếp theo; chạm lại để bỏ. Giữ và kéo trong hàng dưới để đổi thứ tự. Một câu dùng mấy lần cũng được, câu nào không cần thì bỏ qua. Nút ▶ trên mỗi ô để nghe thử ô đó.</div>
+  <div class="seq">
+    <div class="h"><span style="color:var(--text);font-weight:600" id="seqH">Bản ghép · 0 đoạn</span><span id="seqLen"></span></div>
+    <div id="strip"></div>
+    <div class="opt">Kèm: <button id="oNhac" class="on">Nhạc nền của từng đoạn</button><button id="oGiong">Chỉ giọng</button>
+      <span id="oLechW">· Bù trễ giọng <select id="oLech"></select></span></div>
+    <div id="msg"></div>
+    <div class="acts"><button id="xoaHet">Xoá hết</button><button id="ngheThu">▶ Nghe thử</button><button class="p" id="xuat">Lưu & tải xuống</button></div>
+  </div>
+</div>
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const log = m => window.NhatKy && NhatKy.ghi('ghép bài', m);
+const say = (t, k) => { $('msg').textContent = t || ''; $('msg').className = k || ''; };
+const q = new URLSearchParams(location.search);
+const dai = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+const FADE = 0.05;   // mờ dần 50 ms ở mỗi chỗ nối để không nghe tiếng "tách"
+let files = [], songs = [], items = [], seq = [], loc = 'all', kemNhac = true, suaRec = null;
+const songOf = id => songs.find(s => s.id === id);
+// Một ô = một đoạn của một file: { key, f (bản ghi), a, b (giây trong file), cau, kq, song }
+function tachFile(r) {
+  const s = r.bai ? songOf(r.bai) : null, cs = s ? Kho.cacCau(r, s) : [];
+  if (cs.length) return cs.map(c => ({ key: r.id + ':' + c.i, f: r, a: c.a, b: c.b, cau: c.i, kq: Kho.cham(r, s, c.i), song: s }));
+  return [{ key: r.id + ':all', f: r, a: 0, b: r.dur || 0, cau: null, kq: null, song: s }];
+}
+async function nap() {
+  [files, songs] = await Promise.all([Kho.files(), Kho.songs()]);
+  if (q.get('bai')) {
+    const s = songOf(q.get('bai')); if (!s) return say('Không tìm thấy bài này trong Kho.', 'bad');
+    $('title').textContent = 'Ghép bài · ' + s.title; $('back').href = './?bai=' + encodeURIComponent(s.id); $('back').textContent = '‹ Thu âm';
+    const by = Kho.lanThu(files, s);
+    Object.keys(by).map(Number).sort((a, b) => a - b).forEach(i => by[i].forEach(x => {
+      const it = { key: x.r.id + ':' + i, f: x.r, a: x.a, b: x.b, cau: i, kq: x.kq, song: s }; items.push(it); if (x.sao) seq.push(it.key);
+    }));
+  } else if (q.get('sua')) {
+    suaRec = files.find(r => r.id === +q.get('sua'));
+    if (!suaRec || !suaRec.ghep) return say('Không tìm thấy bản ghép này.', 'bad');
+    $('title').textContent = 'Sửa ' + (suaRec.ten || 'bản ghép');
+    const ids = [...new Set(suaRec.ghep.doan.map(d => d.f))];
+    for (const id of ids) { const r = files.find(x => x.id === id); if (r) items.push(...tachFile(r)); }
+    for (const d of suaRec.ghep.doan) {
+      let it = items.find(x => x.f.id === d.f && Math.abs(x.a - d.a) < 0.02 && Math.abs(x.b - d.b) < 0.02);
+      if (!it) { const r = files.find(x => x.id === d.f); if (!r) continue; it = { key: d.f + ':' + d.a.toFixed(2), f: r, a: d.a, b: d.b, cau: d.cau ?? null, kq: null, song: r.bai ? songOf(r.bai) : null }; items.push(it); }
+      seq.push(it.key);
+    }
+    kemNhac = !!suaRec.ghep.kemNhac;
+  } else {
+    let ids = []; try { ids = JSON.parse(sessionStorage.getItem('hh.ghep.chon') || '[]'); } catch (_) {}
+    for (const id of ids) { const r = files.find(x => x.id === id); if (r) items.push(...tachFile(r)); }
+  }
+  // file tải lên chưa biết độ dài: đọc từ file
+  for (const it of items) if (!it.b) { try { const b = await giaiMa(it.f); it.b = b.duration; } catch (_) {} }
+  veLoc(); veGrid(); veSeq(); veOpt();
+  if (!items.length) $('grid').innerHTML = `<div class="empty2" style="grid-column:1/-1">Chưa có bản thu nào để ghép.<br>Vào <a href="./luyen-bai.html">Kho bài</a>, tick chọn các bản thu hoặc file ghi âm rồi bấm <b>Ghép ›</b>. Hoặc mở Thu âm kèm một bài rồi bấm <b>Ghép bài</b>.</div>`;
+}
+function veLoc() {
+  const cs = [...new Set(items.filter(x => x.cau != null).map(x => x.cau))].sort((a, b) => a - b);
+  $('loc').innerHTML = `<button data-l="all" class="${loc === 'all' ? 'on' : ''}">Tất cả (${items.length})</button>` + cs.map(i => `<button data-l="${i}" class="${loc === String(i) ? 'on' : ''}">Câu ${i + 1}</button>`).join('')
+    + (items.some(x => x.cau == null) ? `<button data-l="khac" class="${loc === 'khac' ? 'on' : ''}">File khác</button>` : '');
+  $('loc').hidden = items.length < 2;
+}
+$('loc').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; loc = b.dataset.l; veLoc(); veGrid(); };
+function tenO(it) {
+  if (it.cau != null) { const cung = items.filter(x => x.cau === it.cau && x.song === it.song); return `câu ${it.cau + 1} · lần ${cung.indexOf(it) + 1}`; }
+  return it.f.ten || (it.f.loai === 'ghep' ? 'bản ghép' : 'bản thu');
+}
+function veGrid() {
+  const show = items.filter(x => loc === 'all' || (loc === 'khac' ? x.cau == null : String(x.cau) === loc));
+  $('grid').innerHTML = show.map(it => {
+    const n = seq.filter(k => k === it.key).length ? seq.map((k, j) => k === it.key ? j + 1 : 0).filter(Boolean).join(',') : '';
+    const l = it.cau != null && it.song ? it.song.lines[it.cau] : (it.f.ten || '') + ' · ' + dai(it.b - it.a);
+    const c = it.kq ? it.kq.cent : null;
+    return `<div class="th${n ? ' sel' : ''}" data-k="${esc(it.key)}" role="button" tabindex="0">${n ? `<span class="n">${n}</span>` : '<span class="k"></span>'}<button class="pl" data-pl="${esc(it.key)}" aria-label="Nghe thử">▶</button><canvas data-c="${esc(it.key)}"></canvas><div class="l">${esc(l)}</div><div class="m"><span>${esc(tenO(it))}</span>${c != null ? `<b class="${Kho.mauCent(c)}">${c}¢</b>` : ''}</div></div>`;
+  }).join('');
+  requestAnimationFrame(() => document.querySelectorAll('#grid canvas').forEach(cv => veMini(cv, items.find(x => x.key === cv.dataset.c))));
+}
+function veMini(cv, it) {
+  if (!it) return; const W = cv.clientWidth, H = cv.clientHeight, d = devicePixelRatio || 1; cv.width = W * d; cv.height = H * d;
+  const g = cv.getContext('2d'); g.scale(d, d);
+  const tr = (it.f.caoDo || []).filter(([t]) => t >= it.a && t <= it.b);
+  let ref = [];
+  if (it.song && it.song.caoDo && it.f.nhacTu != null) { const s0 = Kho.giayNhac(it.f, it.a), s1 = Kho.giayNhac(it.f, it.b); ref = it.song.caoDo.filter(([t]) => t >= s0 && t <= s1).map(([t, v]) => [Kho.giayThu(it.f, t), v]); }
+  const all = tr.concat(ref).map(p => p[1]); if (!all.length) { g.fillStyle = '#C9D3DB'; g.fillRect(4, H / 2, W - 8, 2); return; }
+  const mid = ref.length ? ref.map(p => p[1]).sort((a, b) => a - b)[ref.length >> 1] : all.sort((a, b) => a - b)[all.length >> 1];
+  const fold = v => v - 12 * Math.round((v - mid) / 12), lo = mid - 7, hi = mid + 7;
+  const X = t => (t - it.a) / Math.max(0.1, it.b - it.a) * W, Y = v => H - 3 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo) * (H - 6);
+  const ve = (p, col, w) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); let pp = null; for (const [t, v] of p) { if (pp && t - pp[0] < 0.15) g.lineTo(X(t), Y(v)); else g.moveTo(X(t), Y(v)); pp = [t, v]; } g.stroke(); };
+  ve(ref, '#C9D3DB', 4); ve(tr.map(([t, v]) => [t, fold(v)]), '#075784', 1.6);
+}
+$('grid').onclick = e => {
+  const p = e.target.closest('[data-pl]'); if (p) { ngheO(items.find(x => x.key === p.dataset.pl)); return; }
+  const th = e.target.closest('.th'); if (!th) return; const k = th.dataset.k;
+  if (seq.includes(k)) seq = seq.filter(x => x !== k); else seq.push(k);
+  veGrid(); veSeq();
+};
+// Hàng thứ tự: giữ và kéo để đổi chỗ, × để bỏ
+function veSeq() {
+  const S = $('strip');
+  S.innerHTML = seq.length ? seq.map((k, j) => { const it = items.find(x => x.key === k); return `<span class="chip" data-j="${j}">${j + 1} · ${it.cau != null ? 'câu ' + (it.cau + 1) : esc((it.f.ten || 'file').slice(0, 16))} <em>${esc(it.cau != null ? tenO(it).split(' · ')[1] : '')}</em><button data-x="${j}" aria-label="Bỏ">×</button></span>`; }).join('')
+    : '<span class="empty">Chưa chọn đoạn nào.</span>';
+  const tong = seq.reduce((a, k) => { const it = items.find(x => x.key === k); return a + (it ? it.b - it.a : 0); }, 0);
+  $('seqH').textContent = `Bản ghép · ${seq.length} đoạn`; $('seqLen').textContent = seq.length ? 'dài ' + dai(tong) : '';
+  $('ngheThu').disabled = $('xuat').disabled = !seq.length;
+}
+let drag = null;
+$('strip').addEventListener('pointerdown', e => {
+  const c = e.target.closest('.chip'); if (!c || e.target.closest('button')) return;
+  drag = { c, id: e.pointerId, moved: false }; c.setPointerCapture(e.pointerId); c.classList.add('drag');
+});
+$('strip').addEventListener('pointermove', e => {
+  if (!drag || e.pointerId !== drag.id) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY), o = el && el.closest('.chip');
+  if (o && o !== drag.c) { const r = o.getBoundingClientRect(); $('strip').insertBefore(drag.c, e.clientX > r.left + r.width / 2 ? o.nextSibling : o); drag.moved = true; }
+});
+const tha = () => { if (!drag) return; drag.c.classList.remove('drag'); const order = [...$('strip').querySelectorAll('.chip')].map(c => seq[+c.dataset.j]); drag = null; seq = order; veSeq(); veGrid(); };
+$('strip').addEventListener('pointerup', tha); $('strip').addEventListener('pointercancel', tha);
+$('strip').addEventListener('click', e => { const x = e.target.closest('[data-x]'); if (!x) return; seq.splice(+x.dataset.x, 1); veSeq(); veGrid(); });
+$('xoaHet').onclick = () => { if (seq.length && confirm('Bỏ hết các đoạn đã chọn?')) { seq = []; veSeq(); veGrid(); } };
+// Tuỳ chọn
+const LECH = [-300, -240, -180, -120, -80, -40, 0, 40, 80, 120, 180, 240, 300];
+$('oLech').innerHTML = LECH.map(v => `<option value="${v}">${v > 0 ? '+' : ''}${v} ms</option>`).join('');
+$('oLech').value = String(Kho.ls.get('hh.ghep.lech', 0));
+$('oLech').onchange = () => Kho.ls.set('hh.ghep.lech', +$('oLech').value);
+$('oLech').title = 'Tai nghe và mic làm giọng trong bản thu trễ hơn nhạc một chút. Nghe thử thấy giọng chậm hơn nhạc thì chọn số âm (kéo giọng lên sớm hơn).';
+function veOpt() { $('oNhac').classList.toggle('on', kemNhac); $('oGiong').classList.toggle('on', !kemNhac); $('oLechW').hidden = !kemNhac; }
+$('oNhac').onclick = () => { kemNhac = true; veOpt(); }; $('oGiong').onclick = () => { kemNhac = false; veOpt(); };
+// Giải mã và trộn
+let ac = null; const AC = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
+const giaiCache = new Map();
+function giaiMa(r) { const k = 'f' + r.id; if (!giaiCache.has(k)) giaiCache.set(k, r.data.slice(0).byteLength ? AC().decodeAudioData(r.data.slice(0)) : Promise.reject(new Error('file rỗng'))); return giaiCache.get(k); }
+function giaiNhac(s) { const k = 's' + s.id; if (!giaiCache.has(k)) giaiCache.set(k, (s.nhacNen || s.audio).arrayBuffer().then(b => AC().decodeAudioData(b))); return giaiCache.get(k); }
+async function tron() {
+  const ds = seq.map(k => items.find(x => x.key === k)).filter(Boolean); if (!ds.length) return null;
+  say('Đang đọc các file…');
+  const SR = 44100, tong = ds.reduce((a, it) => a + (it.b - it.a), 0), lech = +$('oLech').value / 1000;
+  const off = new OfflineAudioContext(2, Math.ceil(tong * SR) + SR / 10, SR);
+  let T = 0, boNhac = 0;
+  for (const it of ds) {
+    const d = it.b - it.a, vb = await giaiMa(it.f);
+    const env = (gain) => { const g = off.createGain(); g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(gain, T + FADE); g.gain.setValueAtTime(gain, Math.max(T + FADE, T + d - FADE)); g.gain.linearRampToValueAtTime(0, T + d); g.connect(off.destination); return g; };
+    const v = off.createBufferSource(); v.buffer = vb; v.connect(env(1));
+    // bù trễ: lấy giọng sớm hơn/muộn hơn trong bản thu cho khớp nhạc
+    const va = Math.max(0, it.a - (kemNhac ? lech : 0)); v.start(T, va, Math.min(d, vb.duration - va));
+    if (kemNhac && it.song && it.f.nhacTu != null) {
+      if ((it.f.tocDo || 1) !== 1) boNhac++;
+      else { const mb = await giaiNhac(it.song), s0 = Kho.giayNhac(it.f, it.a); if (s0 < mb.duration) { const m = off.createBufferSource(); m.buffer = mb; m.connect(env(0.6)); m.start(T, Math.max(0, s0), d); } }
+    }
+    T += d;
+  }
+  say('Đang trộn…');
+  const buf = await off.startRendering();
+  say(boNhac ? `${boNhac} đoạn thu ở tốc độ chậm nên không kèm nhạc nền (nhạc sẽ lệch nhịp).` : '', boNhac ? 'warn' : '');
+  return { buf, ds, tong };
+}
+let phat = null;
+$('ngheThu').onclick = async () => {
+  if (phat) { phat.stop(); phat = null; $('ngheThu').textContent = '▶ Nghe thử'; return; }
+  try {
+    const r = await tron(); if (!r) return;
+    const c = AC(); await c.resume(); phat = c.createBufferSource(); phat.buffer = r.buf; phat.connect(c.destination);
+    phat.onended = () => { phat = null; $('ngheThu').textContent = '▶ Nghe thử'; }; phat.start(); $('ngheThu').textContent = '■ Dừng';
+  } catch (e) { say('Không trộn được: ' + (e.message || e), 'bad'); log('Lỗi trộn: ' + e.message); }
+};
+$('xuat').onclick = async () => {
+  $('xuat').disabled = true;
+  try {
+    const r = await tron(); if (!r) return;
+    const blob = Kho.wav(r.buf), bais = [...new Set(r.ds.map(it => it.f.bai).filter(Boolean))], motBai = bais.length === 1 && r.ds.every(it => it.f.bai === bais[0]) ? bais[0] : null;
+    const s = motBai ? songOf(motBai) : null, d = new Date();
+    const rec = Object.assign(suaRec || { id: Date.now() }, {
+      loai: 'ghep', type: 'audio/wav', data: await blob.arrayBuffer(), dur: +r.tong.toFixed(1), bai: motBai || undefined,
+      ten: (suaRec && suaRec.ten) || `${s ? s.title.replace(/[\\/:*?"<>|]+/g, '_') + ' - ' : ''}ghep ${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}.wav`,
+      ghep: { doan: r.ds.map(it => ({ f: it.f.id, a: +it.a.toFixed(3), b: +it.b.toFixed(3), cau: it.cau })), kemNhac, lech: +$('oLech').value }
+    });
+    if (!suaRec) delete rec.thuMuc;   // tự vào <bài>/Bản ghép hoặc Ghép chung
+    await Kho.luu(rec); suaRec = rec; Kho.xinGiuLau();
+    await Kho.taiXuong(rec.ten, blob); await Kho.daTai([rec]);
+    say(`Đã lưu vào Kho bài › ${Kho.tenThuMuc(Kho.thuMuc(rec), songs)} và tải xuống (${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB, WAV).`);
+    log(`Ghép ${r.ds.length} đoạn, ${r.tong.toFixed(1)} s, kèm nhạc: ${kemNhac}`);
+  } catch (e) { say('Không lưu được: ' + (e.message || e), 'bad'); }
+  finally { $('xuat').disabled = !seq.length; }
+};
+// Nghe một ô
+let oEl = null, oT = 0;
+function ngheO(it) {
+  if (!it) return; if (oEl) { oEl.pause(); clearInterval(oT); }
+  oEl = new Audio(URL.createObjectURL(Kho.blob(it.f)));
+  oEl.onloadedmetadata = () => { oEl.currentTime = it.a; oEl.play(); oT = setInterval(() => { if (oEl.currentTime >= it.b) { oEl.pause(); clearInterval(oT); } }, 40); };
+}
+nap().catch(e => say('Không đọc được Kho: ' + (e.message || e), 'bad'));
+}
+</script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 // Cách chạy: deno run --allow-net=127.0.0.1:17890 --allow-run=<yt-dlp> --allow-read=<thư mục lưu> --allow-write=<thư mục lưu> helper.js <yt-dlp> <deno> <thư mục lưu>
 // Tải nội dung từ YouTube có thể trái điều khoản của YouTube: người dùng tự chịu trách nhiệm.
 const [YTDLP, DENO, OUT] = Deno.args;
-const PORT = 17890, VERSION = 2;
+const PORT = 17890, VERSION = 3;   // 3: thêm /tim (tìm trên YouTube bằng từ khoá, qua yt-dlp)
 const ORIGINS = /^(https:\/\/channghia\.github\.io|https:\/\/raw\.githack\.com|https:\/\/rawcdn\.githack\.com|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 const LINK = /^https?:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//i;
 let busy = false;
@@ -20,6 +20,17 @@ function cors(req) {
   return h;
 }
 const json = (req, code, obj) => { const h = cors(req); h.set('Content-Type', 'application/json; charset=utf-8'); return new Response(JSON.stringify(obj), { status: code, headers: h }); };
+
+// Tìm trên YouTube bằng từ khoá: yt-dlp "ytsearchN:từ khoá", chỉ lấy danh sách (không tải gì).
+async function tim(tu) {
+  const p = await new Deno.Command(YTDLP, {
+    args: ['--js-runtimes', 'deno:' + DENO, '--flat-playlist', '--dump-single-json', '--no-warnings', '--', 'ytsearch12:' + tu],
+    stdout: 'piped', stderr: 'piped',
+  }).output();
+  if (!p.success) { const err = new TextDecoder().decode(p.stderr); throw new Error((err.split(/\r?\n/).filter(l => /ERROR/.test(l)).pop() || 'không rõ lỗi').replace(/^ERROR:\s*/, '')); }
+  const j = JSON.parse(new TextDecoder().decode(p.stdout));
+  return (j.entries || []).filter(e => e && e.id).map(e => ({ id: e.id, title: e.title || '', kenh: e.channel || e.uploader || '', dai: e.duration || null, url: 'https://www.youtube.com/watch?v=' + e.id }));
+}
 
 async function tai(url) {
   await Deno.mkdir(OUT, { recursive: true });
@@ -44,6 +55,13 @@ Deno.serve({ hostname: '127.0.0.1', port: PORT, onListen: () => console.log('Tr�
   if (u.pathname === '/ping') return json(req, 200, { ok: true, app: 'hochat-tai-bai', version: VERSION, busy });
   // Gỡ cài đặt gọi /tat từ máy (không có Origin) để tắt trình trợ giúp
   if (u.pathname === '/tat' && req.method === 'POST' && !req.headers.get('Origin')) { setTimeout(() => Deno.exit(0), 100); return json(req, 200, { ok: true }); }
+  if (u.pathname === '/tim' && req.method === 'GET') {
+    if (!ORIGINS.test(req.headers.get('Origin') || '')) return json(req, 403, { error: 'Trang này không được dùng trình trợ giúp.' });
+    const tu = String(u.searchParams.get('q') || '').trim().slice(0, 120);
+    if (!tu) return json(req, 400, { error: 'Nhập từ khoá.' });
+    try { console.log('Tìm: ' + tu); return json(req, 200, { ketQua: await tim(tu) }); }
+    catch (e) { return json(req, 500, { error: 'Không tìm được: ' + e.message }); }
+  }
   if (u.pathname !== '/tai' || req.method !== 'POST') return json(req, 404, { error: 'Không có' });
   if (!ORIGINS.test(req.headers.get('Origin') || '')) return json(req, 403, { error: 'Trang này không được dùng trình trợ giúp.' });
   let url = '';

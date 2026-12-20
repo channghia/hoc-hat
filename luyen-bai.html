@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Luyện bài hát</title>
+<title>Kho bài · Học hát</title>
 <script src="lib/khoa-dien-thoai.js"></script><!-- khóa tạm trên điện thoại, xoá dòng này để gỡ -->
 <style>
   :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; color-scheme: dark; }
@@ -60,6 +60,7 @@
   .ctl.on { background: var(--acc); color: #0c1512; border-color: var(--acc); }
   .ctl.rec { background: var(--bad); color: #fff; border-color: var(--bad); }
   .ctl:disabled { opacity: .35; }
+  .ctl[hidden] { display: none; }
   #play { flex: 0 0 64px; min-height: 64px; border-radius: 50%; background: var(--acc); color: #0c1512; display: grid; place-items: center; }
   #play svg { width: 30px; height: 30px; }
   #hint { font-size: 13px; color: var(--dim); text-align: center; min-height: 18px; }
@@ -99,20 +100,63 @@
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
+<script src="lib/kho.js"></script>
+<style>
+  /* Kho bài dạng thư mục */
+  #lib { overflow-y: auto; }
+  .kbar { display: flex; gap: 8px; flex-wrap: wrap; }
+  .kbar button { flex: 1 1 auto; min-height: 44px; padding: 0 12px; background: var(--card); border: 1px solid var(--line); color: var(--text); font-size: 14px; border-radius: 6px; }
+  .kbar button.p { background: var(--acc); color: #fff; border-color: var(--acc); }
+  .kpath { font-size: 14px; color: var(--dim); display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .kpath a { color: var(--acc); font-weight: 600; cursor: pointer; } .kpath b { color: var(--text); }
+  .klist { background: var(--card); border: 1px solid var(--line); border-radius: 6px; flex: 0 0 auto; }
+  .krow { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-bottom: 1px solid #EDF1F5; cursor: pointer; }
+  .krow:last-child { border-bottom: 0; }
+  .krow.on { background: var(--acc-soft); }
+  .krow .ic { width: 34px; height: 34px; border-radius: 6px; display: grid; place-items: center; font-size: 17px; flex: 0 0 34px; background: var(--acc-soft); }
+  .krow .ic.f { background: #FCF4DF; } .krow .ic.r { background: #FDECEA; } .krow .ic.m { background: #EEF8F2; }
+  .krow .nm { flex: 1; font-size: 15px; color: var(--text); overflow-wrap: anywhere; } .krow .nm small { display: block; font-size: 12px; color: var(--dim); }
+  .krow .gt { color: var(--mute); font-size: 20px; }
+  .krow .cb { width: 24px; height: 24px; border: 2px solid var(--line); border-radius: 4px; flex: 0 0 24px; background: #fff; padding: 0; display: grid; place-items: center; color: #fff; font-size: 14px; }
+  .krow.on .cb { background: var(--acc); border-color: var(--acc); }
+  .krow .dl { background: transparent; color: var(--acc); font-size: 18px; min-height: 38px; padding: 0 6px; }
+  .krow .pl { background: #EDF1F5; color: var(--text); font-size: 13px; min-height: 34px; padding: 0 10px; }
+  .krow .pl.on { background: var(--acc); color: #fff; }
+  .ksec { font-size: 12px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; margin: 2px 2px -4px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .ksec button { text-transform: none; letter-spacing: 0; background: transparent; color: var(--acc); font-size: 13px; min-height: 30px; padding: 0 4px; }
+  .kuse { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .kuse button { min-height: 52px; background: var(--acc); color: #fff; font-size: 15px; border-radius: 6px; }
+  .kuse button.b2 { background: var(--acc-soft); color: var(--acc); }
+  .kmore { display: flex; gap: 6px; flex-wrap: wrap; }
+  .kmore button { background: #EDF1F5; color: var(--text); font-size: 13px; min-height: 36px; padding: 0 12px; border-radius: 6px; }
+  .kmore button.del { color: var(--bad); }
+  #khoSel { position: sticky; bottom: 0; background: var(--navy); color: #fff; border-radius: 6px; padding: 8px 10px; display: flex; align-items: center; gap: 6px; font-size: 14px; flex-wrap: wrap; }
+  #khoSel[hidden] { display: none; }
+  #khoSel b { flex: 0 0 auto; white-space: nowrap; margin-right: 2px; } #khoSel button { flex: 1 1 auto; white-space: nowrap; background: rgba(255,255,255,.15); color: #fff; min-height: 38px; padding: 0 10px; font-size: 14px; border-radius: 6px; }
+  #khoSel button.p { background: #fff; color: var(--navy); }
+  #khoBao { background: var(--warn-soft); color: var(--warn); border: 1px solid #EBD9A8; border-radius: 6px; padding: 10px; font-size: 14px; display: flex; flex-direction: column; gap: 8px; }
+  #khoBao[hidden] { display: none; }
+  #khoBao .r2 { display: flex; gap: 8px; flex-wrap: wrap; }
+  #khoBao button { background: var(--warn); color: #fff; min-height: 36px; padding: 0 12px; font-size: 14px; border-radius: 6px; }
+  #khoBao button.g { background: transparent; color: var(--warn); border: 1px solid var(--warn); }
+  .knote { font-size: 12px; color: var(--dim); }
+  .kempty { padding: 16px; text-align: center; color: var(--dim); font-size: 14px; }
+</style>
 </head>
 <body>
 
-<!-- Thư viện bài -->
+<!-- Kho bài: thư mục -->
 <section class="view" id="lib">
   <header>
-    <b>Bài hát</b>
+    <b>Kho bài</b>
   </header>
   <nav id="khung"></nav><script src="lib/khung.js"></script>
-  <div id="songs"></div>
-  <button class="primary" id="mp3Btn" style="font-weight:700">+ Thêm bài từ file nhạc</button>
+  <div id="khoBao" hidden></div>
+  <div id="khoNoi"></div>
   <input type="file" id="mp3File" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov" hidden>
-  <div class="row phu"><a href="./tach-bai.html">Tùy chọn tách, link YouTube</a><button id="addBtn">Tự dán lời</button><button id="impBtn">Nhập bài</button></div>
+  <input type="file" id="upFile" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov,.aac" multiple hidden>
   <input type="file" id="impFile" hidden>
+  <div id="khoSel" hidden><b id="khoSelN"></b><button data-s="tai">⬇ Tải xuống</button><button data-s="chuyen">Chuyển tới…</button><button data-s="xoa">Xoá</button><button class="p" data-s="ghep">Ghép ›</button></div>
 </section>
 
 <!-- Thêm bài -->
@@ -141,7 +185,7 @@
   <div id="bar">
     <div id="opts">
       <button id="srcBtn" hidden>Nghe: bài gốc</button>
-      <button id="modeBtn">Thu: nghe xong rồi hát</button>
+      <button id="modeBtn" hidden>Thu: nghe xong rồi hát</button>
       <button id="nudgeL" hidden>Đầu câu −0,2s</button>
       <button id="nudgeR" hidden>+0,2s</button>
     </div>
@@ -151,8 +195,8 @@
       <button class="ctl" id="speed"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 18a8 8 0 1 1 16 0"/><path d="M12 18l4-6"/></svg><span>1×</span></button>
       <button class="ctl" id="loop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg><span>Lặp câu</span></button>
       <button id="play" aria-label="Phát"></button>
-      <button class="ctl" id="rec"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Hát theo</span></button>
-      <button class="ctl" id="cmp" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h3l2-5 3 10 3-8 2 3h5"/></svg><span>Xen kẽ</span></button>
+      <button class="ctl" id="rec" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Hát theo</span></button>
+      <button class="ctl" id="cmp" disabled hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 12h3l2-5 3 10 3-8 2 3h5"/></svg><span>Xen kẽ</span></button>
     </div>
   </div>
 </section>
@@ -263,23 +307,9 @@ function parseLyrics(text) {
   return { lines, times, pa };
 }
 
-/* ---------- Thư viện ---------- */
-async function showLib() {
-  stopAll();
-  show('lib');
-  const all = (await dbAll()).sort((a, b) => b.created - a.created);
-  $('songs').innerHTML = all.length ? all.map(s => `<div class="song" data-id="${s.id}"><div class="nm">${esc(s.title)}<small>${{ vi: 'Tiếng Việt', zh: 'Tiếng Trung', ja: 'Tiếng Nhật', ko: 'Tiếng Hàn', en: 'Tiếng Anh' }[s.lang] || 'Chưa rõ tiếng'} · ${s.lines.length} câu · ${s.times.filter(t => t != null).length ? 'đã căn câu' : 'chưa căn câu'}${s.caoDo && s.caoDo.length ? ' · có cao độ ca sĩ' : ''}</small></div><button class="del">Xoá</button></div>`).join('')
-    : '<div class="empty">Chưa có bài nào.<br>Bấm <b>Thêm bài từ file nhạc</b>: app tự tách giọng ca sĩ, chép lời, dò cao độ rồi mở trang Hát theo.</div>';
-}
+function moThemTay() { $('fFile').value = ''; $('fVoc').value = ''; $('fTitle').value = ''; $('fLyr').value = ''; $('fTr').value = ''; show('add'); }
 function show(id) { for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== id; }
-$('songs').onclick = async e => {
-  const el = e.target.closest('.song'); if (!el) return;
-  if (e.target.closest('.del')) { if (confirmDel(el)) { await dbDel(el.dataset.id); showLib(); } return; }
-  openSong(el.dataset.id);
-};
-function confirmDel(el) { const b = el.querySelector('.del'); if (b.dataset.armed) return true; b.dataset.armed = 1; b.textContent = 'Chắc chắn xoá?'; b.style.color = 'var(--bad)'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Xoá'; b.style.color = ''; }, 3000); return false; }
-$('addBtn').onclick = () => { $('fFile').value = ''; $('fVoc').value = ''; $('fTitle').value = ''; $('fLyr').value = ''; $('fTr').value = ''; show('add'); };
-$('addBack').onclick = showLib;
+$('addBack').onclick = () => showLib();
 $('fFile').onchange = () => { const f = $('fFile').files[0]; if (f && !$('fTitle').value) $('fTitle').value = f.name.replace(/\.[^.]+$/, ''); };
 $('addSave').onclick = async () => {
   const f = $('fFile').files[0], { lines, times, pa } = parseLyrics($('fLyr').value);
@@ -294,6 +324,275 @@ $('addSave').onclick = async () => {
 };
 function alertIn(view, msg) { const b = $('addSave'); const t = b.textContent; b.textContent = msg; b.style.background = 'var(--warn)'; setTimeout(() => { b.textContent = t; b.style.background = ''; }, 2200); }
 
+/* ---------- Kho bài: thư mục ---------- */
+// Vị trí đang mở (cur): '' = ngoài cùng; 'bai:<id>' = thư mục một bài; còn lại là khoá thư mục chứa file
+// ('tu-do', 'tai-len', 'ghep-chung', 'bai:<id>/thu|tai|ghep', 'tm:<id>'). Logic thư mục ở lib/kho.js.
+let cur = '', khoFiles = [], khoSongs = [], chon = new Set(), xepCau = true, ngheEl = null, ngheId = null;
+const ICON = { thu: ['🎙', 'r'], tai: ['⬆', ''], ghep: ['🔗', 'm'] };
+const pad2 = n => String(n).padStart(2, '0');
+const ngay = t => { const d = new Date(t); return `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+const dai = sec => sec == null ? '' : Math.floor(sec / 60) + ':' + pad2(Math.round(sec % 60));
+async function showLib(to) {
+  stopAll(); show('lib');
+  if (to != null) cur = to;
+  chon.clear();
+  try { [khoFiles, khoSongs] = await Promise.all([Kho.files(), Kho.songs()]); } catch (e) { khoFiles = []; khoSongs = []; }
+  const q = new URLSearchParams(location.search); if (cur) q.set('thu-muc', cur); else q.delete('thu-muc');
+  history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
+  if (cur) Kho.dung(cur.split('/')[0]);
+  veKho(); canhBao();
+}
+const trongThuMuc = tm => khoFiles.filter(r => Kho.thuMuc(r) === tm);
+const songOf = id => khoSongs.find(x => x.id === id);
+function veKho() {
+  const N = $('khoNoi'), b = Kho.baiCuaThuMuc(cur), baiRoot = /^bai:[^/]+$/.test(cur) ? cur.slice(4) : null;
+  let h = '';
+  if (!cur) h = veGoc();
+  else if (baiRoot) h = veBai(songOf(baiRoot));
+  else h = veFiles(cur, b ? songOf(b) : null);
+  N.innerHTML = h; veChon();
+}
+function rowDir(key, ic, ten, sub) { return `<div class="krow" data-mo="${esc(key)}"><div class="ic ${ic}">${ic === 'f' ? '📁' : ic}</div><div class="nm">${esc(ten)}<small>${esc(sub)}</small></div><span class="gt">›</span></div>`; }
+function veGoc() {
+  const tm = Kho.thuMucRieng(), dem = k => trongThuMuc(k).length;
+  const ds = khoSongs.map(s => ({ key: 'bai:' + s.id, ten: s.title, t: Kho.lanDung('bai:' + s.id) || s.created || 0, sub: tomTatBai(s) }))
+    .concat(tm.map(x => ({ key: 'tm:' + x.id, ten: x.ten, t: Kho.lanDung('tm:' + x.id) || x.t, sub: `thư mục của bạn · ${dem('tm:' + x.id)} file` })));
+  const az = Kho.ls.get('hh.kho.az', false);
+  ds.sort((a, c) => az ? a.ten.localeCompare(c.ten, 'vi') : c.t - a.t);
+  return `<div class="kbar"><button class="p" data-k="them">+ Thêm bài</button><button data-k="up">⬆ Tải file lên</button><button data-k="tm">+ Thư mục</button></div>
+    <div class="ksec">Kho bài · ${khoSongs.length} bài, ${khoFiles.length} file <button data-k="az">${az ? 'Xếp: A → Z' : 'Xếp: mới dùng gần nhất'}</button></div>
+    <div class="klist">${Kho.CO_DINH.map(([k, t, sub]) => rowDir(k, 'f', t, `${sub} · ${dem(k)} file`)).join('')}${ds.map(d => rowDir(d.key, 'f', d.ten, d.sub)).join('')}</div>
+    ${!khoSongs.length ? '<div class="knote">Chưa có bài nào. Bấm <b>+ Thêm bài</b>: chọn file nhạc hoặc dán link YouTube, app tự tách giọng ca sĩ, chép lời, dò cao độ và tạo thư mục cho bài.</div>' : ''}
+    ${veNoiMay()}`;
+}
+function tomTatBai(s) {
+  const n = khoFiles.filter(r => r.bai === s.id), thu = n.filter(r => r.loai !== 'tai' && r.loai !== 'ghep').length, gh = n.filter(r => r.loai === 'ghep').length;
+  const thieu = [!(s.times || []).some(t => t != null) && 'lời chưa căn câu', !s.nhacNen && 'chưa tách nhạc nền', !(s.caoDo && s.caoDo.length) && 'chưa có cao độ ca sĩ'].filter(Boolean);
+  return (thieu.length ? 'thiếu: ' + thieu.join(', ') : 'nguyên liệu đủ') + ` · ${thu} bản thu${gh ? ' · ' + gh + ' bản ghép' : ''}`;
+}
+function veBai(s) {
+  if (!s) return `<div class="kpath"><a data-mo="">‹ Kho bài</a></div><div class="kempty">Bài này không còn trong máy.</div>`;
+  const dl = (k, ic, ten, sub, ok) => `<div class="krow" ${ok ? `data-nl="${k}"` : ''}><div class="ic">${ic}</div><div class="nm">${ten}<small>${sub}</small></div>${ok ? '<button class="pl" data-nghe-nl="' + k + '">Nghe</button><button class="dl" data-tai-nl="' + k + '" aria-label="Tải xuống">⬇</button>' : ''}</div>`;
+  const dc = (s.times || []).filter(t => t != null).length;
+  return `<div class="kpath"><a data-mo="">‹ Kho bài</a> / <b>${esc(s.title)}</b></div>
+    <div class="kuse"><button data-k="thuam">🎙 Thu âm bài này</button><button class="b2" data-k="phatam">🗣 Luyện phát âm</button></div>
+    <div class="ksec">Nguyên liệu</div>
+    <div class="klist">
+      ${dl('audio', '🎵', 'Bài gốc', 'file đã nạp', !!s.audio)}
+      ${dl('nhacNen', '🎹', 'Nhạc nền (đã tách giọng)', s.nhacNen ? 'dùng khi thu âm' : 'chưa có: tách bài để có nhạc nền', !!s.nhacNen)}
+      ${dl('vocal', '🎤', 'Giọng ca sĩ (đã tách)', s.vocal ? (s.caoDo && s.caoDo.length ? 'có đường cao độ để so khi thu' : 'chưa có đường cao độ') : 'chưa có', !!s.vocal)}
+      <div class="krow" data-k="loi"><div class="ic">📝</div><div class="nm">Lời bài<small>${s.lines.length} câu · ${dc === s.lines.length ? 'đã căn theo nhạc' : `đã căn ${dc}/${s.lines.length} câu`} · chạm để xem, sửa, căn câu</small></div><span class="gt">›</span></div>
+    </div>
+    <div class="ksec">Thư mục của bài</div>
+    <div class="klist">${Kho.CON_BAI.map(([k, t]) => rowDir(`bai:${s.id}/${k}`, 'f', t, `${trongThuMuc(`bai:${s.id}/${k}`).length} file`)).join('')}</div>
+    <div class="kmore"><button data-k="tachgiong">Tách lại giọng ca sĩ</button><button data-k="ganvoc">Gắn giọng ca sĩ tách sẵn</button><button data-k="xuat">Xuất bài (.hochat)</button><button data-k="doiten">Đổi tên</button><button class="del" data-k="xoabai">Xoá bài</button></div>`;
+}
+function veFiles(tm, s) {
+  const b = Kho.baiCuaThuMuc(tm), cd = Kho.CO_DINH.find(x => x[0] === tm), rieng = Kho.thuMucRieng().find(x => 'tm:' + x.id === tm);
+  const ten = cd ? cd[1] : rieng ? rieng.ten : Kho.CON_BAI.find(x => tm.endsWith('/' + x[0]))[1];
+  let fs = trongThuMuc(tm), by = null;
+  if (s && tm.endsWith('/thu')) {
+    by = Kho.lanThu(khoFiles, s);
+    if (xepCau) { const dau = r => { const c = Kho.cacCau(r, s); return c.length ? c[0].i : 1e9; }; fs.sort((x, y) => dau(x) - dau(y) || y.id - x.id); }
+    else fs.sort((x, y) => y.id - x.id);
+  } else fs.sort((x, y) => y.id - x.id);
+  const path = `<div class="kpath"><a data-mo="">‹ Kho bài</a>${b ? ` / <a data-mo="bai:${esc(b)}">${esc(s ? s.title : 'Bài đã xoá')}</a>` : ''} / <b>${esc(ten)}</b></div>`;
+  const nhan = tm === 'tai-len' || tm.startsWith('tm:') || tm.endsWith('/tai');
+  const bar = `<div class="kbar">${nhan || tm.endsWith('/thu') ? '<button data-k="up">⬆ Tải file lên</button>' : ''}${fs.length ? '<button data-k="zip">⬇ Tải cả thư mục (.zip)</button>' : ''}${rieng ? '<button data-k="doitentm">Đổi tên</button><button data-k="xoatm">Xoá thư mục</button>' : ''}</div>`;
+  const sec = s && tm.endsWith('/thu') ? `<div class="ksec">${fs.length} bản thu <button data-k="xep">${xepCau ? 'Xếp theo câu ▾' : 'Xếp theo thời gian ▾'}</button></div>` : '';
+  const rows = fs.map(r => rowFile(r, s, by)).join('');
+  return path + bar + sec + `<div class="klist">${rows || `<div class="kempty">${tm.endsWith('/thu') ? 'Chưa có bản thu. Bấm “Thu âm bài này” ở thư mục bài.' : tm.endsWith('ghep') ? 'Chưa có bản ghép. Chọn các bản thu rồi bấm Ghép.' : 'Thư mục trống.'}</div>`}</div>`
+    + (tm.endsWith('/thu') ? '<div class="knote">Tải file lên ở đây sẽ vào thư mục “Tải lên” của bài (Bản thu chỉ chứa bản thu trong Thu âm).</div>' : '');
+}
+function rowFile(r, s, by) {
+  const [ic, cls] = ICON[r.loai || 'thu'] || ICON.thu, song = s || (r.bai ? songOf(r.bai) : null);
+  let ten = r.ten || '', sub = [];
+  if (r.loai === 'ghep') { ten = ten || 'Bản ghép ' + ngay(r.id); sub.push(dai(r.dur), (r.ghep && r.ghep.doan ? r.ghep.doan.length + ' đoạn' : ''), r.ghep && r.ghep.kemNhac ? 'kèm nhạc nền' : 'chỉ giọng', 'chạm Sửa để đổi thứ tự'); }
+  else if (r.loai === 'tai') { sub.push('bạn tải lên ' + ngay(r.id), dai(r.dur)); }
+  else if (song && r.bai === song.id) {
+    const cs = Kho.cacCau(r, song), sao = by ? cs.filter(c => by[c.i] && by[c.i].sao && by[c.i].sao.r === r).map(c => c.i + 1) : [];
+    if (r.cau != null) { const k = Kho.cham(r, song, r.cau); ten = `Câu ${r.cau + 1} · ${ngay(r.id)}${sao.length ? ' ⭐' : ''}`; sub.push('“' + song.lines[r.cau] + '”', k ? `lệch TB ${k.cent} cent` : ''); }
+    else { ten = `Thu liền · ${ngay(r.id)}`; sub.push(cs.length ? `câu ${cs[0].i + 1}–${cs[cs.length - 1].i + 1}` : 'chưa phủ trọn câu nào', dai(r.dur), sao.length ? '⭐ ở câu ' + sao.join(', ') : ''); }
+  } else { ten = ten || 'Bản thu ' + ngay(r.id); sub.push(dai(r.dur)); }
+  if (r.thuMuc && r.thuMuc.startsWith('tm:') && song) sub.push('bài: ' + song.title);
+  if (r.taiXuong) sub.push('đã tải xuống');
+  return `<div class="krow${chon.has(r.id) ? ' on' : ''}" data-f="${r.id}"><button class="cb" data-cb="${r.id}" aria-label="Chọn">${chon.has(r.id) ? '✓' : ''}</button><div class="ic ${cls}">${ic}</div><div class="nm">${esc(ten)}<small>${esc(sub.filter(Boolean).join(' · '))}</small></div>${r.loai === 'ghep' ? `<button class="pl" data-sua="${r.id}">Sửa</button>` : ''}<button class="pl${ngheId === r.id ? ' on' : ''}" data-nghe="${r.id}">${ngheId === r.id ? 'Dừng' : 'Nghe'}</button><button class="dl" data-tai="${r.id}" aria-label="Tải xuống">⬇</button></div>`;
+}
+function veChon() { $('khoSel').hidden = !chon.size; $('khoSelN').textContent = chon.size + ' file'; }
+// Nghe ngay trong Kho
+function nghe(key, blob) {
+  if (ngheEl) { ngheEl.pause(); URL.revokeObjectURL(ngheEl.src); }
+  if (ngheId === key) { ngheEl = null; ngheId = null; veKho(); return; }
+  ngheEl = new Audio(URL.createObjectURL(blob)); ngheId = key;
+  ngheEl.onended = () => { ngheId = null; veKho(); };
+  ngheEl.play().catch(e => alert('Không phát được: ' + e.message)); veKho();
+}
+$('khoNoi').onclick = async e => {
+  const t = e.target, g = sel => t.closest(sel);
+  if (g('[data-cb]')) { const id = +g('[data-cb]').dataset.cb; chon.has(id) ? chon.delete(id) : chon.add(id); veKho(); return; }
+  if (g('[data-nghe]')) { const r = khoFiles.find(x => x.id === +g('[data-nghe]').dataset.nghe); if (r) nghe(r.id, Kho.blob(r)); return; }
+  if (g('[data-tai]')) { const r = khoFiles.find(x => x.id === +g('[data-tai]').dataset.tai); if (r) { await Kho.taiXuong(Kho.tenFile(r, r.bai ? songOf(r.bai) : null), Kho.blob(r)); await Kho.daTai([r]); } return; }
+  if (g('[data-sua]')) { location.href = './ghep.html?sua=' + g('[data-sua]').dataset.sua; return; }
+  const bs = /^bai:[^/]+$/.test(cur) ? songOf(cur.slice(4)) : null;
+  if (g('[data-nghe-nl]') && bs) { const k = g('[data-nghe-nl]').dataset.ngheNl; nghe('nl:' + k, bs[k]); return; }
+  if (g('[data-tai-nl]') && bs) { const k = g('[data-tai-nl]').dataset.taiNl, nm = { audio: 'bai goc', nhacNen: 'nhac nen', vocal: 'giong ca si' }[k], f = bs[k];
+    const ext = (f.name && /\.[^.]+$/.exec(f.name)) ? /\.[^.]+$/.exec(f.name)[0] : /wav/.test(f.type) ? '.wav' : /mpeg/.test(f.type) ? '.mp3' : '.m4a';
+    Kho.taiXuong(`${bs.title.replace(/[\\/:*?"<>|]+/g, '_')} - ${nm}${ext}`, f); return; }
+  if (g('[data-mo]')) { cur = g('[data-mo]').dataset.mo; chon.clear(); showLib(); return; }
+  if (g('[data-f]') && !g('button')) { const id = +g('[data-f]').dataset.f; chon.has(id) ? chon.delete(id) : chon.add(id); veKho(); return; }
+  const k = g('[data-k]') && g('[data-k]').dataset.k; if (!k) return;
+  if (k === 'them') openSheet(`<div style="font-weight:700;font-size:17px">Thêm bài vào Kho</div><div class="menu">
+      <button data-a="themfile">Chọn file nhạc trong máy<small>mp3, m4a, mp4, video… App tự tách giọng ca sĩ, chép lời, dò cao độ, rồi tạo thư mục cho bài.</small></button>
+      <button data-a="themyt">Tìm trên YouTube hoặc dán link<small>Cần trình trợ giúp chạy trên máy tính (cài một lần). Chọn bài là app tải và tách luôn.</small></button>
+      <button data-a="themtay">Tự dán lời và chọn file<small>Khi đã có sẵn lời (có thể dạng LRC có mốc thời gian).</small></button>
+      <button data-a="nhap">Nhập bài từ file .hochat<small>File xuất từ máy khác (ví dụ chuyển từ máy tính sang iPhone).</small></button>
+    </div><button class="ghost" data-a="close">Đóng</button>`);
+  else if (k === 'up') { $('upFile').value = ''; $('upFile').click(); }
+  else if (k === 'tm') { const t2 = prompt('Tên thư mục mới:'); if (t2 && Kho.taoThuMuc(t2)) showLib(); }
+  else if (k === 'az') { Kho.ls.set('hh.kho.az', !Kho.ls.get('hh.kho.az', false)); veKho(); }
+  else if (k === 'xep') { xepCau = !xepCau; veKho(); }
+  else if (k === 'zip') { await taiNhieu(trongThuMuc(cur), Kho.tenThuMuc(cur, khoSongs)); }
+  else if (k === 'doitentm') { const id = cur.slice(3), x = Kho.thuMucRieng().find(d => d.id === id); const t2 = prompt('Tên mới:', x ? x.ten : ''); if (t2) { Kho.doiTenThuMuc(id, t2); veKho(); } }
+  else if (k === 'xoatm') { const fs = trongThuMuc(cur); if (!confirm(fs.length ? `Xoá thư mục này? ${fs.length} file trong đó KHÔNG bị xoá mà trở về chỗ cũ (Thu tự do, Tải lên hoặc thư mục bài).` : 'Xoá thư mục trống này?')) return;
+    for (const r of fs) { delete r.thuMuc; await Kho.luu(r); } Kho.xoaThuMucRieng(cur.slice(3)); showLib(''); }
+  else if (bs) {
+    if (k === 'thuam') location.href = './?bai=' + encodeURIComponent(bs.id);
+    else if (k === 'phatam') location.href = './phat-am.html?bai=' + encodeURIComponent(bs.id);
+    else if (k === 'loi') openSong(bs.id);
+    else if (k === 'tachgiong') { S = bs; separateVocals(); }
+    else if (k === 'ganvoc') { S = bs; $('vFile').click(); }
+    else if (k === 'xuat') exportSong(bs);
+    else if (k === 'doiten') { const t2 = prompt('Tên bài:', bs.title); if (t2 && t2.trim()) { bs.title = t2.trim(); await Kho.luuBai(bs); veKho(); } }
+    else if (k === 'xoabai') {
+      const fs = khoFiles.filter(r => r.bai === bs.id && !(r.thuMuc && r.thuMuc.startsWith('tm:')));
+      if (!confirm(`Xoá bài "${bs.title}"?\n\nSẽ mất vĩnh viễn: nguyên liệu (bài gốc, nhạc nền, giọng ca sĩ, lời) và ${fs.length} file trong thư mục của bài (bản thu, file tải lên, bản ghép). Không lấy lại được.\n\nNếu cần giữ, bấm Huỷ và tải xuống trước.`)) return;
+      for (const r of fs) await Kho.xoa(r.id); await Kho.xoaBai(bs.id); showLib('');
+    }
+  }
+};
+$('khoSel').onclick = async e => {
+  const k = e.target.closest('[data-s]') && e.target.closest('[data-s]').dataset.s; if (!k) return;
+  const fs = khoFiles.filter(r => chon.has(r.id));
+  if (k === 'tai') { await taiNhieu(fs, 'kho-bai'); }
+  else if (k === 'xoa') { if (!confirm(`Xoá vĩnh viễn ${fs.length} file đã chọn? Không lấy lại được.`)) return; for (const r of fs) await Kho.xoa(r.id); showLib(); }
+  else if (k === 'ghep') { sessionStorage.setItem('hh.ghep.chon', JSON.stringify(fs.map(r => r.id))); location.href = './ghep.html?chon=1'; }
+  else if (k === 'chuyen') {
+    const tm = Kho.thuMucRieng();
+    openSheet(`<div style="font-weight:700;font-size:17px">Chuyển ${fs.length} file tới</div><div class="menu">
+      ${tm.map(x => `<button data-a="chuyen" data-tm="tm:${x.id}">📁 ${esc(x.ten)}</button>`).join('')}
+      <button data-a="chuyen" data-tm="">↩ Chỗ mặc định<small>Bản thu về thư mục bài hoặc Thu tự do, file tải lên về Tải lên.</small></button>
+      <button data-a="chuyenmoi">+ Thư mục mới…</button></div><button class="ghost" data-a="close">Đóng</button>`);
+  }
+};
+async function chuyen(tm) {
+  for (const r of khoFiles.filter(x => chon.has(x.id))) { if (tm) r.thuMuc = tm; else delete r.thuMuc; await Kho.luu(r); }
+  $('sheet').hidden = true; showLib();
+}
+async function taiNhieu(fs, ten) {
+  if (!fs.length) return;
+  if (fs.length === 1) { await Kho.taiXuong(Kho.tenFile(fs[0], fs[0].bai ? songOf(fs[0].bai) : null), Kho.blob(fs[0])); await Kho.daTai(fs); return; }
+  const z = await Kho.zip(fs.map(r => ({ name: Kho.tenFile(r, r.bai ? songOf(r.bai) : null), blob: Kho.blob(r) })));
+  await Kho.taiXuong(String(ten).replace(/[\\/:*?"<>|]+/g, '_') + '.zip', z); await Kho.daTai(fs); canhBao();
+}
+// Tải file lên: vào thư mục đang mở (Nguyên liệu và Bản thu không nhận: file vào "Tải lên" của bài).
+$('upFile').onchange = async () => {
+  const fs = [...$('upFile').files]; if (!fs.length) return;
+  const b = Kho.baiCuaThuMuc(cur) || (/^bai:[^/]+$/.test(cur) ? cur.slice(4) : null);
+  const tm = cur.startsWith('tm:') ? cur : b ? `bai:${b}/tai` : 'tai-len';
+  let k = 0;
+  for (const f of fs) {
+    const dur = await new Promise(ok => { const a = new Audio(); a.preload = 'metadata'; a.onloadedmetadata = () => ok(isFinite(a.duration) ? +a.duration.toFixed(1) : null); a.onerror = () => ok(null); a.src = URL.createObjectURL(f); setTimeout(() => ok(null), 4000); });
+    await Kho.luu({ id: Date.now() + k++, loai: 'tai', ten: f.name, type: f.type || 'audio/mp4', data: await f.arrayBuffer(), dur, thuMuc: tm, bai: b || undefined });
+  }
+  Kho.xinGiuLau();
+  if (!cur.startsWith('tm:') && cur !== 'tai-len' && !cur.endsWith('/tai')) cur = tm;
+  showLib();
+};
+// Cảnh báo lưu trữ
+async function canhBao() {
+  const c = await Kho.canhBao(khoFiles), B = $('khoBao');
+  if (!c) { B.hidden = true; return; }
+  B.innerHTML = `<div><b>⚠ Lưu ý lưu trữ.</b> ${esc(c.text)}</div><div class="r2">${c.lan === 'dau' ? '<button data-b="hieu">Tôi đã hiểu</button>' : '<button data-b="zip">⬇ Tải tất cả (.zip)</button><button class="g" data-b="sau">Để sau</button>'}</div>`;
+  B.hidden = false;
+}
+$('khoBao').onclick = async e => {
+  const k = e.target.closest('[data-b]') && e.target.closest('[data-b]').dataset.b; if (!k) return;
+  if (k === 'hieu') { Kho.daDocCanhBao(); Kho.xinGiuLau(); $('khoBao').hidden = true; }
+  else if (k === 'sau') { Kho.ls.set('hh.kho.saoLuu', Date.now() - 6 * 864e5); $('khoBao').hidden = true; }   // nhắc lại sau 1 ngày
+  else if (k === 'zip') { await taiNhieu(khoFiles, 'kho-bai-' + new Date().toISOString().slice(0, 10)); }
+};
+
+/* ---------- Liên kết Kho với một thư mục trên máy (Chrome/Edge máy tính: File System Access API) ---------- */
+// Đồng bộ hai chiều đơn giản: (1) chép mọi file trong Kho ra thư mục trên máy theo đúng cây thư mục của Kho (chỉ chép file
+// chưa có hoặc khác dung lượng; không bao giờ xoá file trên máy); (2) file âm thanh bạn tự bỏ vào thư mục "Tải lên"
+// (ngoài cùng hoặc của một bài) trên máy sẽ được nhập vào Kho. Quyền truy cập do trình duyệt hỏi, chỉ cho đúng thư mục đó.
+const CO_MAY = !!window.showDirectoryPicker;
+let mayDir = null, mayTen = Kho.ls.get('hh.may.ten', ''), mayDangChay = false;
+const tamDb = () => new Promise((ok, no) => { const r = indexedDB.open('hochat-tam', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+async function tamGet(k) { const d = await tamDb(); return new Promise(ok => { const q = d.transaction('f').objectStore('f').get(k); q.onsuccess = () => ok(q.result); q.onerror = () => ok(null); }); }
+async function tamPut(k, v) { const d = await tamDb(); return new Promise((ok, no) => { const t = d.transaction('f', 'readwrite'); v == null ? t.objectStore('f').delete(k) : t.objectStore('f').put(v, k); t.oncomplete = ok; t.onerror = () => no(t.error); }); }
+function veNoiMay() {
+  if (!CO_MAY) return '<div class="knote">Muốn Kho tự sao ra một thư mục trên máy tính: mở app bằng Chrome hoặc Edge trên máy tính (Safari, Firefox và điện thoại chưa hỗ trợ). Ở đây hãy dùng nút ⬇ hoặc “Tải cả thư mục (.zip)”.</div>';
+  const lan = Kho.ls.get('hh.may.lan', 0);
+  return `<div class="ksec">Thư mục trên máy</div><div class="klist"><div class="krow" style="cursor:default"><div class="ic">💻</div><div class="nm">${mayTen ? 'Đã liên kết: ' + esc(mayTen) : 'Chưa liên kết'}<small>${mayTen ? (lan ? 'Đồng bộ lần cuối ' + ngay(lan) : 'Chưa đồng bộ') + '. Bản thu mới được chép ra máy mỗi lần mở Kho; file bạn bỏ vào thư mục “Tải lên” trên máy sẽ được nhập vào Kho.' : 'Chọn một thư mục trên máy: app chép toàn bộ Kho ra đó (giữ đúng cây thư mục) và đọc file bạn bỏ vào thư mục “Tải lên”. Dữ liệu an toàn hơn vì không chỉ nằm trong trình duyệt.'}</small></div></div>
+    <div class="kmore" style="padding:0 10px 10px">${mayTen ? '<button data-may="dongbo">Đồng bộ ngay</button><button data-may="doi">Đổi thư mục</button><button class="del" data-may="bo">Bỏ liên kết</button>' : '<button data-may="chon">🔗 Liên kết thư mục trên máy</button>'}</div></div><div class="knote" id="mayMsg"></div>`;
+}
+async function quyen(dir, hoi) {
+  const o = { mode: 'readwrite' };
+  if ((await dir.queryPermission(o)) === 'granted') return true;
+  return hoi ? (await dir.requestPermission(o)) === 'granted' : false;
+}
+const sachTen = t => String(t).replace(/[\\/:*?"<>|]+/g, '_').trim().slice(0, 80) || 'khong-ten';
+function duongMay(tm) {   // khoá thư mục Kho → các tầng thư mục trên máy
+  const cd = Kho.CO_DINH.find(x => x[0] === tm); if (cd) return [cd[1]];
+  const b = Kho.baiCuaThuMuc(tm); if (b) { const s = songOf(b); return [sachTen(s ? s.title : 'Bài đã xoá ' + b), Kho.CON_BAI.find(x => tm.endsWith('/' + x[0]))[1]]; }
+  const r = Kho.thuMucRieng().find(x => 'tm:' + x.id === tm); return [sachTen(r ? r.ten : tm)];
+}
+async function vao(dir, parts) { for (const p of parts) dir = await dir.getDirectoryHandle(p, { create: true }); return dir; }
+async function ghiNeuKhac(dir, name, blob) {
+  try { const h = await dir.getFileHandle(name); if ((await h.getFile()).size === blob.size) return false; } catch (_) {}
+  const h = await dir.getFileHandle(name, { create: true }), w = await h.createWritable(); await w.write(blob); await w.close(); return true;
+}
+async function dongBo(hoi) {
+  if (!mayDir || mayDangChay) return; const M = () => $('mayMsg');
+  if (!(await quyen(mayDir, hoi))) { if (M()) M().textContent = 'Trình duyệt chưa cho quyền ghi vào thư mục. Bấm “Đồng bộ ngay” để cho phép.'; return; }
+  mayDangChay = true; let ghi = 0, nhap = 0;
+  try {
+    if (M()) M().textContent = 'Đang đồng bộ…';
+    for (const r of khoFiles) { const d = await vao(mayDir, duongMay(Kho.thuMuc(r))); if (await ghiNeuKhac(d, Kho.tenFile(r, r.bai ? songOf(r.bai) : null), Kho.blob(r))) ghi++; }
+    for (const s of khoSongs) {
+      const d = await vao(mayDir, [sachTen(s.title), 'Nguyên liệu']);
+      for (const [k, nm] of [['audio', 'bài gốc'], ['nhacNen', 'nhạc nền'], ['vocal', 'giọng ca sĩ']]) if (s[k]) { const f = s[k], ext = f.name && /\.[^.]+$/.test(f.name) ? /\.[^.]+$/.exec(f.name)[0] : /wav/.test(f.type) ? '.wav' : /mpeg/.test(f.type) ? '.mp3' : '.m4a'; if (await ghiNeuKhac(d, nm + ext, f)) ghi++; }
+      const loi = s.lines.map((l, i) => (s.times[i] != null ? `[${String(Math.floor(s.times[i] / 60)).padStart(2, '0')}:${(s.times[i] % 60).toFixed(2).padStart(5, '0')}]` : '') + l).join('\n');
+      if (await ghiNeuKhac(d, 'lời.lrc', new Blob([loi], { type: 'text/plain' }))) ghi++;
+    }
+    // Nhập file người dùng bỏ vào "Tải lên" trên máy
+    const da = Kho.ls.get('hh.may.nhap', {}), cho = [['tai-len', ['Tải lên']]].concat(khoSongs.map(s => [`bai:${s.id}/tai`, [sachTen(s.title), 'Tải lên'], s.id]));
+    for (const [tm, parts, bai] of cho) {
+      let d; try { d = mayDir; for (const p of parts) d = await d.getDirectoryHandle(p); } catch (_) { continue; }
+      const coRoi = new Set(khoFiles.filter(r => Kho.thuMuc(r) === tm).map(r => Kho.tenFile(r)));
+      for await (const [name, h] of d.entries()) {
+        if (h.kind !== 'file' || !/\.(mp3|m4a|wav|aac|flac|ogg|webm|mp4|mov)$/i.test(name) || coRoi.has(name)) continue;
+        const f = await h.getFile(), key = parts.join('/') + '/' + name; if (da[key] === f.size) continue;
+        await Kho.luu({ id: Date.now() + nhap, loai: 'tai', ten: name, type: f.type || 'audio/mp4', data: await f.arrayBuffer(), dur: null, thuMuc: tm, bai }); da[key] = f.size; nhap++;
+      }
+    }
+    Kho.ls.set('hh.may.nhap', da); Kho.ls.set('hh.may.lan', Date.now()); if (ghi) Kho.ls.set('hh.kho.saoLuu', Date.now());
+    if (nhap) { khoFiles = await Kho.files(); veKho(); }
+    if (M()) M().textContent = `Đã đồng bộ với “${mayTen}”: chép ra ${ghi} file, nhập vào ${nhap} file.`;
+  } catch (e) { if (M()) M().textContent = 'Đồng bộ lỗi: ' + (e.message || e); }
+  finally { mayDangChay = false; }
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-may]'); if (!b) return; const k = b.dataset.may;
+  if (k === 'chon' || k === 'doi') {
+    try { mayDir = await showDirectoryPicker({ id: 'hochat-kho', mode: 'readwrite' }); } catch (err) { return; }
+    mayTen = mayDir.name; Kho.ls.set('hh.may.ten', mayTen); await tamPut('thuMucMay', mayDir); veKho(); dongBo(true);
+  } else if (k === 'dongbo') dongBo(true);
+  else if (k === 'bo') { if (!confirm('Bỏ liên kết? File đã chép ra máy vẫn còn nguyên trên máy.')) return; mayDir = null; mayTen = ''; Kho.ls.set('hh.may.ten', ''); await tamPut('thuMucMay', null); veKho(); }
+});
+if (CO_MAY) tamGet('thuMucMay').then(d => { if (d) { mayDir = d; mayTen = d.name; setTimeout(() => dongBo(false), 1500); } }).catch(() => {});
+
 /* ---------- Luyện bài ---------- */
 const au = $('au');
 let S = null, sel = -1, loopOn = false, rate = 1, url = null, tick = 0, segEnd = null, segStart = null;
@@ -301,9 +600,9 @@ const RATES = [1, 0.75, 0.5];
 
 async function openSong(id) {
   S = await dbGet(id);
-  if (!S) return showLib();
+  if (!S) return showLib('');
   show('song');
-  $('sTitle').textContent = S.title;
+  $('sTitle').textContent = 'Lời bài · ' + S.title;
   if (url) URL.revokeObjectURL(url);
   src = null; setSrc('audio');
   sel = -1; loopOn = false; clearRec();
@@ -548,6 +847,12 @@ $('panel').onclick = async e => {
   else if (a === 'export') { $('sheet').hidden = true; exportSong(S); }
   else if (a === 'sep') separateVocals();
   else if (a === 'pt') { stopAll(); location.href = './?bai=' + encodeURIComponent(S.id); }
+  else if (a === 'themfile') { $('sheet').hidden = true; $('mp3File').value = ''; $('mp3File').click(); }
+  else if (a === 'themyt') { location.href = './tach-bai.html?youtube=1'; }
+  else if (a === 'themtay') { $('sheet').hidden = true; moThemTay(); }
+  else if (a === 'nhap') { $('sheet').hidden = true; $('impFile').click(); }
+  else if (a === 'chuyen') chuyen(b.dataset.tm);
+  else if (a === 'chuyenmoi') { const t = prompt('Tên thư mục mới:'); const tm = t && Kho.taoThuMuc(t); if (tm) chuyen('tm:' + tm.id); }
   else if (a === 'pa') { stopAll(); location.href = './phat-am.html?bai=' + encodeURIComponent(S.id); }
 };
 $('menuBtn').onclick = () => openSheet(`<div class="menu">
@@ -555,12 +860,13 @@ $('menuBtn').onclick = () => openSheet(`<div class="menu">
   <button data-a="voc">${S.vocal ? 'Thay' : 'Gắn'} giọng ca sĩ đã tách riêng<small>File chỉ có giọng hát, không có nhạc. Giúp chấm điểm chính xác hơn.</small></button>
   ${S.vocal ? '<button data-a="vocdel">Bỏ giọng ca sĩ tách riêng</button>' : ''}
   ${['vi', 'zh', 'ja', 'ko', 'en'].includes(S.lang) ? '<button data-a="pa">Luyện phát âm lời bài<small>Mỗi câu lời một mục: nghe máy đọc, đọc theo và chấm.</small></button>' : ''}
-  <button data-a="pt">Hát theo<small>${S.nhacNen ? 'Phát nhạc nền đã tách' : 'Phát bài gốc'}, lời chạy theo nhạc${S.caoDo && S.caoDo.length ? ', cao độ ca sĩ hiện cạnh cao độ của bạn' : ''}.</small></button>
+  <button data-a="pt">Thu âm bài này<small>${S.nhacNen ? 'Nhạc nền đã tách' : 'Bài gốc'} vào tai nghe, lời chạy theo nhạc, thu từng câu và ghép bài.</small></button>
   <button data-a="export">Xuất bài thành file<small>Để chuyển sang iPhone qua AirDrop, Zalo hoặc iCloud Drive, rồi mở bằng Nhập bài.</small></button>
   </div><button class="ghost" data-a="close">Đóng</button>`);
 $('vFile').onchange = async () => {
   const f = $('vFile').files[0]; $('vFile').value = ''; if (!f) return;
   S.vocal = f; await dbPut(S); $('sheet').hidden = true; updateUI(); hint('Đã gắn giọng ca sĩ. Bấm "Nghe: bài gốc" để chuyển sang nghe riêng giọng.');
+  if (!$('lib').hidden) showLib();
 };
 let src = 'audio';
 function setSrc(s) {
@@ -631,27 +937,24 @@ async function importSong(f) {
 }
 $('impFile').onchange = async () => {
   const f = $('impFile').files[0]; $('impFile').value = ''; if (!f) return;
-  try { const s = await importSong(f); openSong(s.id); } catch (e) { alert(e.message); }
+  try { const s = await importSong(f); showLib('bai:' + s.id); } catch (e) { alert(e.message); }
 };
-$('impBtn').onclick = () => $('impFile').click();
-// Thêm bài từ file nhạc: chọn file là sang trang Tách bài và tự chạy hết (tách giọng, dò cao độ, chép lời, mở trang Hát theo).
+// Thêm bài từ file nhạc: chọn file là sang trang Tách bài và tự chạy hết (tách giọng, dò cao độ, chép lời, lưu vào Kho, mở Thu âm).
 // File được gửi qua kho tạm 'hochat-tam' vì không truyền File qua link được.
-$('mp3Btn').onclick = () => { $('mp3File').value = ''; $('mp3File').click(); };
 $('mp3File').onchange = async () => {
   const f = $('mp3File').files[0]; if (!f) return;
-  $('mp3Btn').disabled = true; $('mp3Btn').textContent = 'Đang mở ' + f.name + '...';
   try {
     const db = await new Promise((ok, no) => { const r = indexedDB.open('hochat-tam', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
     await new Promise((ok, no) => { const t = db.transaction('f', 'readwrite'); t.objectStore('f').put(f, 'cho'); t.oncomplete = ok; t.onerror = () => no(t.error); t.onabort = () => no(t.error); });
     db.close();
     location.href = './tach-bai.html?tu-dong=1';
-  } catch (e) { $('mp3Btn').disabled = false; $('mp3Btn').textContent = '+ Thêm bài từ file nhạc'; $('mp3Btn').textContent = 'Không mở được file, thử lại'; }
+  } catch (e) { alert('Không mở được file, thử lại: ' + (e.message || e)); }
 };
 
 function stopAll() { au.pause(); if (recording) stopRec(); $('sync').hidden = true; $('sheet').hidden = true; }
-$('songBack').onclick = showLib;
+$('songBack').onclick = () => showLib(S ? 'bai:' + S.id : '');
 
-showLib();
+showLib(new URLSearchParams(location.search).get('thu-muc') || '');
 </script>
 </body>
 </html>

@@ -83,6 +83,40 @@
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
+<script src="lib/kho.js"></script>
+<style>
+  /* Chế độ karaoke: mở Thu âm kèm một bài trong Kho bài (?bai=…) */
+  #app.karaoke #readout, #app.karaoke #needleWrap { display: none; }
+  #app.karaoke #playBtn, #app.karaoke #musicBtn, #app.karaoke #openBtn { display: none; }
+  #app:not(.karaoke) .konly { display: none !important; }
+  #graphBox .kLeg { position: absolute; right: 8px; top: 6px; font-size: 11px; color: var(--dim); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+  #graphBox .kLeg i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin: 0 3px 0 6px; }
+  #kCent { position: absolute; left: 8px; top: 6px; font-size: 13px; font-weight: 700; color: var(--acc); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+  #kCent:empty { display: none; }
+  #kSo { text-align: center; font-size: 12px; color: var(--dim); margin-bottom: -8px; }
+  #kCau { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0; flex: 0 0 auto; scrollbar-width: thin; }
+  #kCau button { flex: 0 0 auto; width: 58px; min-height: 48px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; color: var(--dim); padding: 2px; }
+  #kCau button b { font-size: 13px; color: var(--mute, #9AAAB6); white-space: nowrap; }
+  #kCau button.g b { color: #1E7A4E; } #kCau button.y b { color: var(--warn); } #kCau button.r b { color: var(--bad); } #kCau button.c b { color: var(--text); }
+  #kCau button.on { border: 2px solid var(--acc); background: var(--acc-soft, #E6F0F6); }
+  #kCau button.no { opacity: .5; }
+  #kVols { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; }
+  #kVols .vol span:first-child { flex: 0 0 96px; }
+  #kVols select { font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+  #kVocOn { flex: 0 0 auto; min-height: 30px; padding: 0 10px; font-size: 12px; border-radius: 14px; background: var(--acc-soft, #E6F0F6); color: var(--acc); }
+  #kVocOn.off { background: #EDF1F5; color: var(--dim); }
+  #kSheet .tk { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+  #kSheet .tk.sao { border: 2px solid #1E7A4E; background: #EEF8F2; }
+  #kSheet .tk .nm { flex: 1; font-size: 14px; } #kSheet .tk .nm small { display: block; color: var(--dim); font-size: 12px; }
+  #kSheet .tk button { min-height: 38px; padding: 0 10px; background: #EDF1F5; color: var(--text); font-size: 14px; }
+  #kSheet .tk button.st { background: transparent; font-size: 20px; padding: 0 4px; min-width: 34px; }
+  #kSheet .tk button.on { background: var(--acc); color: #fff; }
+  #kSheet .acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  #kSheet .acts button { min-height: 44px; background: #EDF1F5; color: var(--text); font-size: 14px; }
+  #kSheet .acts button.p { background: var(--bad); color: #fff; }
+  #kMini { width: 100%; height: 90px; display: block; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  #kTake { display: flex; flex-direction: column; gap: 6px; overflow: auto; max-height: 46vh; }
+</style>
 </head>
 <body>
 <div id="app">
@@ -91,7 +125,7 @@
     <div id="hdrR"><button class="icon" id="recsBtn" aria-label="Bản thu đã lưu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="recCount"></span></button>
     <button class="icon" id="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.4" fill="#1e2228"/><circle cx="15" cy="17" r="2.4" fill="#1e2228"/></svg></button></div>
   </header>
-  <nav id="khung"></nav><script src="lib/khung.js"></script><script>if (new URLSearchParams(location.search).get('bai')) { document.querySelector('header b').textContent = 'Hát theo'; document.title = 'Hát theo · Học hát'; }</script>
+  <nav id="khung"></nav><script src="lib/khung.js"></script>
 
   <div id="io">
     <label><span>Thu</span><select id="devices" disabled aria-label="Nguồn thu"><option>Mặc định</option></select></label>
@@ -103,8 +137,10 @@
     <div id="side"><div id="cents">–</div><div id="hz">Hz</div></div>
   </div>
   <div id="needleWrap"><div id="needle"></div><div id="mark"></div></div>
-  <div id="graphBox"><canvas id="graph"></canvas></div>
+  <div id="graphBox"><canvas id="graph"></canvas><div id="kCent" class="konly"></div><div class="kLeg konly"><i style="background:rgba(154,91,11,.5)"></i>ca sĩ<i style="background:#075784"></i>bạn</div></div>
+  <div id="kSo" class="konly"></div>
   <div id="lyr"></div>
+  <div id="kCau" class="konly" aria-label="Các câu của bài"></div>
   <div id="meter"><div id="meterFill"></div></div>
   <div id="msg">Đang mở micro…</div>
 
@@ -113,7 +149,15 @@
     <button class="ctl" id="playBtn" disabled><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><span>Nghe lại</span></button>
     <button class="ctl" id="musicBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Nhạc</span></button>
     <button class="ctl" id="openBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3z"/></svg><span>Mở bản thu</span></button>
+    <button class="ctl konly" id="kCauBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><span>Thu câu</span></button>
+    <button class="ctl konly" id="kLapBtn" title="Bật thì khi thu một câu, hết câu app tự thu tiếp lần nữa cho tới khi bấm Dừng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg><span>Lặp câu</span></button>
+    <button class="ctl konly" id="kGhepBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h7M4 12h7M4 18h7M15 6l5 6-5 6"/></svg><span>Ghép bài</span></button>
     <input id="openFile" type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.webm,.ogg,.flac,.aac,.mp4,.mov" hidden>
+  </div>
+  <div id="kVols" class="konly">
+    <div class="vol"><span>Nhạc nền</span><input id="kNhacVol" type="range" min="0" max="1" step="0.01" value="0.6" aria-label="Âm lượng nhạc nền"><b id="kNhacVal" style="min-width:46px;text-align:right;color:var(--text)">60%</b></div>
+    <div class="vol" id="kVocRow"><span>Giọng ca sĩ</span><input id="kVocVol" type="range" min="0" max="1" step="0.01" value="0.3" aria-label="Âm lượng giọng ca sĩ"><button id="kVocOn">bật</button></div>
+    <div class="vol"><span>Tốc độ</span><select id="kRate" aria-label="Tốc độ"><option value="1">1× (bình thường)</option><option value="0.9">0,9×</option><option value="0.75">0,75×</option><option value="0.5">0,5×</option></select><span class="small" style="flex:1">chậm lại thì không ghép kèm nhạc nền được</span></div>
   </div>
   <div class="vol" id="volRow">Nghe giọng<input id="monVol" type="range" min="0" max="4" step="0.05" value="1.5" aria-label="Âm lượng giọng"><b id="volVal" style="min-width:46px;text-align:right;color:var(--text)">150%</b></div>
 </div>
@@ -139,6 +183,18 @@
   </div>
 </div>
 <audio id="music" hidden playsinline></audio>
+<audio id="kVocal" hidden playsinline></audio>
+<audio id="kGoc" hidden playsinline></audio>
+<div id="kSheet" class="sheet" hidden>
+  <div class="panel">
+    <h3><span id="kSheetT"></span> <button id="kSheetClose">Xong</button></h3>
+    <div class="small" id="kSheetQ" style="font-size:15px"></div>
+    <canvas id="kMini"></canvas>
+    <div id="kTake"></div>
+    <div class="acts"><button id="kNgheCS">Nghe ca sĩ</button><button id="kXenKe">Xen kẽ</button><button class="p" id="kThuThem">Thu thêm</button></div>
+    <p class="small" style="margin:0">Lệch cent đo bằng đường cao độ lúc bạn hát so với đường cao độ ca sĩ đã tách, đã quy về cùng quãng tám (giọng nam hát thấp hơn giọng nữ một quãng tám vẫn tính là đúng nốt). Lần ⭐ là lần được dùng khi ghép bài: app tự chọn lần lệch ít nhất, bạn chạm ☆ để đổi.</p>
+  </div>
+</div>
 <audio id="playback" hidden playsinline></audio>
 
 <script>
@@ -534,7 +590,7 @@ function tick() {
     if (playing && pbRef) pbTrace.push([$('playback').currentTime, midi]);
   }
   while (hist.length && hist[0].t < now - 6) hist.shift();
-  showLyric();
+  showLyric(); kTick();
   draw(now);
 }
 function draw(now) {
@@ -558,7 +614,7 @@ function draw(now) {
     // vẽ thành đường liền như đường của mình, nối qua chỗ hụt dưới 0,15 giây
     g.strokeStyle = 'rgba(154,91,11,.5)'; g.lineWidth = 4; g.lineJoin = g.lineCap = 'round'; g.beginPath();
     let lt = -9, lm = 0;
-    for (const [t, m] of BAI.caoDo) { if (t < mt - 6) continue; if (t > mt) break; const x = W - (mt - t) / 6 * W; if (t - lt < 0.15 && Math.abs(m - lm) < 2) g.lineTo(x, y(m)); else { g.moveTo(x, y(m)); g.lineTo(x + 0.1, y(m)); } lt = t; lm = m; }
+    for (const [t, m] of BAI.caoDo) { if (t < mt - 6 * (mu.playbackRate || 1)) continue; if (t > mt) break; const x = W - (mt - t) / (mu.playbackRate || 1) / 6 * W; if (t - lt < 0.15 && Math.abs(m - lm) < 2) g.lineTo(x, y(m)); else { g.moveTo(x, y(m)); g.lineTo(x + 0.1, y(m)); } lt = t; lm = m; }
     g.stroke();
   }
   g.fillStyle = '#075784';
@@ -606,7 +662,7 @@ function showLyric() {
   L.textContent = k >= 0 ? cau(BAI.loi[k]) : '';
   const nx = BAI.loi[k + 1]; if (nx) { const s = document.createElement('small'); s.textContent = cau(nx); L.appendChild(s); }
 }
-$('songClear').onclick = () => { mu.pause(); napBai({}); $('musicBtn').disabled = !mu.src; };
+$('songClear').onclick = () => { if (kS) { location.href = './'; return; } mu.pause(); napBai({}); $('musicBtn').disabled = !mu.src; };
 async function napTuKho(id) {
   try {
     const d = await new Promise((ok, no) => { const r = indexedDB.open('hochat-luyenbai', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
@@ -618,13 +674,14 @@ async function napTuKho(id) {
       try { const fn = await (await import('./lib/can-loi.js')).phienAm(s.lang, './'); if (fn) loi.forEach(l => { if (!l.pa) l.pa = fn(l.text); }); } catch (e) { log('Không tạo được phiên âm: ' + e.message); }
     }
     napBai({ id: s.id, ten: s.title, nhacNen: s.nhacNen || s.audio, loi, caoDo: s.caoDo || [] });
+    kBat(s);
   } catch (e) { log('Nạp bài lỗi: ' + e.message); say('Không đọc được bài: ' + e.message, 'bad'); }
 }
 window.phongThu = { napBai, bai: () => BAI };
 { const id = new URLSearchParams(location.search).get('bai'); if (id) napTuKho(id); }
 
 // Thu âm: ghi thẳng luồng mic, không qua bộ xử lý nào.
-let rec, chunks = [], recT0, trace = [], recMusicAt = null, lastTrace = null;
+let rec, chunks = [], recT0, trace = [], recMusicAt = null, lastTrace = null, recRate = 1;
 // Kiểm tra cao độ phát lại: so nốt dò được khi phát với nốt đã dò lúc hát (lưu kèm bản thu).
 // Nếu đường phát lại làm sai cao độ (ví dụ lệch tần số mẫu) thì sẽ thấy độ lệch ổn định ở đây.
 let pbRef = null, pbTrace = [];
@@ -652,7 +709,11 @@ function pbCheckEnd() {
 }
 let tuPhatNhac = false; // Thu âm khi đã nạp bài thì tự phát nhạc cùng lúc, dừng thu thì dừng nhạc
 $('recBtn').onclick = () => {
-  if (rec && rec.state === 'recording') { rec.stop(); if (tuPhatNhac) { tuPhatNhac = false; mu.pause(); } return; }
+  if (rec && rec.state === 'recording') { kDung = true; rec.stop(); if (tuPhatNhac) { tuPhatNhac = false; mu.pause(); } return; }
+  if (kS) { kThu(null); return; }
+  batThu();
+};
+function batThu() {
   if (!window.MediaRecorder) { say('Máy chưa hỗ trợ thu âm, cần iOS 14.5 trở lên.', 'bad'); return; }
   if (!stream) { unlock(); start($('devices').value || undefined); say('Micro chưa mở, đang mở lại. Bấm Thu âm lần nữa.', 'warn'); return; }
   $('playback').pause();
@@ -662,7 +723,8 @@ $('recBtn').onclick = () => {
   catch (e) { say('Không thu âm được: ' + e.message, 'bad'); log('MediaRecorder lỗi: ' + e.message); return; }
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
-    $('recBtn').classList.remove('rec'); $('recBtn').querySelector('span').textContent = 'Thu âm';
+    $('recBtn').classList.remove('rec'); $('recBtn').querySelector('span').textContent = kS ? 'Thu liền' : 'Thu âm';
+    $('kCauBtn').classList.remove('rec'); kNutCau();
     const sec = ((performance.now() - recT0) / 1000).toFixed(1), size = chunks.reduce((a, c) => a + c.size, 0);
     log(`Thu xong ${sec} s, ${(size / 1024).toFixed(0)} KB, ${rec.mimeType}`);
     if (!chunks.length) { say('Không thu được gì, thử lại.', 'bad'); return; }
@@ -670,16 +732,19 @@ $('recBtn').onclick = () => {
     $('playback').src = URL.createObjectURL(blob);
     $('playBtn').disabled = false; say(`Đã thu ${sec} giây và lưu lại. Bấm Nghe lại.`);
     lastTrace = trace;
-    const recId = Date.now();
-    saveRec(blob, +sec, { id: recId, bai: BAI.id, nhacTu: recMusicAt, caoDo: trace });
+    const recId = Date.now(), ph = kPhien; kPhien = null;
+    const extra = { id: recId, loai: 'thu', bai: BAI.id, nhacTu: recMusicAt, caoDo: trace };
+    if (BAI.id) { extra.tocDo = recRate; if (ph && ph.cau != null) extra.cau = ph.cau; }
+    saveRec(blob, +sec, extra).then(r => { if (kS && r) kSauThu(r, ph); });
     ghiLichSu(recId, trace, BAI, recMusicAt);
   };
   if (BAI.id && mu.src && mu.paused) { tuPhatNhac = true; $('musicBtn').onclick(); }
   rec.start(1000); recT0 = performance.now();
-  recMusicAt = mu.src && !mu.paused ? +mu.currentTime.toFixed(3) : null;
-  $('recBtn').classList.add('rec'); $('recBtn').querySelector('span').textContent = 'Dừng';
-  say('Đang thu…');
-};
+  recMusicAt = mu.src && !mu.paused ? +mu.currentTime.toFixed(3) : null; recRate = mu.playbackRate || 1;
+  if (kPhien && kPhien.cau != null) $('kCauBtn').classList.add('rec'), $('kCauBtn').querySelector('span').textContent = 'Dừng';
+  else $('recBtn').classList.add('rec'), $('recBtn').querySelector('span').textContent = 'Dừng';
+  say(kPhien && kPhien.cau != null ? `Đang thu câu ${kPhien.cau + 1}…${kPhien.lap ? ' Hết câu app tự thu lần tiếp theo, bấm Dừng để thôi.' : ''}` : 'Đang thu…');
+}
 const pb = $('playback');
 // Khi mic đang mở, iPhone có thể đẩy tiếng ra loa trong. Lúc nghe lại thì tạm tắt mic để tiếng ra loa ngoài.
 let micHeld = false;
@@ -747,6 +812,7 @@ async function saveRec(blob, dur, extra) {
     await tx('readwrite', s => s.put(r));
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().then(p => log('Lưu bền: ' + p)).catch(() => {});
     recs.unshift(r); $('recCount').textContent = recs.length; log('Đã lưu bản thu ' + r.id);
+    return r;
   } catch (e) { log('Lưu bản thu lỗi: ' + e.message); say('Không lưu được bản thu vào máy: ' + e.message, 'bad'); }
 }
 const pad = n => String(n).padStart(2, '0');
@@ -787,7 +853,8 @@ async function shareRec(r) {
 }
 pb.addEventListener('pause', () => { if (playingId) { playingId = null; if (!$('recSheet').hidden) renderList(); } });
 pb.addEventListener('ended', () => { if (playingId) { playingId = null; if (!$('recSheet').hidden) renderList(); } });
-$('recsBtn').onclick = () => { unlock(); renderList(); $('recSheet').hidden = false; };
+// Bản thu nằm trong Kho bài (mỗi chức năng một chỗ): nút này mở đúng thư mục trong Kho.
+$('recsBtn').onclick = () => { location.href = './luyen-bai.html?thu-muc=' + encodeURIComponent(BAI.id ? 'bai:' + BAI.id + '/thu' : 'tu-do'); };
 $('recClose').onclick = () => { $('recSheet').hidden = true; pb.pause(); };
 $('recSheet').onclick = e => { if (e.target.id === 'recSheet') { $('recSheet').hidden = true; pb.pause(); } };
 loadRecs();
@@ -829,6 +896,170 @@ $('copyBtn').onclick = async () => {
     $('copyInfo').textContent = ok ? 'Đã chép, dán vào khung chat.' : 'Không chép được.';
   }
 };
+
+// ---------- Karaoke: Thu âm kèm một bài trong Kho bài ----------
+// Mỗi câu có thể thu nhiều lần (Thu liền phủ nhiều câu, Thu câu phủ một câu). Lệch cent của từng lần tính ở lib/kho.js
+// (đường cao độ đo lúc hát so với đường cao độ ca sĩ). Lần ⭐ của mỗi câu là lần dùng khi Ghép bài.
+let kS = null, kSel = -1, kLap = false, kDung = false, kPhien = null, kFiles = [], kBy = {}, kVoc = null, kGocSrc = null, kDoan = null;
+const kV = $('kVocal'), kG = $('kGoc');
+for (const el of [mu, kV]) for (const p of ['webkitPreservesPitch', 'preservesPitch']) if (p in el) el[p] = true;
+async function kBat(s) {
+  kS = s;
+  if (!(s.times || []).some(t => t != null)) { say('Bài này chưa căn câu theo nhạc nên chưa thu từng câu được. Vào Kho bài › Lời bài › Căn câu.', 'warn'); kS = null; return; }
+  $('app').classList.add('karaoke');
+  $('recBtn').querySelector('span').textContent = 'Thu liền';
+  $('recsBtn').setAttribute('aria-label', 'Thư mục bài này trong Kho');
+  try { Kho.dung('bai:' + s.id); } catch (_) {}
+  if (s.vocal && s.nhacNen) kV.src = URL.createObjectURL(s.vocal); else $('kVocRow').hidden = true;
+  kG.src = URL.createObjectURL(s.audio);
+  const nv = Kho.ls.get('hh.k.nhac', 0.6), vv = Kho.ls.get('hh.k.voc', 0.3);
+  $('kNhacVol').value = nv; $('musicVol').value = nv; $('kVocVol').value = vv; kVocOn(Kho.ls.get('hh.k.vocOn', true));
+  showVolK();
+  await kNap();
+  kChon(0, false);
+  say(`Đã mở bài "${s.title}". Thu liền: hát từ câu đang chọn tới hết bài. Thu câu: chỉ thu câu đang chọn. Chạm một ô câu để xem các lần đã thu.`);
+}
+async function kNap() { try { kFiles = await Kho.files(); } catch (e) { kFiles = []; log('Đọc Kho lỗi: ' + e.message); } kBy = Kho.lanThu(kFiles, kS); kVeCau(); }
+function kVeCau() {
+  const n = kS.lines.length;
+  $('kCau').innerHTML = kS.lines.map((l, i) => {
+    const ls = kBy[i], st = ls && ls.sao, c = st && st.kq ? st.kq.cent : null;
+    const cls = kS.times[i] == null ? 'no' : !ls ? '' : c == null ? 'c' : Kho.mauCent(c);
+    return `<button data-i="${i}" class="${cls}${i === kSel ? ' on' : ''}" title="${l.replace(/"/g, '&quot;')}">câu ${i + 1}<b>${!ls ? '–' : c == null ? '⭐ ' + ls.length + ' lần' : '⭐ ' + c + '¢'}</b></button>`;
+  }).join('');
+  const co = Object.keys(kBy).length;
+  $('kGhepBtn').querySelector('span').innerHTML = `Ghép bài<br><small style="font-weight:400">${co}/${n} câu đã có</small>`;
+  kNutCau();
+}
+function kNutCau() { if (!kS || (rec && rec.state === 'recording')) return; $('kCauBtn').querySelector('span').textContent = kSel < 0 ? 'Thu câu' : (kBy[kSel] ? 'Thu lại câu ' : 'Thu câu ') + (kSel + 1); }
+function kChon(i, moBang) {
+  if (!kS || kS.times[i] == null) { say('Câu này chưa có mốc thời gian, vào Kho bài để căn câu.', 'warn'); return; }
+  kSel = i;
+  document.querySelectorAll('#kCau button').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
+  const b = document.querySelector(`#kCau button[data-i="${i}"]`); if (b && b.scrollIntoView) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  if (mu.paused && !(rec && rec.state === 'recording')) { mu.currentTime = kS.times[i]; lyrK = -2; }
+  $('kSo').textContent = `Câu ${i + 1} / ${kS.lines.length}`;
+  const st = kBy[i] && kBy[i].sao; $('kCent').textContent = st && st.kq ? `Câu ${i + 1}: lệch TB ${st.kq.cent} cent` : '';
+  kNutCau();
+  if (moBang && kBy[i]) kBang(i);
+}
+$('kCau').onclick = e => { const b = e.target.closest('button'); if (!b || (rec && rec.state === 'recording')) return; const i = +b.dataset.i; kChon(i, true); };
+// Bắt đầu thu: cau = số câu (Thu câu) hoặc null (Thu liền từ câu đang chọn).
+function kThu(cau, lap) {
+  if (rec && rec.state === 'recording') return;
+  const i = cau != null ? cau : kSel;
+  const m = i >= 0 ? Kho.mocCau(kS, i, mu.duration) : null;
+  kPhien = { cau, lap: !!lap, het: cau != null && m ? m[1] + 0.4 : null };
+  kDung = false;
+  mu.pause(); mu.playbackRate = +$('kRate').value || 1; kV.playbackRate = mu.playbackRate;
+  mu.currentTime = m ? Math.max(0, m[0] - 1.5) : 0;   // vào trước 1,5 giây để kịp lấy hơi
+  batThu();
+}
+$('kCauBtn').onclick = () => {
+  if (rec && rec.state === 'recording') { kDung = true; rec.stop(); tuPhatNhac = false; mu.pause(); return; }
+  if (kSel < 0) return say('Chạm vào một ô câu trước.', 'warn');
+  kThu(kSel, kLap);
+};
+$('kLapBtn').onclick = () => { kLap = !kLap; $('kLapBtn').classList.toggle('on', kLap); say(kLap ? 'Lặp câu: bấm Thu câu, hết câu app tự thu tiếp lần nữa (nghỉ 1 giây), cho tới khi bấm Dừng. Mỗi lần được giữ riêng.' : 'Đã tắt lặp câu.'); };
+$('kGhepBtn').onclick = () => { if (rec && rec.state === 'recording') return; location.href = './ghep.html?bai=' + encodeURIComponent(kS.id); };
+async function kSauThu(r, ph) {
+  await kNap();
+  const cs = Kho.cacCau(r, kS);
+  if (ph && ph.cau != null) {
+    const k = Kho.cham(r, kS, ph.cau), so = kBy[ph.cau] ? kBy[ph.cau].length : 1;
+    say(`Câu ${ph.cau + 1}, lần ${so}: ` + (k ? `lệch TB ${k.cent} cent, ${k.dung} % thời gian trong ±50 cent${Math.abs(k.lechMs) >= 80 ? `, vào câu ${k.lechMs > 0 ? 'muộn' : 'sớm'} ${Math.abs(k.lechMs)} ms` : ''}.` : (kS.caoDo && kS.caoDo.length ? 'chưa đo được cao độ (hát nhỏ quá hoặc chưa hát).' : 'bài chưa có cao độ ca sĩ nên chưa so được.')));
+    kChon(ph.cau, false);
+    if (ph.lap && !kDung) setTimeout(() => { if (!kDung && !(rec && rec.state === 'recording')) kThu(ph.cau, true); }, 1000);
+  } else if (cs.length) {
+    const ks = cs.map(c => Kho.cham(r, kS, c.i)).filter(Boolean), tb = ks.length ? Math.round(ks.reduce((a, k) => a + k.cent, 0) / ks.length) : null;
+    say(`Đã thu ${cs.length} câu (câu ${cs[0].i + 1}–${cs[cs.length - 1].i + 1})${tb != null ? `, lệch TB ${tb} cent` : ''}. Chạm từng ô câu để nghe lại, thu lại câu chưa ưng.`);
+    kChon(cs[cs.length - 1].i, false);
+  }
+}
+// Chạy mỗi khung hình: dừng Thu câu khi hết câu, giữ giọng ca sĩ đi cùng nhạc nền, dừng đoạn đang nghe.
+function kTick() {
+  if (!kS) return;
+  if (kPhien && kPhien.het != null && rec && rec.state === 'recording' && mu.currentTime >= kPhien.het) { tuPhatNhac = false; mu.pause(); rec.stop(); }
+  if (kV.src) {
+    if (!mu.paused && kVocDang()) {
+      if (kV.paused) { kV.currentTime = mu.currentTime; kV.play().catch(() => {}); }
+      else if (Math.abs(kV.currentTime - mu.currentTime) > 0.06) kV.currentTime = mu.currentTime;
+      if (kV.playbackRate !== mu.playbackRate) kV.playbackRate = mu.playbackRate;
+    } else if (!kV.paused) kV.pause();
+  }
+  if (kDoan && kDoan.el.currentTime >= kDoan.b) { const d = kDoan; kDoan = null; d.el.pause(); d.xong && d.xong(); }
+  // Đang hát liền: ô câu đi theo nhạc
+  if (!mu.paused) { let k = -1; kS.times.forEach((t, i) => { if (t != null && t <= mu.currentTime + 0.05) k = i; }); if (k >= 0 && k !== kSel && !(kPhien && kPhien.cau != null)) kChon(k, false); }
+}
+mu.addEventListener('ended', () => { if (kS && rec && rec.state === 'recording') { tuPhatNhac = false; rec.stop(); } });
+// Giọng ca sĩ: phát song song với nhạc nền, qua Web Audio để chỉnh to nhỏ và đi cùng nguồn phát đã chọn.
+let kVGain = null;
+const kVocDang = () => !$('kVocOn').classList.contains('off') && +$('kVocVol').value > 0;
+function kNoi(el, gain) {
+  build(); if (!ctx || !outBus) return null;
+  try { const g = ctx.createGain(); g.gain.value = gain; ctx.createMediaElementSource(el).connect(g); g.connect(outBus); return g; }
+  catch (e) { log('Nối tiếng lỗi: ' + e.message); return null; }
+}
+function kVocOn(on) { $('kVocOn').classList.toggle('off', !on); $('kVocOn').textContent = on ? 'bật' : 'tắt'; Kho.ls.set('hh.k.vocOn', on); if (kVGain) kVGain.gain.value = on ? 0.5 * +$('kVocVol').value : 0; }
+$('kVocOn').onclick = () => { unlock(); if (!kVGain && kV.src) kVGain = kNoi(kV, 0); kVocOn($('kVocOn').classList.contains('off')); };
+$('kVocVol').oninput = e => { unlock(); if (!kVGain && kV.src) kVGain = kNoi(kV, 0); Kho.ls.set('hh.k.voc', +e.target.value); kVocOn(!$('kVocOn').classList.contains('off')); };
+$('kNhacVol').oninput = e => { $('musicVol').value = e.target.value; if (musicGain) musicGain.gain.value = +e.target.value; Kho.ls.set('hh.k.nhac', +e.target.value); showVolK(); };
+function showVolK() { $('kNhacVal').textContent = Math.round(+$('kNhacVol').value * 100) + '%'; }
+$('kRate').onchange = e => { mu.playbackRate = kV.playbackRate = +e.target.value; };
+mu.addEventListener('play', () => { if (kS && kV.src && !kVGain) { kVGain = kNoi(kV, 0); kVocOn(!$('kVocOn').classList.contains('off')); } });
+// Nghe một đoạn [a, b] giây của một phần tử audio (bản thu hoặc bài gốc)
+function kPhat(el, a, b, xong) {
+  kDung = true; if (kDoan) { kDoan.el.pause(); kDoan = null; }
+  const go = () => { el.currentTime = Math.max(0, a); el.play().then(() => { kDoan = { el, b, xong }; }).catch(e => say('Không phát được: ' + e.message, 'bad')); };
+  if (el.readyState >= 1) go(); else el.addEventListener('loadedmetadata', go, { once: true });
+}
+function kNgheLan(x, xong) { releaseMicForPlayback(); pb.src = URL.createObjectURL(Kho.blob(x.r)); kPhat(pb, x.a, x.b, xong); }
+function kNgheCS(i, xong) { if (!kGocSrc) kGocSrc = kNoi(kG, 0.5); const m = Kho.mocCau(kS, i, kG.duration); kPhat(kG, m[0], m[1], xong); }
+// Bảng các lần thu của một câu
+let kBangI = -1;
+function kBang(i) {
+  kBangI = i; const ls = kBy[i] || [];
+  $('kSheetT').textContent = `Câu ${i + 1} · ${ls.length} lần thu`;
+  $('kSheetQ').textContent = '“' + kS.lines[i] + '”';
+  const T = $('kTake'); T.innerHTML = '';
+  ls.slice().reverse().forEach(x => {
+    const k = ls.indexOf(x) + 1, d = new Date(x.r.id), gio = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    const row = document.createElement('div'); row.className = 'tk' + (x.sao ? ' sao' : '');
+    const st = document.createElement('button'); st.className = 'st'; st.textContent = x.sao ? '⭐' : '☆'; st.setAttribute('aria-label', 'Chọn lần này để ghép');
+    st.onclick = () => { Kho.datSao(kS.id, i, x.r.id); kBy = Kho.lanThu(kFiles, kS); kVeCau(); kChon(i, false); kBang(i); };
+    const nm = document.createElement('div'); nm.className = 'nm';
+    nm.textContent = `Lần ${k} · ${x.r.cau != null ? 'thu câu' : 'từ lần thu liền'} ${gio}${(x.r.tocDo || 1) !== 1 ? ' · ' + String(x.r.tocDo).replace('.', ',') + '×' : ''}`;
+    const sm = document.createElement('small'), q = x.kq;
+    sm.textContent = q ? [`lệch TB ${q.cent} cent`, `${q.dung} % trong ±50 cent`, q.te && Math.abs(q.te.cent) > 25 ? `nốt ${q.te.not} ${q.te.cent > 0 ? 'cao' : 'thấp'} ${Math.abs(q.te.cent)} cent` : '', Math.abs(q.lechMs) >= 80 ? `vào câu ${q.lechMs > 0 ? 'muộn' : 'sớm'} ${Math.abs(q.lechMs)} ms` : ''].filter(Boolean).join(' · ')
+      : (kS.caoDo && kS.caoDo.length ? 'chưa đo được cao độ' : 'bài chưa có cao độ ca sĩ');
+    nm.appendChild(sm);
+    const nghe = document.createElement('button'); nghe.textContent = 'Nghe'; nghe.onclick = () => { kVeMini(i, x); kNgheLan(x); };
+    row.append(st, nm, nghe); T.appendChild(row);
+  });
+  $('kSheet').hidden = false;
+  requestAnimationFrame(() => kVeMini(i, ls.sao));
+}
+function kVeMini(i, x) {
+  const cv2 = $('kMini'), W2 = cv2.clientWidth, H2 = cv2.clientHeight, dpr = devicePixelRatio || 1; if (!W2) return;
+  cv2.width = W2 * dpr; cv2.height = H2 * dpr; const c = cv2.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W2, H2);
+  const m = Kho.mocCau(kS, i, mu.duration); if (!m) return;
+  const ref = (kS.caoDo || []).filter(([t]) => t >= m[0] && t <= m[1]);
+  const us = x && x.r.caoDo ? x.r.caoDo.map(([t, v]) => [Kho.giayNhac(x.r, t) + (x.kq ? -x.kq.lechMs / 1000 : 0), v]).filter(([t]) => t >= m[0] && t <= m[1]) : [];
+  // quy bạn về cùng quãng tám với ca sĩ để dễ nhìn
+  const refAt = t => { let b = null; for (const p of ref) if (!b || Math.abs(p[0] - t) < Math.abs(b[0] - t)) b = p; return b; };
+  const usF = us.map(([t, v]) => { const r = refAt(t); return [t, r ? v - 12 * Math.round((v - r[1]) / 12) : v]; });
+  const all = ref.concat(usF).map(p => p[1]); if (!all.length) { c.fillStyle = '#9AAAB6'; c.font = '12px system-ui'; c.fillText('Chưa có đường cao độ để vẽ', 8, 20); return; }
+  const lo = Math.min(...all) - 1, hi = Math.max(...all) + 1, X = t => (t - m[0]) / (m[1] - m[0]) * (W2 - 36) + 32, Y = v => H2 - 6 - (v - lo) / (hi - lo) * (H2 - 12);
+  c.font = '10px system-ui'; c.textBaseline = 'middle';
+  for (let k = Math.ceil(lo); k <= hi; k++) if ([0, 2, 4, 5, 7, 9, 11].includes(((k % 12) + 12) % 12)) { c.fillStyle = '#EDF1F5'; c.fillRect(30, Y(k), W2 - 30, 1); c.fillStyle = '#9AAAB6'; c.fillText(Kho.tenNot(k), 2, Y(k)); }
+  const ve = (pts, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); let p = null; for (const q of pts) { if (p && q[0] - p[0] < 0.15 && Math.abs(q[1] - p[1]) < 2) c.lineTo(X(q[0]), Y(q[1])); else c.moveTo(X(q[0]), Y(q[1])); p = q; } c.stroke(); };
+  ve(ref, 'rgba(154,91,11,.45)', 5); ve(usF, x && x.sao ? '#1E7A4E' : '#075784', 2);
+}
+$('kSheetClose').onclick = () => { $('kSheet').hidden = true; pb.pause(); kG.pause(); kDoan = null; };
+$('kSheet').onclick = e => { if (e.target.id === 'kSheet') $('kSheetClose').onclick(); };
+$('kNgheCS').onclick = () => { if (kBangI >= 0) kNgheCS(kBangI); };
+$('kXenKe').onclick = () => { const i = kBangI, x = kBy[i] && kBy[i].sao; if (!x) return; say('Ca sĩ hát trước, rồi đến lần ⭐ của bạn.'); kNgheCS(i, () => setTimeout(() => kNgheLan(x), 300)); };
+$('kThuThem').onclick = () => { const i = kBangI; $('kSheetClose').onclick(); kChon(i, false); kThu(i, kLap); };
 }
 </script>
 </body>
