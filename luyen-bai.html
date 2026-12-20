@@ -343,6 +343,25 @@ async function showLib(to) {
   history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
   if (cur) Kho.dung(cur.split('/')[0]);
   veKho(); canhBao();
+  const bc = /^bai:[^/]+$/.test(cur) && songOf(cur.slice(4));
+  if (bc && bc.vocal && !(bc.caoDo && bc.caoDo.length) && !cdTrangThai[bc.id]) doCaoDoBai(bc);
+}
+// ---- Đường cao độ ca sĩ: bài tách từ bản cũ, giọng gắn từ file ngoài hoặc tách lại thì chưa có → tự dò từ giọng đã tách ----
+const cdTrangThai = {};
+async function doCaoDoBai(song) {
+  const ghi = t => { cdTrangThai[song.id] = t; const e = $('cdSub'); if (e && cur === 'bai:' + song.id) e.innerHTML = t; };
+  ghi('đang dò đường cao độ…');
+  try {
+    const { doCaoDo } = await import('./lib/cao-do.js');
+    const pcm = await ChamDiem.toMono16k(await ChamDiem.decodeBlob(song.vocal));
+    const midi = await doCaoDo(pcm, p => ghi('đang dò đường cao độ… ' + Math.round(p * 100) + ' %'));
+    const caoDo = [];
+    for (let i = 0; i < midi.length; i += 2) if (!isNaN(midi[i])) caoDo.push([+(i * 0.01).toFixed(2), +midi[i].toFixed(2)]);
+    if (!caoDo.length) { ghi('không dò được cao độ (file giọng gần như im lặng?) <button class="pl" data-k="docaodo">Dò lại</button>'); return; }
+    const moi = await Kho.song(song.id); if (!moi || !moi.vocal || moi.vocal.size !== song.vocal.size) return;   // giọng đã bị thay trong lúc dò
+    moi.caoDo = caoDo; await Kho.luuBai(moi); delete cdTrangThai[song.id];
+    if (cur === 'bai:' + song.id && !$('lib').hidden) showLib();
+  } catch (e) { ghi('dò cao độ lỗi: ' + esc(e.message || String(e)) + ' <button class="pl" data-k="docaodo">Dò lại</button>'); }
 }
 const trongThuMuc = tm => khoFiles.filter(r => Kho.thuMuc(r) === tm);
 const songOf = id => khoSongs.find(x => x.id === id);
@@ -382,7 +401,7 @@ function veBai(s) {
     <div class="klist">
       ${dl('audio', '🎵', 'Bài gốc', 'file đã nạp', !!s.audio)}
       ${dl('nhacNen', '🎹', 'Nhạc nền (đã tách giọng)', s.nhacNen ? 'dùng khi thu âm' : 'chưa có: tách bài để có nhạc nền', !!s.nhacNen)}
-      ${dl('vocal', '🎤', 'Giọng ca sĩ (đã tách)', s.vocal ? (s.caoDo && s.caoDo.length ? 'có đường cao độ để so khi thu' : 'chưa có đường cao độ') : 'chưa có', !!s.vocal)}
+      ${dl('vocal', '🎤', 'Giọng ca sĩ (đã tách)', s.vocal ? (s.caoDo && s.caoDo.length ? 'có đường cao độ để so khi thu' : `<span id="cdSub">${cdTrangThai[s.id] || 'đang dò đường cao độ…'}</span>`) : 'chưa có', !!s.vocal)}
       <div class="krow" data-k="loi"><div class="ic">📝</div><div class="nm">Lời bài<small>${s.lines.length} câu · ${dc === s.lines.length ? 'đã căn theo nhạc' : `đã căn ${dc}/${s.lines.length} câu`}${(s.nghi || []).some(Boolean) ? ` · <b style="color:var(--warn)">${s.nghi.filter(Boolean).length} câu cần kiểm mốc</b>` : ''} · chạm để xem, sửa, căn câu</small></div><span class="gt">›</span></div>
     </div>
     <div class="ksec">Thư mục của bài</div>
@@ -462,6 +481,7 @@ $('khoNoi').onclick = async e => {
     else if (k === 'loi') openSong(bs.id);
     else if (k === 'tachgiong') { S = bs; separateVocals(); }
     else if (k === 'ganvoc') { S = bs; $('vFile').click(); }
+    else if (k === 'docaodo') { delete cdTrangThai[bs.id]; doCaoDoBai(bs); }
     else if (k === 'xuat') exportSong(bs);
     else if (k === 'doiten') { const t2 = prompt('Tên bài:', bs.title); if (t2 && t2.trim()) { bs.title = t2.trim(); await Kho.luuBai(bs); veKho(); } }
     else if (k === 'xoabai') {
@@ -869,7 +889,7 @@ $('menuBtn').onclick = () => openSheet(`<div class="menu">
   </div><button class="ghost" data-a="close">Đóng</button>`);
 $('vFile').onchange = async () => {
   const f = $('vFile').files[0]; $('vFile').value = ''; if (!f) return;
-  S.vocal = f; await dbPut(S); $('sheet').hidden = true; updateUI(); hint('Đã gắn giọng ca sĩ. Bấm "Nghe: bài gốc" để chuyển sang nghe riêng giọng.');
+  S.vocal = f; S.caoDo = null; delete cdTrangThai[S.id]; await dbPut(S); $('sheet').hidden = true; updateUI(); hint('Đã gắn giọng ca sĩ. Bấm "Nghe: bài gốc" để chuyển sang nghe riêng giọng.');
   if (!$('lib').hidden) showLib();
 };
 let src = 'audio';
@@ -931,7 +951,7 @@ async function separateVocals() {
   try {
     const mod = await import('./lib/tach-giong.js');
     const vocal = await mod.tachGiong(song.audio, step);
-    song.vocal = vocal; await dbPut(song); refCache.id = null;
+    song.vocal = vocal; song.caoDo = null; delete cdTrangThai[song.id]; await dbPut(song); refCache.id = null;
     if (S === song) { setSrc('vocal'); updateUI(); }
     openSheet(`<div style="font-weight:700;font-size:17px">Đã tách xong (${Math.round((Date.now() - t0) / 1000)} giây, ${mod.backend()})</div>
       <div class="note">Đang phát riêng giọng ca sĩ. Bấm "Nghe: giọng ca sĩ" để chuyển lại bài gốc. Muốn luyện trên iPhone: bấm ⋯ rồi Xuất bài thành file.</div>
