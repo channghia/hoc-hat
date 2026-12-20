@@ -96,9 +96,14 @@
 <nav id="khung"></nav><script src="lib/khung.js"></script>
 <main>
   <section id="inS">
+    <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:10px">
+      <label for="ref" style="font-weight:600">1. Dán lời bài (nên có)</label>
+      <span class="note" style="margin:0">Mỗi câu một dòng. Có lời thì app tự căn thời điểm từng câu theo giọng ca sĩ đã tách (khỏi bấm tay); không có thì app tự chép lời. Dán file .lrc có sẵn thời gian thì app dùng luôn.</span>
+      <textarea id="ref" rows="5" placeholder="Dán lời bài hát ở đây. Muốn ghi kèm phiên âm thì viết: văn bản gốc / phiên âm, ví dụ 我爱你 / wǒ ài nǐ" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;resize:vertical"></textarea>
+    </div>
     <label class="pick" id="pick">
       <input type="file" id="file" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov">
-      <b>Chọn file nhạc</b>
+      <b>2. Chọn file nhạc</b>
       <span>mp3, m4a, mp4, video… hoặc kéo thả file vào đây. Chọn xong app tự tách giọng, dò cao độ ca sĩ, chép lời, lưu vào Kho bài rồi mở Thu âm.</span>
     </label>
     <div class="ask" id="ask" hidden>
@@ -108,7 +113,7 @@
       <div class="row"><button class="pri" id="askOk">Tải và tách bài</button><button id="askNo">Thôi</button></div>
     </div>
     <details id="opts">
-      <summary>Tùy chọn (chỉnh trước khi chọn file): link YouTube, dán lời gốc, ngôn ngữ, kiểu tách</summary>
+      <summary>Tùy chọn: tìm hoặc dán link YouTube, ngôn ngữ, kiểu tách</summary>
       <div class="optBody">
  <div class="row">
       <input type="search" id="ytQ" placeholder="Tìm trên YouTube: tên bài, ca sĩ" enterkeyhint="search" style="flex:1;min-width:220px;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:7px 10px">
@@ -146,8 +151,6 @@
       <div class="row"><button id="ytHelpNo">Thôi</button></div>
     </div>
     <p class="note" id="ytMsg" hidden></p>
-    <label for="ref" style="display:block">Lời gốc (không bắt buộc, nên có): dán lời bài hát, mỗi câu một dòng. App sẽ căn thời gian lời gốc theo giọng ca sĩ thay vì dùng lời máy chép. Dán file .lrc có sẵn thời gian thì app dùng luôn, khỏi chép lời.</label>
-    <textarea id="ref" rows="5" placeholder="Dán lời bài hát ở đây. Muốn ghi kèm phiên âm thì viết: văn bản gốc / phiên âm, ví dụ 我爱你 / wǒ ài nǐ" style="width:100%;font:inherit;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;resize:vertical"></textarea>
     <div class="row">
       <label>Ngôn ngữ <select id="lang"><option value="">Tự nhận</option><option value="vi">Tiếng Việt</option><option value="zh">Tiếng Trung</option><option value="ja">Tiếng Nhật</option></select></label>
       <label>Tách <select id="sepMode"><option value="nhanh">Nhanh (Demucs)</option><option value="ky">Kỹ (Roformer, sạch hơn, tách cả bè)</option></select></label>
@@ -627,6 +630,7 @@ async function luuBai() {
   const song = {
     id: r.baiId || 's' + Date.now(), title: r.title, lang: r.lang || 'vi',
     lines: loi.map(l => l.text.trim()), pa: loi.map(l => l.pa || ''), times: loi.map(l => +l.t.toFixed(2)), tr: [],
+    nghi: loi.map(l => !!l.nghi),   // câu căn bằng cách đoán (nội suy) hoặc chép không chắc: Lời bài tô màu để kiểm
     audio: r.file, type: r.file.type || 'audio/mpeg',
     vocal: r.giongChinh || r.giong || null, nhacNen: r.nhac || null, caoDo,
     nguon: 'tach-bai', tach: r.sepName, created: r.created || Date.now(),
