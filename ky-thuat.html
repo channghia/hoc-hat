@@ -938,7 +938,7 @@ function hissResult(pts, dur) {
   if (sec > best) LS.set('hh.kt.hissBest', sec);
   logResult('hiss', sec);
   $('pNote').textContent = sec + ' s';
-  $('pRes').innerHTML = `Giữ được <b>${sec} giây</b>${sec > best ? ' · <b class="ok">kỷ lục mới!</b>' : ` · kỷ lục ${best} giây`}. Độ đều: <b class="${cv < 0.35 ? 'ok' : cv < 0.6 ? 'warn' : 'bad'}">${cv < 0.35 ? 'rất đều' : cv < 0.6 ? 'khá đều' : 'chưa đều'}</b>.` +
+  $('pRes').innerHTML = `Giữ được <b>${sec} giây</b>${sec > best ? ' · <b class="ok">kỷ lục mới!</b>' : ` · kỷ lục ${best} giây`}. Luồng hơi: <b class="${cv < 0.35 ? 'ok' : cv < 0.6 ? 'warn' : 'bad'}">${cv < 0.35 ? 'rất ổn định' : cv < 0.6 ? 'khá ổn định' : 'chưa ổn định'}</b>.` +
     (cv >= 0.35 ? ' Cố giữ tiếng "sss" to nhỏ như nhau từ đầu tới cuối, sườn mở lâu hơn.' : '') + (sec < 15 ? ' Hít sâu hơn bằng bụng và sườn, xì nhỏ lại.' : '');
   phase('Xong. Bấm Bắt đầu để thử lại.');
 }
