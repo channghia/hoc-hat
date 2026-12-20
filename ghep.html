@@ -117,25 +117,30 @@ async function nap() {
   } else {
     let ids = []; try { ids = JSON.parse(sessionStorage.getItem('hh.ghep.chon') || '[]'); } catch (_) {}
     for (const id of ids) { const r = files.find(x => x.id === id); if (r) items.push(...tachFile(r)); }
+    // Mở Ghép bài từ menu: lấy mọi bản thu và file tải lên trong Kho (cả file), lọc theo thư mục
+    if (!ids.length) for (const r of files) if (r.loai !== 'ghep') items.push({ key: r.id + ':all', f: r, a: 0, b: r.dur || 0, cau: null, kq: null, song: r.bai ? songOf(r.bai) : null, tm: Kho.thuMuc(r) });
   }
   // file tải lên chưa biết độ dài: đọc từ file
   for (const it of items) if (!it.b) { try { const b = await giaiMa(it.f); it.b = b.duration; } catch (_) {} }
   veLoc(); veGrid(); veSeq(); veOpt();
-  if (!items.length) $('grid').innerHTML = `<div class="empty2" style="grid-column:1/-1">Chưa có bản thu nào để ghép.<br>Vào <a href="./luyen-bai.html">Kho bài</a>, tick chọn các bản thu hoặc file ghi âm rồi bấm <b>Ghép ›</b>. Hoặc mở Thu âm kèm một bài rồi bấm <b>Ghép bài</b>.</div>`;
+  if (!items.length) $('grid').innerHTML = `<div class="empty2" style="grid-column:1/-1">Kho chưa có bản thu hay file ghi âm nào để ghép.<br>Vào <a href="./">Thu âm</a> để thu, hoặc tải file ghi âm lên <a href="./luyen-bai.html">Kho bài</a>.</div>`;
 }
 function veLoc() {
   const cs = [...new Set(items.filter(x => x.cau != null).map(x => x.cau))].sort((a, b) => a - b);
   $('loc').innerHTML = `<button data-l="all" class="${loc === 'all' ? 'on' : ''}">Tất cả (${items.length})</button>` + cs.map(i => `<button data-l="${i}" class="${loc === String(i) ? 'on' : ''}">Câu ${i + 1}</button>`).join('')
-    + (items.some(x => x.cau == null) ? `<button data-l="khac" class="${loc === 'khac' ? 'on' : ''}">File khác</button>` : '');
+    + (items.some(x => x.cau == null && !x.tm) ? `<button data-l="khac" class="${loc === 'khac' ? 'on' : ''}">File khác</button>` : '')
+    + [...new Set(items.filter(x => x.tm).map(x => x.tm))].map(t => `<button data-l="tm=${esc(t)}" class="${loc === 'tm=' + t ? 'on' : ''}">${esc(Kho.tenThuMuc(t, songs))}</button>`).join('');
   $('loc').hidden = items.length < 2;
 }
 $('loc').onclick = e => { const b = e.target.closest('[data-l]'); if (!b) return; loc = b.dataset.l; veLoc(); veGrid(); };
 function tenO(it) {
   if (it.cau != null) { const cung = items.filter(x => x.cau === it.cau && x.song === it.song); return `câu ${it.cau + 1} · lần ${cung.indexOf(it) + 1}`; }
-  return it.f.ten || (it.f.loai === 'ghep' ? 'bản ghép' : 'bản thu');
+  if (it.f.ten) return it.f.ten;
+  const d = new Date(it.f.id), gio = isNaN(d) ? '' : ' ' + d.getDate() + '/' + (d.getMonth() + 1) + ' ' + d.getHours() + 'h' + String(d.getMinutes()).padStart(2, '0');
+  return (it.f.loai === 'ghep' ? 'bản ghép' : it.f.loai === 'tai' ? 'file tải lên' : 'bản thu') + gio;
 }
 function veGrid() {
-  const show = items.filter(x => loc === 'all' || (loc === 'khac' ? x.cau == null : String(x.cau) === loc));
+  const show = items.filter(x => loc === 'all' || (loc.startsWith('tm=') ? x.tm === loc.slice(3) : loc === 'khac' ? x.cau == null : String(x.cau) === loc));
   $('grid').innerHTML = show.map(it => {
     const n = seq.filter(k => k === it.key).length ? seq.map((k, j) => k === it.key ? j + 1 : 0).filter(Boolean).join(',') : '';
     const l = it.cau != null && it.song ? it.song.lines[it.cau] : (it.f.ten || '') + ' · ' + dai(it.b - it.a);
