@@ -68,7 +68,9 @@ document.documentElement.classList.add('sang');</script>
   #pPhase { font-size: 15px; font-weight: 700; min-height: 22px; }
   #pBox { flex: 1; min-height: 180px; position: relative; background: #101215; border-radius: 12px; overflow: hidden; }
   /* Mô phỏng cơ thể (lib/mo-phong.js): phổi, cơ hoành, lưỡi, thanh quản */
-  #pMo { width: 100%; aspect-ratio: 480 / 300; max-height: 46vh; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  #pMo { width: 100%; aspect-ratio: 480 / 300; max-height: 46vh; margin: 0 auto; background: #F9F5E9; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  #pMo.video { aspect-ratio: 9 / 16; width: auto; height: min(46vh, 520px); background: #FBF6EC; }
+  #pMo video { width: 100%; height: 100%; object-fit: cover; display: block; }
   #pMoChu { font-size: 13px; line-height: 1.4; color: var(--dim); min-height: 3.6em; margin-top: 4px; }
   #pMoChu b { color: var(--text); }
   #prac.coMo.tho #pBox { flex: 0 0 150px; min-height: 150px; }
@@ -667,7 +669,7 @@ $('pGo').onclick = async () => {
   if (cur.t === 'pat') startPat(); else if (cur.t === 'hold') startHold(); else if (cur.t === 'ear') startEar(); else if (cur.t === 'hiss') startHiss(); else startBreath();
 };
 function stopRun(user) {
-  if (cur && (cur.t === 'hiss' || cur.t === 'hold') && $('pMoKhung') && !$('pMoKhung').hidden) moPhongNghi();
+  if (cur && (cur.t === 'hiss' || cur.t === 'hold' || cur.t === 'breath') && $('pMoKhung') && !$('pMoKhung').hidden) moPhongNghi();
   phien++; if (raf) cancelAnimationFrame(raf); raf = 0; if (ctx) tatBus();
   if (run && run.stopped) run.stopped();
   if (run && run.summary && user) run.summary();
@@ -1042,12 +1044,30 @@ function drawEar(st, now) {
 }
 
 // ===== Mô phỏng cơ thể (lib/mo-phong.js) =====
-var moPha = '';
+var moPha = '', moVid;   // moVid không gán lúc khai báo: trang có thể đã mở bài (?bai=) trước dòng này
 function moPhongMo() {
   const co = !!(window.MoPhong && MO_BAI[cur.key]);
   $('pMoKhung').hidden = !co; $('prac').classList.toggle('coMo', co); $('prac').classList.toggle('tho', cur.t === 'breath');
   if (!co) return;
-  MoPhong.gan($('pMo')); moPhongNghi();
+  // Bài thở không cần micro: phát video hoạt hình (Google Flow) thay cho hình SVG; các bài chạy theo micro vẫn dùng SVG.
+  moVid = null; $('pMo').classList.toggle('video', cur.t === 'breath'); $('pMo').innerHTML = '';
+  if (cur.t === 'breath') {
+    moVid = document.createElement('video');
+    Object.assign(moVid, { src: 'media/tho-4-4-8.mp4', poster: 'media/tho-4-4-8.jpg', muted: true, playsInline: true, preload: 'auto' });
+    moVid.setAttribute('playsinline', ''); moVid.setAttribute('aria-label', 'Hoạt hình phổi và cơ hoành khi thở 4–4–8');
+    $('pMo').appendChild(moVid);
+  } else MoPhong.gan($('pMo'));
+  moPhongNghi();
+}
+// Video dài 16 s: hít 0–4 s, giữ 4–8 s, thở ra 8–16 s. Nhịp khác thì đổi tốc độ phát từng đoạn cho khớp.
+function moVideoTho(u, a, b, c) {
+  const v = moVid; if (!v) return;
+  let vt, rate;
+  if (u < a) { vt = 4 * u / a; rate = 4 / a; } else if (u < a + b) { vt = 4 + 4 * (u - a) / b; rate = 4 / b; } else { vt = 8 + 8 * (u - a - b) / c; rate = 8 / c; }
+  vt = Math.min(vt, 15.95);
+  if (Math.abs(v.playbackRate - rate) > 0.01) v.playbackRate = rate;
+  if (Math.abs(v.currentTime - vt) > 0.3) v.currentTime = vt;
+  if (v.paused) v.play().catch(() => {});
 }
 // Chỗ tô hồng trên hình: người tập nên cảm thấy gì, ở đâu.
 const MO_CAM = {
@@ -1058,15 +1078,17 @@ const MO_CAM = {
   xi: 'Mép lưỡi chạm răng hàm trên hai bên (xem đầu ở hình Nhìn thẳng); hơi mát ở đầu lưỡi, sau răng cửa. Cuối hơi bụng thóp vào.',
   ngan: 'Nốt dưới khoảng D4 (300 Hz) thường thấy rung ở ngực: rung do xương và mô truyền đi, tiếng vẫn do dây thanh tạo ra (Sundberg 1983). Rung ở mặt khi lên cao thì nhiều người kể nhưng đo đạc chưa chắc chắn, nên hình không tô. Cuối hơi bụng thóp vào.'
 };
-function moChu(pha) { if (pha === moPha) return; moPha = pha; $('pMoChu').innerHTML = (MoPhong.LOI[pha] || pha) + (MO_CAM[pha] ? ' <b style="color:#D63384">Chỗ hồng:</b> ' + MO_CAM[pha] : ''); }
+function moChu(pha) { if (pha === moPha) return; moPha = pha; $('pMoChu').innerHTML = (MoPhong.LOI[pha] || pha) + (MO_CAM[pha] ? (moVid ? ' <b>Nên cảm thấy:</b> ' : ' <b style="color:#D63384">Chỗ hồng:</b> ') + MO_CAM[pha] : ''); }
 function moPhongNghi() {
   if ($('pMoKhung').hidden) return;
   moPha = ''; $('pMoChu').innerHTML = 'Bấm <b>Bắt đầu</b>: hình sẽ chạy theo từng nhịp, cho thấy phổi, cơ hoành, sườn, lưỡi và thanh quản đang làm gì.';
+  if (moVid) { moVid.pause(); moVid.currentTime = 0; return; }
   MoPhong.ve({ vol: 0.4, am: 'nghi' });
 }
 // Nhịp thở: hít bằng mũi (a giây) → giữ (b) → thở ra "fff" (c). Thể tích phổi 0,3 → 1 → 0,3.
 function moPhongTho(u, a, b, c) {
   if ($('pMoKhung').hidden) return;
+  if (moVid) { moChu(u < a ? 'hit' : u < a + b ? 'giu' : 'tho'); moVideoTho(u, a, b, c); return; }
   const em = x => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
   if (u < a) { const p = u / a; moChu('hit');
     MoPhong.ve({ vol: 0.3 + 0.7 * em(p), khi: 0.35 + 0.6 * Math.sin(Math.PI * p), duong: 'mui', am: 'nghi', hoanh: 1, suon: 1, cam: ['suon', 'bung', 'mui'] }); }
