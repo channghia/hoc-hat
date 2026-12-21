@@ -98,11 +98,13 @@
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
+<script src="lib/kho.js"></script>
 </head>
 <body>
 <div id="app">
   <header>
     <b>Phát âm</b>
+    <button id="chonBai" style="margin-left:auto">🎵 Lời bài ▾</button>
     <button id="speed" aria-pressed="false">Đọc chậm</button>
   </header>
   <nav id="khung"></nav><script src="lib/khung.js"></script>
@@ -883,6 +885,13 @@ async function xemNghia(i, el) {
 // Vẽ lại một câu, giữ chỗ cuộn
 function render1(i) { const st = $('list').scrollTop; render(); $('list').scrollTop = st; }
 { const id = new URLSearchParams(location.search).get('bai'); if (id) napBaiPhatAm(id); }
+// Chọn bài từ Kho ngay tại đây (Kho bài chỉ lưu trữ)
+$('chonBai').onclick = async () => {
+  const cu = new URLSearchParams(location.search).get('bai') || '';
+  const s = await Kho.chonBai({ tieuDe: 'Luyện phát âm lời bài', tuDo: cu ? 'Bỏ lời bài, về bài tập phát âm' : '', dang: cu });
+  if (s === null) return;
+  location.href = './phat-am.html' + (s ? '?bai=' + encodeURIComponent(s.id) : '');
+};
 </script>
 </body>
 </html>

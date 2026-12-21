@@ -42,6 +42,8 @@
   .ln.now { background: #22312c; }
   .ln.sel { border-color: var(--acc); }
   .ln.notime { opacity: .75; }
+  .ln.nghi { border-color: var(--warn); background: var(--warn-soft); }
+  .ln.nghi .tm::before { content: 'cần kiểm · '; color: var(--warn); font-weight: 600; }
   .tks { display: flex; flex-wrap: wrap; gap: 2px 4px; align-items: flex-end; }
   .tk { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; border-radius: 6px; padding: 1px 2px; }
   .tk .s { font-size: 22px; }
@@ -156,7 +158,7 @@
   <input type="file" id="mp3File" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov" hidden>
   <input type="file" id="upFile" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov,.aac" multiple hidden>
   <input type="file" id="impFile" hidden>
-  <div id="khoSel" hidden><b id="khoSelN"></b><button data-s="tai">⬇ Tải xuống</button><button data-s="chuyen">Chuyển tới…</button><button data-s="xoa">Xoá</button><button class="p" data-s="ghep">Ghép ›</button></div>
+  <div id="khoSel" hidden><b id="khoSelN"></b><button data-s="tai">⬇ Tải xuống</button><button data-s="chuyen">Chuyển tới…</button><button data-s="xoa">Xoá</button></div>
 </section>
 
 <!-- Thêm bài -->
@@ -166,7 +168,7 @@
     <b>Thêm bài</b>
   </header>
   <div class="f"><label>File nhạc (mp3, m4a… trong máy)</label><input type="file" id="fFile" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac"></div>
-  <div class="f"><label>Giọng ca sĩ đã tách riêng (không bắt buộc, giúp chấm điểm chính xác hơn)</label><input type="file" id="fVoc" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac"></div>
+  <div class="f"><label>Giọng ca sĩ đã tách riêng (không bắt buộc, dùng để dò đường cao độ ca sĩ)</label><input type="file" id="fVoc" accept="audio/*,.mp3,.m4a,.aac,.wav,.flac"></div>
   <div class="f"><label>Tên bài</label><input id="fTitle" placeholder="Ví dụ: 月亮代表我的心"></div>
   <div class="f grow"><label>Lời bài hát (mỗi câu một dòng; dán lời có mốc thời gian dạng LRC cũng được; ghi kèm phiên âm thì viết: văn bản gốc / phiên âm)</label><textarea id="fLyr"></textarea></div>
   <div class="f"><label>Bản dịch tiếng Việt (không bắt buộc, mỗi câu một dòng)</label><textarea id="fTr" rows="3"></textarea></div>
@@ -341,6 +343,25 @@ async function showLib(to) {
   history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : ''));
   if (cur) Kho.dung(cur.split('/')[0]);
   veKho(); canhBao();
+  const bc = /^bai:[^/]+$/.test(cur) && songOf(cur.slice(4));
+  if (bc && bc.vocal && !(bc.caoDo && bc.caoDo.length) && !cdTrangThai[bc.id]) doCaoDoBai(bc);
+}
+// ---- Đường cao độ ca sĩ: bài tách từ bản cũ, giọng gắn từ file ngoài hoặc tách lại thì chưa có → tự dò từ giọng đã tách ----
+const cdTrangThai = {};
+async function doCaoDoBai(song) {
+  const ghi = t => { cdTrangThai[song.id] = t; const e = $('cdSub'); if (e && cur === 'bai:' + song.id) e.innerHTML = t; };
+  ghi('đang dò đường cao độ…');
+  try {
+    const { doCaoDo } = await import('./lib/cao-do.js');
+    const pcm = await ChamDiem.toMono16k(await ChamDiem.decodeBlob(song.vocal));
+    const midi = await doCaoDo(pcm, p => ghi('đang dò đường cao độ… ' + Math.round(p * 100) + ' %'));
+    const caoDo = [];
+    for (let i = 0; i < midi.length; i += 2) if (!isNaN(midi[i])) caoDo.push([+(i * 0.01).toFixed(2), +midi[i].toFixed(2)]);
+    if (!caoDo.length) { ghi('không dò được cao độ (file giọng gần như im lặng?) <button class="pl" data-k="docaodo">Dò lại</button>'); return; }
+    const moi = await Kho.song(song.id); if (!moi || !moi.vocal || moi.vocal.size !== song.vocal.size) return;   // giọng đã bị thay trong lúc dò
+    moi.caoDo = caoDo; await Kho.luuBai(moi); delete cdTrangThai[song.id];
+    if (cur === 'bai:' + song.id && !$('lib').hidden) showLib();
+  } catch (e) { ghi('dò cao độ lỗi: ' + esc(e.message || String(e)) + ' <button class="pl" data-k="docaodo">Dò lại</button>'); }
 }
 const trongThuMuc = tm => khoFiles.filter(r => Kho.thuMuc(r) === tm);
 const songOf = id => khoSongs.find(x => x.id === id);
@@ -367,7 +388,7 @@ function veGoc() {
 }
 function tomTatBai(s) {
   const n = khoFiles.filter(r => r.bai === s.id), thu = n.filter(r => r.loai !== 'tai' && r.loai !== 'ghep').length, gh = n.filter(r => r.loai === 'ghep').length;
-  const thieu = [!(s.times || []).some(t => t != null) && 'lời chưa căn câu', !s.nhacNen && 'chưa tách nhạc nền', !(s.caoDo && s.caoDo.length) && 'chưa có cao độ ca sĩ'].filter(Boolean);
+  const thieu = [!(s.times || []).some(t => t != null) && 'lời chưa căn câu', s.nghi && s.nghi.some(Boolean) && s.nghi.filter(Boolean).length + ' câu cần kiểm mốc', !s.nhacNen && 'chưa tách nhạc nền', !(s.caoDo && s.caoDo.length) && 'chưa có cao độ ca sĩ'].filter(Boolean);
   return (thieu.length ? 'thiếu: ' + thieu.join(', ') : 'nguyên liệu đủ') + ` · ${thu} bản thu${gh ? ' · ' + gh + ' bản ghép' : ''}`;
 }
 function veBai(s) {
@@ -375,13 +396,12 @@ function veBai(s) {
   const dl = (k, ic, ten, sub, ok) => `<div class="krow" ${ok ? `data-nl="${k}"` : ''}><div class="ic">${ic}</div><div class="nm">${ten}<small>${sub}</small></div>${ok ? '<button class="pl" data-nghe-nl="' + k + '">Nghe</button><button class="dl" data-tai-nl="' + k + '" aria-label="Tải xuống">⬇</button>' : ''}</div>`;
   const dc = (s.times || []).filter(t => t != null).length;
   return `<div class="kpath"><a data-mo="">‹ Kho bài</a> / <b>${esc(s.title)}</b></div>
-    <div class="kuse"><button data-k="thuam">🎙 Thu âm bài này</button><button class="b2" data-k="phatam">🗣 Luyện phát âm</button></div>
     <div class="ksec">Nguyên liệu</div>
     <div class="klist">
       ${dl('audio', '🎵', 'Bài gốc', 'file đã nạp', !!s.audio)}
       ${dl('nhacNen', '🎹', 'Nhạc nền (đã tách giọng)', s.nhacNen ? 'dùng khi thu âm' : 'chưa có: tách bài để có nhạc nền', !!s.nhacNen)}
-      ${dl('vocal', '🎤', 'Giọng ca sĩ (đã tách)', s.vocal ? (s.caoDo && s.caoDo.length ? 'có đường cao độ để so khi thu' : 'chưa có đường cao độ') : 'chưa có', !!s.vocal)}
-      <div class="krow" data-k="loi"><div class="ic">📝</div><div class="nm">Lời bài<small>${s.lines.length} câu · ${dc === s.lines.length ? 'đã căn theo nhạc' : `đã căn ${dc}/${s.lines.length} câu`} · chạm để xem, sửa, căn câu</small></div><span class="gt">›</span></div>
+      ${dl('vocal', '🎤', 'Giọng ca sĩ (đã tách)', s.vocal ? (s.caoDo && s.caoDo.length ? 'có đường cao độ để so khi thu' : `<span id="cdSub">${cdTrangThai[s.id] || 'đang dò đường cao độ…'}</span>`) : 'chưa có', !!s.vocal)}
+      <div class="krow" data-k="loi"><div class="ic">📝</div><div class="nm">Lời bài<small>${s.lines.length} câu · ${dc === s.lines.length ? 'đã căn theo nhạc' : `đã căn ${dc}/${s.lines.length} câu`}${(s.nghi || []).some(Boolean) ? ` · <b style="color:var(--warn)">${s.nghi.filter(Boolean).length} câu cần kiểm mốc</b>` : ''} · chạm để xem, sửa, căn câu</small></div><span class="gt">›</span></div>
     </div>
     <div class="ksec">Thư mục của bài</div>
     <div class="klist">${Kho.CON_BAI.map(([k, t]) => rowDir(`bai:${s.id}/${k}`, 'f', t, `${trongThuMuc(`bai:${s.id}/${k}`).length} file`)).join('')}</div>
@@ -401,7 +421,7 @@ function veFiles(tm, s) {
   const bar = `<div class="kbar">${nhan || tm.endsWith('/thu') ? '<button data-k="up">⬆ Tải file lên</button>' : ''}${fs.length ? '<button data-k="zip">⬇ Tải cả thư mục (.zip)</button>' : ''}${rieng ? '<button data-k="doitentm">Đổi tên</button><button data-k="xoatm">Xoá thư mục</button>' : ''}</div>`;
   const sec = s && tm.endsWith('/thu') ? `<div class="ksec">${fs.length} bản thu <button data-k="xep">${xepCau ? 'Xếp theo câu ▾' : 'Xếp theo thời gian ▾'}</button></div>` : '';
   const rows = fs.map(r => rowFile(r, s, by)).join('');
-  return path + bar + sec + `<div class="klist">${rows || `<div class="kempty">${tm.endsWith('/thu') ? 'Chưa có bản thu. Bấm “Thu âm bài này” ở thư mục bài.' : tm.endsWith('ghep') ? 'Chưa có bản ghép. Chọn các bản thu rồi bấm Ghép.' : 'Thư mục trống.'}</div>`}</div>`
+  return path + bar + sec + `<div class="klist">${rows || `<div class="kempty">${tm.endsWith('/thu') ? 'Chưa có bản thu. Vào Thu âm, chọn bài này ở dòng “Bài” rồi thu.' : tm.endsWith('ghep') ? 'Chưa có bản ghép. Vào Thu âm › Ghép bài để ghép.' : 'Thư mục trống.'}</div>`}</div>`
     + (tm.endsWith('/thu') ? '<div class="knote">Tải file lên ở đây sẽ vào thư mục “Tải lên” của bài (Bản thu chỉ chứa bản thu trong Thu âm).</div>' : '');
 }
 function rowFile(r, s, by) {
@@ -442,9 +462,8 @@ $('khoNoi').onclick = async e => {
   if (g('[data-f]') && !g('button')) { const id = +g('[data-f]').dataset.f; chon.has(id) ? chon.delete(id) : chon.add(id); veKho(); return; }
   const k = g('[data-k]') && g('[data-k]').dataset.k; if (!k) return;
   if (k === 'them') openSheet(`<div style="font-weight:700;font-size:17px">Thêm bài vào Kho</div><div class="menu">
-      <button data-a="themfile">Chọn file nhạc trong máy<small>mp3, m4a, mp4, video… App tự tách giọng ca sĩ, chép lời, dò cao độ, rồi tạo thư mục cho bài.</small></button>
+      <button data-a="themfile">Chọn file nhạc (dán lời trước nếu có)<small>Mở màn Thêm bài: dán lời để app tự căn thời điểm từng câu, rồi chọn file mp3, m4a, video… App tự tách giọng ca sĩ, dò cao độ và tạo thư mục cho bài.</small></button>
       <button data-a="themyt">Tìm trên YouTube hoặc dán link<small>Cần trình trợ giúp chạy trên máy tính (cài một lần). Chọn bài là app tải và tách luôn.</small></button>
-      <button data-a="themtay">Tự dán lời và chọn file<small>Khi đã có sẵn lời (có thể dạng LRC có mốc thời gian).</small></button>
       <button data-a="nhap">Nhập bài từ file .hochat<small>File xuất từ máy khác (ví dụ chuyển từ máy tính sang iPhone).</small></button>
     </div><button class="ghost" data-a="close">Đóng</button>`);
   else if (k === 'up') { $('upFile').value = ''; $('upFile').click(); }
@@ -456,11 +475,10 @@ $('khoNoi').onclick = async e => {
   else if (k === 'xoatm') { const fs = trongThuMuc(cur); if (!confirm(fs.length ? `Xoá thư mục này? ${fs.length} file trong đó KHÔNG bị xoá mà trở về chỗ cũ (Thu tự do, Tải lên hoặc thư mục bài).` : 'Xoá thư mục trống này?')) return;
     for (const r of fs) { delete r.thuMuc; await Kho.luu(r); } Kho.xoaThuMucRieng(cur.slice(3)); showLib(''); }
   else if (bs) {
-    if (k === 'thuam') location.href = './?bai=' + encodeURIComponent(bs.id);
-    else if (k === 'phatam') location.href = './phat-am.html?bai=' + encodeURIComponent(bs.id);
-    else if (k === 'loi') openSong(bs.id);
+    if (k === 'loi') openSong(bs.id);
     else if (k === 'tachgiong') { S = bs; separateVocals(); }
     else if (k === 'ganvoc') { S = bs; $('vFile').click(); }
+    else if (k === 'docaodo') { delete cdTrangThai[bs.id]; doCaoDoBai(bs); }
     else if (k === 'xuat') exportSong(bs);
     else if (k === 'doiten') { const t2 = prompt('Tên bài:', bs.title); if (t2 && t2.trim()) { bs.title = t2.trim(); await Kho.luuBai(bs); veKho(); } }
     else if (k === 'xoabai') {
@@ -612,7 +630,7 @@ async function openSong(id) {
   if (!S.times.some(t => t != null)) hint('Bấm nút đồng hồ ở góc trên để căn từng câu theo nhạc.', 1);
 }
 function renderLines() {
-  $('lines').innerHTML = S.lines.map((l, i) => `<div class="ln${S.times[i] == null ? ' notime' : ''}${i === sel ? ' sel' : ''} ${S.lang}" data-i="${i}">
+  $('lines').innerHTML = S.lines.map((l, i) => `<div class="ln${S.times[i] == null ? ' notime' : ''}${S.nghi && S.nghi[i] ? ' nghi' : ''}${i === sel ? ' sel' : ''} ${S.lang}" data-i="${i}">
     <span class="tm">${S.best && S.best[i] != null ? `<b style="color:${col(S.best[i])}">${S.best[i]}</b> · ` : ''}${fmt(S.times[i])}</span>
     <div class="tks" lang="${VOICE[S.lang]}">${tokens(S.lang, l).map(t => `<span class="tk${t.pn ? ' pn' : ''}">${S.lang === 'ja' ? `<span class="f">${esc(t.f || '')}</span>` : ''}<span class="s">${esc(t.s)}</span><span class="p">${esc(t.p || '')}</span></span>`).join('')}</div>
     ${S.tr && S.tr[i] ? `<div class="tr">${esc(S.tr[i])}</div>` : ''}</div>`).join('');
@@ -700,6 +718,7 @@ function syncShow() {
 $('syncTap').onclick = () => {
   if (syncK >= S.lines.length) return syncEnd();
   S.times[syncK] = Math.max(0, au.currentTime - 0.25 * rate);   // bù thời gian phản xạ
+  if (S.nghi) S.nghi[syncK] = false;
   syncK++; renderLines(); syncShow();
   if (syncK >= S.lines.length) syncEnd();
 };
@@ -846,26 +865,24 @@ $('panel').onclick = async e => {
   else if (a === 'vocdel') { S.vocal = null; await dbPut(S); setSrc('audio'); $('sheet').hidden = true; updateUI(); hint('Đã bỏ giọng ca sĩ tách riêng.'); }
   else if (a === 'export') { $('sheet').hidden = true; exportSong(S); }
   else if (a === 'sep') separateVocals();
-  else if (a === 'pt') { stopAll(); location.href = './?bai=' + encodeURIComponent(S.id); }
-  else if (a === 'themfile') { $('sheet').hidden = true; $('mp3File').value = ''; $('mp3File').click(); }
+  else if (a === 'tucan') tuCan();
+  else if (a === 'themfile') { location.href = './tach-bai.html'; }
   else if (a === 'themyt') { location.href = './tach-bai.html?youtube=1'; }
   else if (a === 'themtay') { $('sheet').hidden = true; moThemTay(); }
   else if (a === 'nhap') { $('sheet').hidden = true; $('impFile').click(); }
   else if (a === 'chuyen') chuyen(b.dataset.tm);
   else if (a === 'chuyenmoi') { const t = prompt('Tên thư mục mới:'); const tm = t && Kho.taoThuMuc(t); if (tm) chuyen('tm:' + tm.id); }
-  else if (a === 'pa') { stopAll(); location.href = './phat-am.html?bai=' + encodeURIComponent(S.id); }
 };
 $('menuBtn').onclick = () => openSheet(`<div class="menu">
   <button data-a="sep">Tách giọng ca sĩ trên máy này<small>${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'Nên làm trên máy tính: điện thoại có thể rất chậm hoặc hết bộ nhớ. ' : ''}Lần đầu tải mô hình 172 MB, mỗi bài mất vài phút.</small></button>
-  <button data-a="voc">${S.vocal ? 'Thay' : 'Gắn'} giọng ca sĩ đã tách riêng<small>File chỉ có giọng hát, không có nhạc. Giúp chấm điểm chính xác hơn.</small></button>
+  <button data-a="tucan">Tự căn câu theo giọng ca sĩ<small>Whisper (chạy trên máy này) nghe ${S.vocal ? 'giọng ca sĩ đã tách' : 'bài gốc (chưa tách giọng nên kém chính xác hơn)'}, rồi khớp với lời bài để điền thời điểm từng câu. Câu đoán sẽ tô vàng để bạn kiểm.</small></button>
+  <button data-a="voc">${S.vocal ? 'Thay' : 'Gắn'} giọng ca sĩ đã tách riêng<small>File chỉ có giọng hát, không có nhạc. App dò lại đường cao độ ca sĩ từ file này.</small></button>
   ${S.vocal ? '<button data-a="vocdel">Bỏ giọng ca sĩ tách riêng</button>' : ''}
-  ${['vi', 'zh', 'ja', 'ko', 'en'].includes(S.lang) ? '<button data-a="pa">Luyện phát âm lời bài<small>Mỗi câu lời một mục: nghe máy đọc, đọc theo và chấm.</small></button>' : ''}
-  <button data-a="pt">Thu âm bài này<small>${S.nhacNen ? 'Nhạc nền đã tách' : 'Bài gốc'} vào tai nghe, lời chạy theo nhạc, thu từng câu và ghép bài.</small></button>
   <button data-a="export">Xuất bài thành file<small>Để chuyển sang iPhone qua AirDrop, Zalo hoặc iCloud Drive, rồi mở bằng Nhập bài.</small></button>
   </div><button class="ghost" data-a="close">Đóng</button>`);
 $('vFile').onchange = async () => {
   const f = $('vFile').files[0]; $('vFile').value = ''; if (!f) return;
-  S.vocal = f; await dbPut(S); $('sheet').hidden = true; updateUI(); hint('Đã gắn giọng ca sĩ. Bấm "Nghe: bài gốc" để chuyển sang nghe riêng giọng.');
+  S.vocal = f; S.caoDo = null; delete cdTrangThai[S.id]; await dbPut(S); $('sheet').hidden = true; updateUI(); hint('Đã gắn giọng ca sĩ. Bấm "Nghe: bài gốc" để chuyển sang nghe riêng giọng.');
   if (!$('lib').hidden) showLib();
 };
 let src = 'audio';
@@ -879,7 +896,35 @@ function setSrc(s) {
 }
 $('srcBtn').onclick = () => setSrc(src === 'audio' ? 'vocal' : 'audio');
 $('nudgeL').onclick = () => nudge(-0.2); $('nudgeR').onclick = () => nudge(0.2);
-async function nudge(d) { if (sel < 0) return; S.times[sel] = Math.max(0, +(S.times[sel] + d).toFixed(2)); await dbPut(S); renderLines(); playLine(sel); }
+async function nudge(d) { if (sel < 0) return; S.times[sel] = Math.max(0, +(S.times[sel] + d).toFixed(2)); if (S.nghi) S.nghi[sel] = false; await dbPut(S); renderLines(); playLine(sel); }
+
+/* ---------- Tự căn câu: Whisper chép lời giọng ca sĩ, rồi khớp âm với lời bài (lib/can-loi.js) ---------- */
+let dangCan = false;
+async function tuCan() {
+  if (dangCan) return; const song = S; if (!song || !(song.vocal || song.audio)) return;
+  dangCan = true; au.pause();
+  try {
+    openSheet('<div style="font-weight:700;font-size:17px">Tự căn câu</div><div class="note" id="canTxt">Đang chuẩn bị…</div>');
+    const [cl, ca] = await Promise.all([import('./lib/chep-loi.js'), import('./lib/can-loi.js')]);
+    const size = 'small';
+    if (!(await cl.daCoMoHinh(size)) && !confirm(`Lần đầu cần tải mô hình chép lời Whisper khoảng ${cl.dungLuongMB(size)} MB (một lần, trình duyệt giữ lại cho các lần sau). Nên dùng Wi-Fi. Tải không?`)) { $('sheet').hidden = true; return; }
+    const txt = t => { const el = $('canTxt'); if (el) el.textContent = t; };
+    txt('Đang đọc ' + (song.vocal ? 'giọng ca sĩ' : 'bài gốc') + '…');
+    const pcm = await ChamDiem.toMono16k(await ChamDiem.decodeBlob(song.vocal || song.audio));
+    const lang = ['vi', 'zh', 'ja', 'ko', 'en'].includes(song.lang) ? song.lang : '';
+    const asr = await cl.chepLoi(pcm, { size, lang, onStep: (ph, p) => txt(`Whisper đang nghe… ${Math.round((p || 0) * 100)} %`) });
+    txt('Đang khớp với lời bài…');
+    const r = ca.canLoi(song.lines, asr.lines || [], await ca.amDoc(song.lang || asr.lang || 'vi', './'));
+    song.times = r.lines.map(l => +l.t.toFixed(2)); song.nghi = r.lines.map(l => !!l.doan);
+    await dbPut(song); if (S === song) renderLines();
+    const k = song.nghi.filter(Boolean).length;
+    openSheet(`<div style="font-weight:700;font-size:17px">Đã căn ${song.lines.length} câu</div>
+      <div class="note">Khớp được ${Math.round(r.khop * 100)} % âm giữa lời bài và tiếng Whisper nghe được.${k ? ` <b>${k} câu</b> không nghe rõ nên app đoán theo câu trước và sau, đang tô vàng.` : ''}</div>
+      <div class="note">Chạm từng câu để nghe lại. Lệch thì chỉnh bằng nút Đầu câu −0,2s / +0,2s, hoặc căn tay (nút đồng hồ).</div><button class="ghost" data-a="close">Đóng</button>`);
+  } catch (e) {
+    openSheet(`<div style="font-weight:700;font-size:17px">Không căn được</div><div class="note">${esc(e.message || String(e))}</div><div class="note">Nên dùng Chrome hoặc Edge bản mới trên máy tính.</div><button class="ghost" data-a="close">Đóng</button>`);
+  } finally { dangCan = false; }
+}
 
 /* ---------- Tách giọng ca sĩ (Demucs trong trình duyệt) ---------- */
 let separating = false;
@@ -899,7 +944,7 @@ async function separateVocals() {
   try {
     const mod = await import('./lib/tach-giong.js');
     const vocal = await mod.tachGiong(song.audio, step);
-    song.vocal = vocal; await dbPut(song); refCache.id = null;
+    song.vocal = vocal; song.caoDo = null; delete cdTrangThai[song.id]; await dbPut(song); refCache.id = null;
     if (S === song) { setSrc('vocal'); updateUI(); }
     openSheet(`<div style="font-weight:700;font-size:17px">Đã tách xong (${Math.round((Date.now() - t0) / 1000)} giây, ${mod.backend()})</div>
       <div class="note">Đang phát riêng giọng ca sĩ. Bấm "Nghe: giọng ca sĩ" để chuyển lại bài gốc. Muốn luyện trên iPhone: bấm ⋯ rồi Xuất bài thành file.</div>
