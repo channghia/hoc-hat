@@ -92,7 +92,13 @@
   #app.karaoke #readout, #app.karaoke #needleWrap { display: none; }
   #app.karaoke #playBtn, #app.karaoke #musicBtn, #app.karaoke #openBtn { display: none; }
   #app:not(.karaoke) .konly { display: none !important; }
-  #graphBox .kLeg { position: absolute; right: 8px; top: 6px; font-size: 11px; color: var(--dim); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
+  #app.karaoke #ctrls { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* Thu theo bài: màn chính chỉ còn nút chính, mọi tùy chỉnh nằm trong ⚙ */
+  #kSet { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 4px; }
+  #kSet .vol, #kSet #kVols { border: 0; padding: 0; background: none; }
+  #kSet .tt { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; margin: 10px 0 2px; }
+  #kNangCao summary { cursor: pointer; color: var(--dim); font-size: 14px; padding: 8px 0; }
+  #graphBox .kLeg { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--dim); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
   #graphBox .kLeg i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin: 0 3px 0 6px; }
   #kCent { position: absolute; left: 8px; top: 6px; font-size: 13px; font-weight: 700; color: var(--acc); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
   #kCent:empty { display: none; }
@@ -153,7 +159,6 @@
     <button class="ctl" id="musicBtn" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg><span>Nhạc</span></button>
     <button class="ctl" id="openBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h6l2 2h10v10H3z"/></svg><span>Mở bản thu</span></button>
     <button class="ctl konly" id="kCauBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg><span>Thu câu</span></button>
-    <button class="ctl konly" id="kLapBtn" title="Bật thì khi thu một câu, hết câu app tự thu tiếp lần nữa cho tới khi bấm Dừng"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/></svg><span>Lặp câu</span></button>
     <button class="ctl konly" id="kGhepBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h7M4 12h7M4 18h7M15 6l5 6-5 6"/></svg><span>Ghép bài</span></button>
     <input id="openFile" type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.webm,.ogg,.flac,.aac,.mp4,.mov" hidden>
   </div>
@@ -924,11 +929,28 @@ $('copyBtn').onclick = async () => {
 let kS = null, kSel = -1, kLap = false, kDung = false, kPhien = null, kFiles = [], kBy = {}, kVoc = null, kGocSrc = null, kDoan = null;
 const kV = $('kVocal'), kG = $('kGoc');
 for (const el of [mu, kV]) for (const p of ['webkitPreservesPitch', 'preservesPitch']) if (p in el) el[p] = true;
+// Màn thu theo bài chỉ để nút chính (Thu liền, Thu câu, Ghép bài); âm lượng, tốc độ, lặp câu, mic/loa vào ⚙.
+function kGomCaiDat() {
+  const P = $('panel'), h = P.querySelector('h3'), set = document.createElement('div');
+  set.id = 'kSet';
+  set.innerHTML = '<div class="tt">Nghe khi thu</div>';
+  set.appendChild($('kVols')); set.appendChild($('volRow'));
+  set.insertAdjacentHTML('beforeend', '<div class="tt">Cách thu</div><label class="vol" style="gap:8px"><input type="checkbox" id="kLapChk"> Lặp câu<span class="small" style="flex:1">bấm Thu câu, hết câu app tự thu tiếp lần nữa cho tới khi bấm Dừng; mỗi lần giữ riêng</span></label><div class="tt">Mic và tai nghe</div>');
+  set.appendChild($('io'));
+  set.querySelector('#kLapChk').onchange = e => { kLap = e.target.checked; kNutCau(); };
+  h.firstChild.textContent = 'Tùy chỉnh ';
+  h.after(set);
+  // phần kỹ thuật ít dùng gập lại; 2 dòng nhạc nền của chế độ thu tự do thì ẩn (bài đã có nhạc nền)
+  const nc = document.createElement('details'); nc.id = 'kNangCao'; nc.innerHTML = '<summary>Nâng cao</summary>';
+  [...P.children].filter(e => e !== h && e !== set).forEach(e => nc.appendChild(e));
+  P.appendChild(nc);
+  [$('musicFile'), $('musicVol')].forEach(e => { const r = e.closest('.r'); if (r) r.hidden = true; });
+}
 async function kBat(s) {
   kS = s;
   if (!(s.times || []).some(t => t != null)) { say('Bài này chưa căn câu theo nhạc nên chưa thu từng câu được. Vào Kho bài › Lời bài › Căn câu.', 'warn'); kS = null; return; }
   $('app').classList.add('karaoke');
-  $('panel').insertBefore($('io'), $('sessRow'));   // ô chọn mic/loa vào ⚙ để đồ thị và lời lên cao
+  kGomCaiDat();
   $('recBtn').querySelector('span').textContent = 'Thu liền';
   $('recsBtn').setAttribute('aria-label', 'Thư mục bài này trong Kho');
   try { Kho.dung('bai:' + s.id); } catch (_) {}
@@ -953,7 +975,7 @@ function kVeCau() {
   $('kGhepBtn').querySelector('span').innerHTML = `Ghép bài<br><small style="font-weight:400">${co}/${n} câu đã có</small>`;
   kNutCau();
 }
-function kNutCau() { if (!kS || (rec && rec.state === 'recording')) return; $('kCauBtn').querySelector('span').textContent = kSel < 0 ? 'Thu câu' : (kBy[kSel] ? 'Thu lại câu ' : 'Thu câu ') + (kSel + 1); }
+function kNutCau() { if (!kS || (rec && rec.state === 'recording')) return; $('kCauBtn').querySelector('span').textContent = kSel < 0 ? 'Thu câu' : (kBy[kSel] ? 'Thu lại câu ' : 'Thu câu ') + (kSel + 1) + (kLap ? ' ↻' : ''); }
 function kChon(i, moBang) {
   if (!kS || kS.times[i] == null) { say('Câu này chưa có mốc thời gian, vào Kho bài để căn câu.', 'warn'); return; }
   kSel = i;
@@ -982,7 +1004,6 @@ $('kCauBtn').onclick = () => {
   if (kSel < 0) return say('Chạm vào một ô câu trước.', 'warn');
   kThu(kSel, kLap);
 };
-$('kLapBtn').onclick = () => { kLap = !kLap; $('kLapBtn').classList.toggle('on', kLap); say(kLap ? 'Lặp câu: bấm Thu câu, hết câu app tự thu tiếp lần nữa (nghỉ 1 giây), cho tới khi bấm Dừng. Mỗi lần được giữ riêng.' : 'Đã tắt lặp câu.'); };
 $('kGhepBtn').onclick = () => { if (rec && rec.state === 'recording') return; location.href = './ghep.html?bai=' + encodeURIComponent(kS.id); };
 async function kSauThu(r, ph) {
   await kNap();
