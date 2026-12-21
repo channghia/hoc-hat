@@ -1190,14 +1190,10 @@ function moPhongMo() {
   const co = !!(window.MoPhong && MO_BAI[cur.key]);
   $('pMoKhung').hidden = !co; $('prac').classList.toggle('coMo', co); $('prac').classList.toggle('tho', cur.t === 'breath');
   if (!co) return;
-  // Bài thở không cần micro: phát video hoạt hình (Google Flow) thay cho hình SVG; các bài chạy theo micro vẫn dùng SVG.
-  moVid = null; $('pMo').classList.toggle('video', cur.t === 'breath'); $('pMo').innerHTML = '';
-  if (cur.t === 'breath') {
-    moVid = document.createElement('video');
-    Object.assign(moVid, { src: 'media/tho-4-4-8.mp4', poster: 'media/tho-4-4-8.jpg', muted: true, playsInline: true, preload: 'auto' });
-    moVid.setAttribute('playsinline', ''); moVid.setAttribute('aria-label', 'Hoạt hình phổi và cơ hoành khi thở 4–4–8');
-    $('pMo').appendChild(moVid);
-  } else MoPhong.gan($('pMo'));
+  // Mọi bài đều dùng hình SVG chạy theo đồng hồ của bài tập, nên phổi nở và xẹp đúng từng giây của nhịp.
+  // (21/12: bỏ video Flow ở bài thở vì trong video phổi nở xong từ giây thứ 2 và còn phồng lên lúc bắt đầu thở ra, lệch nhịp 4–4–8.)
+  moVid = null; $('pMo').classList.remove('video'); $('pMo').innerHTML = '';
+  MoPhong.gan($('pMo'));
   moPhongNghi();
 }
 // Video dài 16 s: hít 0–4 s, giữ 4–8 s, thở ra 8–16 s. Nhịp khác thì đổi tốc độ phát từng đoạn cho khớp.
@@ -1226,13 +1222,13 @@ function moPhongNghi() {
   if (moVid) { moVid.pause(); moVid.currentTime = 0; return; }
   MoPhong.ve({ vol: 0.4, am: 'nghi' });
 }
-// Nhịp thở: hít bằng mũi (a giây) → giữ (b) → thở ra "fff" (c). Thể tích phổi 0,3 → 1 → 0,3.
+// Nhịp thở: hít bằng mũi (a giây) → giữ (b) → thở ra "fff" (c). Thể tích phổi 0,3 → 1 → 0,3. Thể tích đổi ĐỀU theo thời gian: hết đúng a giây thì phổi đầy, hết đúng c giây thì về mức đầu.
 function moPhongTho(u, a, b, c) {
   if ($('pMoKhung').hidden) return;
   if (moVid) { moChu(u < a ? 'hit' : u < a + b ? 'giu' : 'tho'); moVideoTho(u, a, b, c); return; }
   const em = x => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, x)));
   if (u < a) { const p = u / a; moChu('hit');
-    MoPhong.ve({ vol: 0.3 + 0.7 * em(p), khi: 0.35 + 0.6 * Math.sin(Math.PI * p), duong: 'mui', am: 'nghi', hoanh: 1, suon: 1, cam: ['suon', 'bung', 'mui'] }); }
+    MoPhong.ve({ vol: 0.3 + 0.7 * p, khi: 0.6, duong: 'mui', am: 'nghi', hoanh: 1, suon: 1, cam: ['suon', 'bung', 'mui'] }); }
   else if (u < a + b) { moChu('giu'); MoPhong.ve({ vol: 1, khi: 0, am: 'nghi', hoanh: 0.6, suon: 0.6, cam: ['suon'] }); }
   else { const p = (u - a - b) / c; moChu('tho');
     // Thở ra chậm: cơ hít vào nhả dần (hãm), cuối hơi cơ bụng mới vào cuộc.
