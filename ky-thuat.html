@@ -846,6 +846,7 @@ function xepHang() {
 function videoHD(key) {
   const ten = VIDEO_HD[key], v = $('pVidV'), b = $('pVidBtn');
   v.pause(); v.hidden = true; v.removeAttribute('src'); v.load();
+  $('pInfo').hidden = !!ten;   // 21/12 user: bài có video hướng dẫn thì khỏi đoạn chữ giải thích
   $('pVid').hidden = !ten; if (!ten) return;
   b.textContent = '▶ Xem video hướng dẫn';
   b.onclick = () => {
@@ -864,7 +865,7 @@ function tomTat() {
     : cur.t === 'hold' ? `Nốt <b>${nm(holdNote)}</b> · dài <b>${holdLen} giây</b>`
     : cur.t === 'ear' ? `<b>${v('pN')}</b> lượt` + ($('pIv') ? ` · quãng <b>${chu('pIv')}</b> <b>${chu('pDir').toLowerCase()}</b>` : '')
     : cur.t === 'breath' ? `Nhịp <b>${chu('pBr')}</b>` : '';
-  $('pTom').innerHTML = (t ? t + ' · ' : '') + 'đổi trong ⚙';
+  $('pTom').innerHTML = t ? t + ' · đổi trong ⚙' : '';
 }
 $('pGear').onclick = () => { fillSettings(); $('setBai').hidden = !$('pCtl').innerHTML.trim(); $('set').hidden = false; };
 $('pClose').onclick = () => { buoiDang = -1; stopRun(); $('pVidV').pause(); $('prac').hidden = true; render(); };
