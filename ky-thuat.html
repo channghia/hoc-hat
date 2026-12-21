@@ -430,6 +430,7 @@ if (CAM_AM) {
 // chưa có video thì hiện chữ) và các bài tập. Mỗi bài chỉ nằm ở MỘT nhóm.
 // Kiến thức lấy từ SECS / HD_CAM_AM: chuỗi bắt đầu bằng <h4> thành một mục gập, '!' là lời nhắc, '@' là nguồn.
 const NHOM = [
+  { id: 'lich-tap', ic: '📅', ten: 'Lịch tập & giữ giọng', mt: 'Tập bao lâu, nghỉ thế nào, lỗi hay gây đau họng', kt: [['Lịch tập'], ['An toàn', 'HD']], khu: 'Bắt đầu từ đây' },
   { id: 'tho', ic: '🫁', ten: 'Hơi thở', mt: 'Hơi ra ổn định, đều và đủ lực', ex: ['breath', 'hiss', 'staccato'], kt: [['Hơi thở']], khu: 'Nền tảng' },
   { id: 'khoi-dong', ic: '🔥', ten: 'Khởi động & hạ giọng', mt: 'Làm ấm dây thanh trước khi hát, thả lỏng sau khi hát', ex: ['straw', 'lip', 'scale5', 'cool', 'coolglide'], kt: [['Khởi động']], khu: 'Nền tảng' },
   { id: 'khau-hinh', ic: '👄', ten: 'Khẩu hình & độ vang', mt: 'Hàm, lưỡi, môi đúng chỗ để tiếng tròn và vang', ex: ['hum', 'vowels'], kt: [['Khẩu hình']], khu: 'Nền tảng' },
@@ -438,7 +439,6 @@ const NHOM = [
   { id: 'giu-not', ic: '➖', ten: 'Giữ nốt', mt: 'Giữ một nốt vững, điều khiển to nhỏ', ex: ['hold', 'messa'], kt: [['Giữ nốt']], khu: 'Kỹ thuật' },
   { id: 'luyen-lay', ic: '〰️', ten: 'Luyến láy & độ rung', mt: 'Chuyển nốt liền, nhanh, rung giọng tự nhiên', ex: ['run', 'turn', 'vibtrain', 'vibcheck'], kt: [['Luyến láy']], khu: 'Kỹ thuật' },
   { id: 'phat-am', ic: '🗣️', ten: 'Phát âm lời', mt: 'Đọc rõ lời bài, kể cả tiếng nước ngoài', link: './phat-am.html', khu: 'Kỹ thuật' },
-  { id: 'lich-tap', ic: '📅', ten: 'Lịch tập & giữ giọng', mt: 'Tập bao lâu, nghỉ thế nào, lỗi hay gây đau họng', kt: [['Lịch tập'], ['An toàn', 'HD']], khu: 'Chỉ đọc' },
   { id: 'con-so', ic: '📏', ten: 'Các con số trong app', mt: 'Cent, độ rung, CPP… nghĩa là gì, bao nhiêu là tốt', kt: [['Chỉ số', 'HD']], khu: 'Chỉ đọc' }
 ];
 // Bài không nằm trong EX (mở trang khác).
