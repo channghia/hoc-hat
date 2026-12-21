@@ -249,7 +249,7 @@ const BO = [
         });
       };
     } },
-  { id: 'camAm', ten: 'Cảm âm: ô "Giọng bạn"', noi: 'Luyện tập › Cảm âm, bàn phím (cam-am)', vung: [65, 1100], async tao() {
+  { id: 'camAm', ten: 'Cảm âm: ô "Giọng bạn"', noi: 'Luyện tập › Cao độ, bàn phím (cam-am)', vung: [65, 1100], async tao() {
       const s = await nguon('cam-am.html'), f = 'cam-am.html';
       const D = new Function(`${dong(s, 'const YSR =', f)}\n${trich(s, 'function liveYin(', f)}\nreturn { liveYin };`)();
       return async (x, sr) => songSong(x, sr, 4096, buf => D.liveYin(buf, sr));
