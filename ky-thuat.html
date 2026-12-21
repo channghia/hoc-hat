@@ -145,6 +145,20 @@ document.documentElement.classList.add('sang');</script>
   #gt .panel { max-height: 94%; display: flex; flex-direction: column; gap: 10px; }
   #gtThan { overflow: auto; display: flex; flex-direction: column; gap: 10px; flex: 1; }
   #gt .gtX { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 20px; background: var(--panel); color: var(--text); font-size: 18px; }
+  #pBuoi { position: sticky; top: 0; z-index: 2; background: var(--acc-soft); border: 1px solid #C9DDEA; border-radius: 8px; padding: 8px 12px; display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
+  #pBuoi[hidden], #pLe[hidden], #pTiep[hidden] { display: none; }
+  #pBuoi .t { display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--acc); }
+  #pBuoi .t button { background: none !important; color: var(--dim) !important; font-weight: 400; font-size: 13px; padding: 0; min-height: 28px; }
+  .dots { display: flex; gap: 5px; } .dots i { flex: 1; height: 8px; border-radius: 4px; background: #C9DDEA; }
+  .dots i.da { background: #1E7A4E; } .dots i.dang { background: var(--acc); }
+  #pTiep { display: flex; flex-direction: column; gap: 8px; }
+  #pTiepGo { min-height: 60px; background: #1E7A4E; color: #fff; font-size: 17px; border-radius: 6px; line-height: 1.2; }
+  #pTiepGo small { display: block; font-weight: 400; font-size: 13px; opacity: .9; }
+  #pLai { min-height: 44px; background: var(--panel); color: var(--text); border-radius: 6px; }
+  .ltBig { min-height: 62px; background: var(--acc); color: #fff; font-size: 17px; border-radius: 6px; line-height: 1.2; flex: 0 0 auto; }
+  .ltBig small { display: block; font-weight: 400; font-size: 13px; opacity: .85; }
+  .ltBai.dang { border-color: var(--acc); background: var(--acc-soft); } .ltBai.dang .so { background: var(--acc); color: #fff; }
+  .ltBai em { font-style: normal; font-size: 12px; color: #8A9AA6; padding-right: 8px; }
   a.lk { color: var(--acc); font-weight: 600; text-decoration: underline; text-decoration-color: #9CC0D6; text-underline-offset: 3px; }
   a.lk::after { content: ' ▸'; font-size: .8em; }
   .gtVid { width: 100%; border-radius: 8px; background: #000; }
@@ -177,6 +191,8 @@ document.documentElement.classList.add('sang');</script>
 </div>
 
 <div class="sheet" id="prac" hidden><div class="panel">
+  <div id="pBuoi" hidden><div class="t"><b id="pBuoiT"></b><button id="pBuoiX" type="button">✕ Thoát buổi</button></div><div class="dots" id="pBuoiD"></div></div>
+  <a id="pLe" class="back" href="#" hidden></a>
   <h3><span id="pTitle"></span><button class="pGear" id="pGear" aria-label="Cài đặt">⚙</button><button id="pClose">Đóng</button></h3>
   <div id="pTom"></div>
   <div id="pVid" hidden><button id="pVidBtn" type="button">▶ Xem video hướng dẫn</button><video id="pVidV" controls playsinline preload="none" hidden></video></div>
@@ -187,6 +203,7 @@ document.documentElement.classList.add('sang');</script>
   <div id="pBox"><canvas id="pc"></canvas></div>
   <button id="pGo">Bắt đầu</button>
   <div id="pRes"></div>
+  <div id="pTiep" hidden><button id="pTiepGo" type="button"></button><button id="pLai" type="button">↻ Tập lại bài này</button></div>
 </div></div>
 
 <div class="sheet" id="gt" hidden><div class="panel">
@@ -346,6 +363,7 @@ const SECS = {
 // ---------- Nhật ký tập ----------
 // Mỗi lượt ghi vào Lịch sử tiến bộ chung (lib/lich-su.js). extra: số đo chi tiết của lượt (cent, độ chao, rung…).
 function logResult(key, score, extra) {
+  if (typeof buoiXong === 'function') setTimeout(() => buoiXong(key), 0);
   window.NhatKy && NhatKy.ghi('chấm', `Bài ${key}: ${Math.round(score)}${key === 'hiss' ? ' giây' : '%'}`);
   window.LichSu && LichSu.ghi({ loai: 'bai-tap', nhom: key, ten: EX[key] ? EX[key].name : key, [key === 'hiss' ? 'hoi' : 'diem']: Math.round(score), ...(extra || {}) });
 }
@@ -460,12 +478,12 @@ function ktCua(n) {   // các mục kiến thức của nhóm, theo thứ tự
   }
   return out;
 }
-function veKienThuc(n) {
+function veKienThuc(n, dong) {
   const ds = ktCua(n), nguon = ds.filter(x => typeof x === 'string' && x[0] === '@').map(x => x.slice(1));
   let h = '';
   if (n.video) h += `<video class="gtVid" src="${n.video}" controls playsinline preload="metadata"${n.poster ? ` poster="${n.poster}"` : ''}></video>`;
   else {
-    let dau = true;
+    let dau = !dong;
     for (const it of ds) {
       if (typeof it === 'object') { h += `<details class="acc"${dau ? ' open' : ''}><summary><b>${it.ten}</b>${it.gist ? `<span>${it.gist}</span>` : ''}</summary>${it.body}</details>`; dau = false; }
       else if (it[0] === '!') h += `<div class="tip">${it.slice(1)}</div>`;
@@ -508,10 +526,64 @@ function veNhom(n) {
       const kq = EX[k] ? ketQua(k) : { hom: 0, txt: '' };
       h += `<${e.href ? `a href="${e.href}"` : `div data-ex="${k}"`} class="ltBai${kq.hom ? ' da' : ''}"><span class="so">${kq.hom ? '✓' : i + 1}</span><span class="d"><b>${e.name}</b><small>${kq.txt || e.sub}</small></span><span class="go">Tập</span></${e.href ? 'a' : 'div'}>`;
     });
-  } else h += veKienThuc(n);   // nhóm chỉ đọc: hiện chữ ngay trên trang
+  } else if (n.id === 'lich-tap') h += veBuoiDs() + '<h4 class="nhomTap">Đọc thêm</h4>' + veKienThuc(n, true);
+  else h += veKienThuc(n);   // nhóm chỉ đọc: hiện chữ ngay trên trang
   $('list').innerHTML = h;
   if ($('ltXem')) $('ltXem').onclick = () => moGiaiThich(n);
+  if ($('ltBuoi')) $('ltBuoi').onclick = () => { const b = buoi(), i = BUOI.findIndex(x => !b.xong.includes(x.k)); moBuoi(i < 0 ? 0 : i); };
 }
+// ---------- Buổi tập hôm nay (21/12, user duyệt): tập theo buổi có thanh tiến độ; tập lẻ thì không ----------
+// Theo mục "Mỗi ngày 22 phút" của Lịch tập. Bước "hát một câu khó" mở Thu âm, không tính vào buổi.
+const BUOI = [{ k: 'breath', p: 2 }, { k: 'hiss', p: 1 }, { k: 'lip', p: 3 }, { k: 'scale5', p: 2 }, { k: 'siren', p: 3 }, { k: 'arp', p: 2 }, { k: 'hold', p: 2 }, { k: 'run', p: 2 }, { k: 'cool', p: 2 }];
+let buoiDang = -1;   // chỉ số bài đang tập trong buổi; -1 = tập lẻ
+function buoi() {
+  let b = null; try { b = JSON.parse(LS.get('hh.buoi', 'null')); } catch (_) {}
+  if (!b || b.ngay !== new Date().toDateString()) b = { ngay: new Date().toDateString(), xong: [] };
+  return b;
+}
+function luuBuoi(b) { LS.set('hh.buoi', JSON.stringify(b)); }
+function veBuoiDs() {
+  const b = buoi(), n = b.xong.length, tiep = BUOI.findIndex(x => !b.xong.includes(x.k));
+  const con = BUOI.filter(x => !b.xong.includes(x.k)).reduce((t, x) => t + x.p, 0);
+  let h = tiep < 0 ? '<button class="ltBig" id="ltBuoi">✓ Xong buổi tập hôm nay<small>Bấm để tập lại từ đầu</small></button>'
+    : `<button class="ltBig" id="ltBuoi">▶ ${n ? 'Tiếp tục' : 'Bắt đầu'} buổi tập hôm nay<small>${n ? `Đang ở bài ${tiep + 1}/${BUOI.length} · còn khoảng ${con} phút` : `${BUOI.length} bài · khoảng 22 phút`}</small></button>`;
+  h += '<h4 class="nhomTap">Buổi tập hôm nay (22 phút)</h4>';
+  BUOI.forEach((x, i) => {
+    const da = b.xong.includes(x.k), g = nhomCua(x.k);
+    h += `<div class="ltBai${da ? ' da' : i === tiep && n ? ' dang' : ''}" data-buoi="${i}"><span class="so">${da ? '✓' : i + 1}</span><span class="d"><b>${EX[x.k].name}</b><small>${g ? g.ten : ''}</small></span><em>${x.p} phút</em></div>`;
+  });
+  h += '<a class="ltBai" href="./"><span class="so">🎤</span><span class="d"><b>Hát một câu khó trong bài</b><small>Mở Thu âm, không tính vào buổi</small></span><em>3 phút</em></a>';
+  return h;
+}
+function moBuoi(i) {
+  const b = buoi(); if (b.xong.length >= BUOI.length) { b.xong = []; luuBuoi(b); }
+  buoiDang = i; openEx(BUOI[i].k);
+}
+function veThanhBuoi() {
+  const tl = buoiDang >= 0;
+  $('pBuoi').hidden = !tl; $('pTiep').hidden = true; $('pGo').hidden = false;
+  const n = NHOM.find(x => x.id === nhomQ()) || nhomCua(cur.key);
+  $('pLe').hidden = tl || !n; if (n) $('pLe').textContent = '‹ ' + n.ten;
+  if (!tl) return;
+  const b = buoi();
+  $('pBuoiT').textContent = `Buổi tập hôm nay · Bài ${buoiDang + 1}/${BUOI.length}`;
+  $('pBuoiD').innerHTML = BUOI.map((x, i) => `<i class="${i === buoiDang ? 'dang' : b.xong.includes(x.k) ? 'da' : ''}"></i>`).join('');
+}
+// Gọi từ logResult khi một lượt tập xong.
+function buoiXong(key) {
+  if (buoiDang < 0 || !cur || BUOI[buoiDang].k !== key) return;
+  const b = buoi(); if (!b.xong.includes(key)) b.xong.push(key); luuBuoi(b);
+  veThanhBuoi();
+  $('pBuoiD').children[buoiDang].className = 'da';
+  let i = BUOI.findIndex((x, j) => j > buoiDang && !b.xong.includes(x.k)); if (i < 0) i = BUOI.findIndex(x => !b.xong.includes(x.k));
+  $('pTiepGo').innerHTML = i < 0 ? 'Xong buổi tập hôm nay ✓<small>Về Lịch tập</small>' : `Bài tiếp theo ›<small>${i + 1}/${BUOI.length} · ${EX[BUOI[i].k].name}</small>`;
+  $('pTiepGo').onclick = () => { if (i < 0) { buoiDang = -1; $('pClose').onclick(); } else moBuoi(i); };
+  $('pTiep').hidden = false; $('pGo').hidden = true;
+  if ($('pTiep').scrollIntoView) $('pTiep').scrollIntoView({ block: 'end', behavior: 'smooth' });
+}
+$('pLai').onclick = () => { $('pTiep').hidden = true; $('pGo').hidden = false; $('pGo').onclick(); };
+$('pBuoiX').onclick = () => { buoiDang = -1; veThanhBuoi(); };
+$('pLe').onclick = e => { e.preventDefault(); $('pClose').onclick(); };
 function moGiaiThich(n) {
   $('gtTen').textContent = n.ic + ' ' + n.ten; $('gtThan').innerHTML = veKienThuc(n);
   $('gtVao').textContent = `Vào tập ${(n.ex || []).length} bài ›`;
@@ -526,8 +598,8 @@ function render() {
   if (n) veNhom(n); else veDanhSach();
   $('list').scrollTop = 0;
 }
-$('list').onclick = e => { const x = e.target.closest('[data-ex]'); if (x) { e.preventDefault(); openEx(x.dataset.ex); } };
-$('gtThan').addEventListener('click', e => { const x = e.target.closest('[data-ex]'); if (x) { e.preventDefault(); dongGiaiThich(); openEx(x.dataset.ex); } });
+$('list').onclick = e => { const bu = e.target.closest('[data-buoi]'); if (bu) { moBuoi(+bu.dataset.buoi); return; } const x = e.target.closest('[data-ex]'); if (x) { e.preventDefault(); buoiDang = -1; openEx(x.dataset.ex); } };
+$('gtThan').addEventListener('click', e => { const x = e.target.closest('[data-ex]'); if (x) { e.preventDefault(); dongGiaiThich(); buoiDang = -1; openEx(x.dataset.ex); } });
 { const q = new URLSearchParams(location.search);
   let id = q.get('nhom');
   if (!id && q.get('trang') === 'cam-am') id = 'cao-do';
@@ -764,7 +836,7 @@ function openEx(key) {
     if (cur.t === 'pat') { root += d; clampRoot(); } else { holdNote = Math.max(S.lo, Math.min(S.hi, holdNote + d)); if (ctx && !run) { unlock(); const t = ctx.currentTime + 0.03; voice(t, t + 0.8, [[t, holdNote]]); } }
     showRoot(); if (!run) drawIdle(); };
   $('pGo').textContent = 'Bắt đầu'; $('pGo').className = '';
-  $('prac').hidden = false; sizeCv(); drawIdle(); xepHang(); tomTat();
+  $('prac').hidden = false; veThanhBuoi(); sizeCv(); drawIdle(); xepHang(); tomTat();
 }
 // Bảng ⚙ › Bài này: mỗi cài đặt một hàng (nhãn bên trái), tách theo các nhãn .lbl.
 function xepHang() {
@@ -795,7 +867,7 @@ function tomTat() {
   $('pTom').innerHTML = (t ? t + ' · ' : '') + 'đổi trong ⚙';
 }
 $('pGear').onclick = () => { fillSettings(); $('setBai').hidden = !$('pCtl').innerHTML.trim(); $('set').hidden = false; };
-$('pClose').onclick = () => { stopRun(); $('pVidV').pause(); $('prac').hidden = true; render(); };
+$('pClose').onclick = () => { buoiDang = -1; stopRun(); $('pVidV').pause(); $('prac').hidden = true; render(); };
 $('pGo').onclick = async () => {
   if (run) { stopRun(true); return; }
   $('pVidV').pause();
