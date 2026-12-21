@@ -60,6 +60,9 @@ document.documentElement.classList.add('sang');</script>
   .panel h3 button { background: var(--acc); color: #0c1512; min-height: 36px; padding: 0 16px; flex: 0 0 auto; }
   #prac .panel { height: 100%; border-radius: 0; padding-top: max(12px, env(safe-area-inset-top)); }
   #pInfo { font-size: 14px; color: var(--dim); }
+  #pVid[hidden], #pVidV[hidden] { display: none; }
+  #pVidBtn { align-self: flex-start; min-height: 36px; padding: 0 14px; }
+  #pVidV { display: block; width: 100%; max-height: 70vh; margin-top: 6px; background: #000; border-radius: 10px; }
   #pInfo b { color: var(--text); }
   #pRead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 52px; }
   #pNote { font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -135,6 +138,7 @@ document.documentElement.classList.add('sang');</script>
 
 <div class="sheet" id="prac" hidden><div class="panel">
   <h3><span id="pTitle"></span><button id="pClose">Đóng</button></h3>
+  <div id="pVid" hidden><button id="pVidBtn" type="button">▶ Xem video hướng dẫn</button><video id="pVidV" controls playsinline preload="none" hidden></video></div>
   <div id="pInfo"></div>
   <div id="pRead"><div id="pNote">–</div><div id="pSide"><b id="pCents">–</b><div id="pExtra"></div></div></div>
   <div id="pPhase"></div>
@@ -224,6 +228,8 @@ const EX = {
 };
 // Bài đã có mô phỏng cơ thể (lib/mo-phong.js). Làm dần từng bài theo ý user (18/12).
 const MO_BAI = { breath: 1, hiss: 1, hold: 1 };
+// Video hướng dẫn từng bài (đã duyệt 21/12): mở đầu bằng tác dụng, rồi cách tập.
+const VIDEO_HD = { breath: 'tho-4-4-8', hiss: 'xi-sss', hold: 'giu-not-thang' };
 
 // ---------- Bài học ----------
 const SECS = {
@@ -606,7 +612,7 @@ function openEx(key) {
   cur = Object.assign({ key }, EX[key]); stopRun();
   $('pTitle').textContent = cur.name; $('pRes').innerHTML = ''; readout(0); $('pExtra').textContent = ''; phase('');
   $('pRead').style.display = cur.t === 'breath' ? 'none' : '';
-  moPhongMo();
+  moPhongMo(); videoHD(key);
   const steps = cur.steps || [0], lo = Math.min(...steps), hi = Math.max(...steps);
   const mid = Math.round((S.lo + S.hi) / 2) - 5;
   if (cur.t === 'pat') {
@@ -647,11 +653,24 @@ function openEx(key) {
   $('pGo').textContent = 'Bắt đầu'; $('pGo').className = '';
   $('prac').hidden = false; sizeCv(); drawIdle();
 }
+function videoHD(key) {
+  const ten = VIDEO_HD[key], v = $('pVidV'), b = $('pVidBtn');
+  v.pause(); v.hidden = true; v.removeAttribute('src'); v.load();
+  $('pVid').hidden = !ten; if (!ten) return;
+  b.textContent = '▶ Xem video hướng dẫn';
+  b.onclick = () => {
+    if (!v.hidden) { v.pause(); v.hidden = true; b.textContent = '▶ Xem video hướng dẫn'; return; }
+    if (run) stopRun(true);
+    if (!v.getAttribute('src')) { v.poster = `media/huong-dan/${ten}.jpg`; v.src = `media/huong-dan/${ten}.mp4`; }
+    v.hidden = false; b.textContent = '✕ Ẩn video'; v.play().catch(() => {});
+  };
+}
 function clampRoot() { const st = cur.steps; root = Math.max(S.lo - Math.min(...st), Math.min(S.hi - 1 - Math.max(...st), root)); }
 function showRoot() { const r = $('pRoot'); if (r) r.textContent = nm(cur.t === 'pat' ? root : holdNote); }
-$('pClose').onclick = () => { stopRun(); $('prac').hidden = true; if (sec === 'Lịch tập') render(); };
+$('pClose').onclick = () => { stopRun(); $('pVidV').pause(); $('prac').hidden = true; if (sec === 'Lịch tập') render(); };
 $('pGo').onclick = async () => {
   if (run) { stopRun(true); return; }
+  $('pVidV').pause();
   if (dangMo) return;   // đang mở mic/tải giọng mẫu cho lần bấm trước: bỏ qua lần bấm này
   dangMo = true;
   try {
