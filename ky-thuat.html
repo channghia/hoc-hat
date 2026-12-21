@@ -64,6 +64,7 @@ document.documentElement.classList.add('sang');</script>
   #pVidBtn { align-self: flex-start; min-height: 36px; padding: 0 14px; }
   #pVidV { display: block; width: 100%; max-height: 70vh; margin-top: 6px; background: #000; border-radius: 10px; }
   #pInfo b { color: var(--text); }
+  .hdxi { margin-top: 8px; } .hdxi summary { cursor: pointer; } .hdxi h4 { margin: 10px 0 4px; font-size: 14px; color: var(--text); } .hdxi p, .hdxi ul { margin: 0 0 6px; } .hdxi li { margin-bottom: 4px; } .hdxi i { color: var(--dim); font-size: 13px; }
   #pRead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-height: 52px; }
   #pNote { font-size: 44px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
   #pSide { text-align: right; font-size: 14px; color: var(--dim); }
@@ -535,7 +536,7 @@ render();
 { const n = NHOM.find(x => x.id === nhomQ()); if (n && n.ex && !new URLSearchParams(location.search).get('bai') && !LS.get('hh.lt.daXem.' + n.id, '')) moGiaiThich(n); }
 
 // ---------- Âm thanh ----------
-let ctx, stream, analyser, tbuf, master, micOn = false;
+let ctx, stream, analyser, tbuf, master, micOn = false, micSrc, hissAn, hissBuf;
 function setSession() { if (navigator.audioSession) try { navigator.audioSession.type = LS.get('hh.sess', 'auto'); } catch (_) {} }
 // iOS chỉ cho phát tiếng khi AudioContext được tạo/resume ngay trong lần chạm, trước mọi await.
 function unlock() {
@@ -560,7 +561,7 @@ async function startMic() {
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'NoMedia' };
     stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
-    const src = ctx.createMediaStreamSource(stream);
+    const src = ctx.createMediaStreamSource(stream); micSrc = src; hissAn = null;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 60;
     analyser = ctx.createAnalyser(); analyser.fftSize = 4096; tbuf = new Float32Array(analyser.fftSize);
     src.connect(hp); hp.connect(analyser);
@@ -747,7 +748,7 @@ function openEx(key) {
     if ($('pIv')) { $('pIv').value = LS.get('hh.kt.earIv', '7'); $('pIv').onchange = e => LS.set('hh.kt.earIv', e.target.value);
       $('pDir').value = LS.get('hh.kt.earDir', '1'); $('pDir').onchange = e => LS.set('hh.kt.earDir', e.target.value); }
   } else if (cur.t === 'hiss') {
-    $('pInfo').innerHTML = 'Bấm Bắt đầu và <b>im lặng 1 giây</b> để app nghe tiếng ồn phòng. Khi thấy "Xì!", hít sâu rồi xì <b>"sss"</b> nhỏ và đều tới khi hết hơi. Đưa máy cách miệng khoảng một gang tay.';
+    $('pInfo').innerHTML = 'Bấm Bắt đầu và <b>im lặng 1 giây</b> để app nghe tiếng ồn phòng. Khi thấy "Xì!", hít vào rồi xì <b>"sss"</b> nhỏ và đều tới khi hết hơi. Máy cách miệng một gang tay, lệch sang bên, <b>không thổi thẳng vào micro</b>.' + huongDanXi();
     $('pCtl').innerHTML = ''; const b = LS.get('hh.kt.hissBest', ''); if (b) $('pRes').innerHTML = `Kỷ lục của bạn: <b>${b} giây</b>. Mục tiêu tốt: 20 giây, rồi 30 giây trở lên.`;
   } else {
     $('pInfo').innerHTML = 'Theo vòng tròn: <b>hít vào bằng mũi</b> khi vòng nở, <b>giữ</b> nhẹ (không khoá cổ), rồi <b>thở ra bằng miệng thành tiếng "fff"</b> (môi dưới chạm nhẹ răng trên) khi vòng thu. Vì sao thở ra bằng miệng: khe hẹp ở môi cản bớt hơi nên hơi ra chậm và đều, và tiếng "fff" cho bạn nghe được hơi có đều hay không. Thở ra bằng mũi thì không nghe được, khó tự kiểm tra. Tay đặt ở eo để cảm nhận sườn nở.';
@@ -1055,39 +1056,93 @@ function drawHold(st, now) {
 }
 
 // ===== Xì hơi =====
+// Hướng dẫn đầy đủ bài xì, mỗi ý có nguồn. Ý nào các nguồn chưa thống nhất thì ghi rõ.
+function huongDanXi() { return `<details class="hdxi"><summary><b>Cách làm đầy đủ (có nguồn)</b></summary>
+<h4>1. Tư thế</h4><p>Đứng hoặc ngồi thẳng, xương ức nâng vừa phải, vai thả lỏng, hai tay ôm quanh eo (ngón cái ở sau lưng) để cảm nhận sườn. Giữ nguyên tư thế khi hít vào, không cần đổi dáng. <i>Nguồn: Emmons, Breath Management (theo R. Miller); McCarther, A Review of the Breathing Mechanism for Singing II.</i></p>
+<h4>2. Hít vào</h4><p>Hít vừa đủ, cảm giác sườn nở ra hai bên và phía sau. Không nâng vai, không hít căng cứng. <i>Nguồn: như trên.</i></p>
+<h4>3. Khẩu hình tiếng "s"</h4><ul>
+<li>Răng khép gần nhau, chừa khe nhỏ. Mặt lưỡi tạo một <b>rãnh hẹp ở giữa</b> để dồn luồng hơi bắn vào mặt sau răng cửa: chính chỗ hơi đập vào răng tạo ra tiếng xì. <i>Nguồn: Ladefoged &amp; Maddieson 1996 (qua Wikipedia "Sibilant").</i></li>
+<li>Có <b>hai cách đặt lưỡi, đều đúng</b>: (a) <b>đầu lưỡi hạ</b>, tựa sau răng cửa dưới, phần <b>phiến lưỡi</b> (ngay sau đầu lưỡi) áp gần <b>gờ lợi</b> trên; (b) <b>đầu lưỡi nâng</b>, áp gần gờ lợi trên. Trong 22 người nói bình thường được chụp, 12 người dùng cách (b), 10 người dùng cách (a). <i>Nguồn: Stone và cs., "Frequency of Apical and Laminal /s/…"; Dart 1991.</i></li>
+<li>Lưỡi chỉ <b>áp gần</b> gờ lợi, chừa khe cho hơi đi qua. Nếu chạm kín thì hơi bị chặn, sẽ ra tiếng "t".</li>
+<li>Tự kiểm tra: nghe thành "x" (như "sh" tiếng Anh) là lưỡi lùi vào trong quá; nghe ngọng như "th" là đầu lưỡi thò ra giữa hai hàm răng.</li></ul>
+<h4>4. Đặt máy</h4><ul>
+<li>Cách miệng khoảng một gang tay, đặt <b>lệch sang bên khoảng 45°</b>, không để luồng hơi thổi thẳng vào lỗ micro. Hơi thổi thẳng vào màng micro tạo ra tiếng gió ở dải trầm, không phải tiếng xì, nên app không tính. Một nghiên cứu về ghi âm giọng bằng điện thoại cũng đặt micro lệch 45° so với miệng (Awan và cs. 2024). Khoảng cách một gang tay là cách đặt của app, không lấy từ nghiên cứu.</li>
+<li>Để máy yên một chỗ suốt lượt: độ đều được tính theo độ to, nên máy dịch xa gần thì số đo cũng chao theo.</li>
+<li>Tắt quạt, điều hòa nếu được. Không dùng tai nghe Bluetooth vì micro của nó cắt mất dải cao của tiếng "s".</li></ul>
+<h4>5. Giữ hơi đều</h4><p>Xì nhỏ, to nhỏ như nhau từ đầu tới cuối. Giữ sườn nở càng lâu càng tốt, không thóp bụng đột ngột. Gần cuối hơi, tiếng xì nhỏ dần là bình thường: app vẫn nghe tới khi tiếng tắt hẳn. Không hít trộm giữa chừng, vì app đếm số lần ngắt và trừ phần đó khỏi thời gian.</p>
+<h4>Những điểm các nguồn chưa thống nhất</h4><ul>
+<li><b>Bài xì có giúp hát tốt hơn không:</b> đây là bài tập quen thuộc của giáo viên thanh nhạc, nhưng chưa có nghiên cứu chứng minh xì lâu hơn thì hát tốt hơn. Theo Johnson &amp; Sandage (J Voice 2021), chưa có bài tập giọng nào được xác lập để rèn sức bền hô hấp, và thời gian giữ âm tối đa chỉ là thước đo gián tiếp.</li>
+<li><b>Bụng phình hay bụng thóp:</b> Sundberg (KTH 1992) thấy ca sĩ chuyên nghiệp dùng cả hai kiểu, không có một kiểu duy nhất đúng. Emmons, theo Miller, thì nhấn mạnh giữ ngực cao và thở ra hai bên.</li>
+<li><b>Mục tiêu 20–30 giây</b> là mục tiêu tập của app, không phải chuẩn y khoa. Để so sánh: người lớn thường giữ một nguyên âm nhỏ được 15–20 giây (Goy và cs. 2013). Đó là nguyên âm, không phải tiếng "s".</li></ul>
+</details>`; }
+function hissChain() {
+  if (hissAn) return hissAn;
+  const top = Math.min(11000, ctx.sampleRate * 0.45);
+  const h1 = ctx.createBiquadFilter(), h2 = ctx.createBiquadFilter(), l1 = ctx.createBiquadFilter();
+  h1.type = h2.type = 'highpass'; h1.frequency.value = h2.frequency.value = 3000; l1.type = 'lowpass'; l1.frequency.value = top;
+  hissAn = ctx.createAnalyser(); hissAn.fftSize = 2048; hissBuf = new Float32Array(2048);
+  micSrc.connect(h1); h1.connect(h2); h2.connect(l1); l1.connect(hissAn);
+  return hissAn;
+}
 function startHiss() {
-  const t0 = ctx.currentTime; let floor = 0, nf = 0, began = 0, last = 0, ended = 0; const pts = [];
+  const an = hissChain(), t0 = ctx.currentTime, fl = [], flA = [], pts = [], gaps = [];
+  let began = 0, last = 0, ended = 0, run1 = 0, run1Start = 0, gapAt = 0, gio = 0, khac = 0, nen = 0, nenA = 0;
   run = { summary: () => {} };
+  const bandRms = () => { an.getFloatTimeDomainData(hissBuf); let s = 0; for (let i = 0; i < hissBuf.length; i++) s += hissBuf[i] * hissBuf[i]; return Math.sqrt(s / hissBuf.length); };
+  const trungVi = a => [...a].sort((x, y) => x - y)[a.length >> 1] || 0;
   const loop = () => {
     raf = khung(loop);
-    const f = readFrame(), now = ctx.currentTime;
+    const f = readFrame(), now = ctx.currentTime, rh = bandRms();
     $('pExtra').textContent = ''; $('pNote').textContent = began ? (Math.max(0, (ended || now) - began)).toFixed(1) + ' s' : '–'; $('pCents').textContent = '';
-    if (now - t0 < 1) { floor += f.rms; nf++; phase('Im lặng… đang nghe tiếng ồn phòng'); }
+    if (now - t0 < 1) { fl.push(rh); flA.push(f.rms); phase('Im lặng… đang nghe tiếng ồn phòng'); }
     else {
-      const thr = Math.max(0.004, (floor / Math.max(1, nf)) * 3);
-      if (!began) { phase('Xì!', 'ok'); if (f.rms > thr) { began = now; last = now; click(now, false); } }
-      else { if (f.rms > thr) last = now; pts.push({ x: now - began, r: f.rms });
-        if (now - last > 0.6) { ended = last; hissResult(pts.filter(p => p.x <= ended - began), ended - began); stopRun(); return; } }
+      if (!nen) { nen = trungVi(fl); nenA = trungVi(flA); }
+      // Ngưỡng chỉ dựa vào tiếng ồn của chính phòng và micro trong dải xì, không có mức tối thiểu cố định,
+      // nên để máy xa một gang tay (tiếng xì nhỏ) vẫn nhận. Bắt đầu: cao hơn ồn khoảng 10 dB, liền 0,2 s; đang xì: chỉ cần cao hơn khoảng 4 dB,
+      // để cuối hơi xì nhỏ dần vẫn được tính tới khi thật sự tắt.
+      const thr = Math.max(1e-5, nen * (began ? 1.6 : 3));
+      // Phần âm thanh tăng thêm so với lúc im lặng: tiếng xì tăng chủ yếu ở dải cao; ngân, nói, hay thổi thẳng
+      // vào màng micro (tiếng gió) tăng chủ yếu ở dải trầm.
+      const tangCao = Math.max(0, rh * rh - nen * nen), tangCaDai = Math.max(0, f.rms * f.rms - nenA * nenA);
+      const tram = tangCaDai > 10 * tangCao + 4 * nenA * nenA;
+      const ok = rh > thr && !tram;
+      if (!began) {
+        if (ok) { if (!run1) run1Start = now; run1++; } else run1 = 0;
+        if (tram) { if (rh > nen * 4) gio++; else khac++; }
+        if (run1 && now - run1Start >= 0.2) { began = run1Start; last = now; click(now, false); }
+        else phase(gio > 60 ? 'Nghe như đang thổi thẳng vào micro (tiếng gió). Đặt máy cách miệng một gang tay, hơi lệch sang bên, rồi xì "sss".'
+          : khac > 90 ? 'Chưa nghe ra tiếng "sss". Xì rõ "sss" (không phải "hà" hay "mmm"). Nếu đang dùng tai nghe Bluetooth, hãy dùng micro của máy.'
+          : now - t0 > 9 ? 'Vẫn chưa nghe thấy tiếng xì. Phòng có thể đang ồn (quạt, điều hòa): xì rõ hơn một chút, hoặc đưa máy gần hơn nhưng vẫn lệch sang bên.' : 'Xì!', gio > 60 || khac > 90 || now - t0 > 9 ? 'warn' : 'ok');
+      } else {
+        if (ok) { if (gapAt && now - gapAt > 0.25) gaps.push(now - gapAt); gapAt = 0; last = now; pts.push({ x: now - began, r: rh }); }
+        else if (!gapAt) gapAt = now;
+        if (now - last > 1) { ended = last; hissResult(pts.filter(p => p.x <= ended - began), ended - began, gaps); stopRun(); return; }
+      }
     }
     drawHiss(pts, began ? now - began : 0);
     moPhongXi(now - t0, began ? now - began : -1, began && now - last < 0.15);
   };
   loop();
 }
-function hissResult(pts, dur) {
-  const sec = Math.round(dur * 10) / 10, rs = pts.map(p => p.r).filter(r => r > 0);
-  const mean = rs.reduce((a, b) => a + b, 0) / Math.max(1, rs.length), sd = Math.sqrt(rs.reduce((a, b) => a + (b - mean) ** 2, 0) / Math.max(1, rs.length));
-  const cv = mean ? sd / mean : 1, best = +LS.get('hh.kt.hissBest', 0);
+function hissResult(pts, dur, gaps) {
+  const ngat = gaps.reduce((a, b) => a + b, 0), sec = Math.round((dur - ngat) * 10) / 10;
+  // Độ đều: độ lệch chuẩn của mức tiếng xì tính bằng dB, làm mượt 0,25 s để bỏ dao động tự nhiên của tiếng ồn.
+  const db = pts.map(p => 20 * Math.log10(p.r)), m = [];
+  for (let i = 0; i < db.length; i++) { const w = db.slice(Math.max(0, i - 7), i + 8); m.push(w.reduce((a, b) => a + b, 0) / w.length); }
+  const tb = m.reduce((a, b) => a + b, 0) / Math.max(1, m.length), chao = Math.sqrt(m.reduce((a, b) => a + (b - tb) ** 2, 0) / Math.max(1, m.length));
+  const best = +LS.get('hh.kt.hissBest', 0);
   if (sec > best) LS.set('hh.kt.hissBest', sec);
-  logResult('hiss', sec);
+  logResult('hiss', sec, { chaoDb: Math.round(chao * 10) / 10, ngat: gaps.length });
   $('pNote').textContent = sec + ' s';
-  $('pRes').innerHTML = `Giữ được <b>${sec} giây</b>${sec > best ? ' · <b class="ok">kỷ lục mới!</b>' : ` · kỷ lục ${best} giây`}. Luồng hơi: <b class="${cv < 0.35 ? 'ok' : cv < 0.6 ? 'warn' : 'bad'}">${cv < 0.35 ? 'rất ổn định' : cv < 0.6 ? 'khá ổn định' : 'chưa ổn định'}</b>.` +
-    (cv >= 0.35 ? ' Cố giữ tiếng "sss" to nhỏ như nhau từ đầu tới cuối, sườn mở lâu hơn.' : '') + (sec < 15 ? ' Hít sâu hơn bằng bụng và sườn, xì nhỏ lại.' : '');
+  const lop = chao < 2 ? 'ok' : chao < 4 ? 'warn' : 'bad', chu = chao < 2 ? 'rất ổn định' : chao < 4 ? 'khá ổn định' : 'chưa ổn định';
+  $('pRes').innerHTML = `Xì được <b>${sec} giây</b>${sec > best ? ' · <b class="ok">kỷ lục mới!</b>' : ` · kỷ lục ${best} giây`}. Luồng hơi: <b class="${lop}">${chu}</b> (to nhỏ chao ±${chao.toFixed(1)} dB).` +
+    (gaps.length ? ` Có <b class="warn">${gaps.length} lần ngắt</b> (tổng ${ngat.toFixed(1)} giây), đã trừ khỏi thời gian. Nếu là hít thêm hơi thì lần này chưa phải một hơi liền.` : '') +
+    (chao >= 2 ? ' Cố giữ tiếng "sss" to nhỏ như nhau từ đầu tới cuối, sườn mở lâu hơn, và giữ máy yên một chỗ.' : '') + (sec < 15 ? ' Hít sâu hơn bằng bụng và sườn, xì nhỏ lại.' : '');
   phase('Xong. Bấm Bắt đầu để thử lại.');
 }
 function drawHiss(pts, t) {
   g.clearRect(0, 0, W, H);
-  const span = Math.max(30, Math.ceil((t + 5) / 10) * 10), X = x => 8 + x / span * (W - 16), mx = Math.max(0.02, ...pts.map(p => p.r));
+  const span = Math.max(30, Math.ceil((t + 5) / 10) * 10), X = x => 8 + x / span * (W - 16), mx = Math.max(1e-4, ...pts.map(p => p.r));
   g.strokeStyle = '#2e343d'; g.fillStyle = '#6c7580'; g.font = '11px -apple-system, sans-serif';
   for (let s = 0; s <= span; s += 10) { g.beginPath(); g.moveTo(X(s), 0); g.lineTo(X(s), H); g.stroke(); g.fillText(s + 's', X(s) + 3, 12); }
   const best = +LS.get('hh.kt.hissBest', 0); if (best) { g.strokeStyle = '#f0b354'; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(X(best), 0); g.lineTo(X(best), H); g.stroke(); g.setLineDash([]); g.fillStyle = '#f0b354'; g.fillText('kỷ lục', X(best) + 3, 26); }
