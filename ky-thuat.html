@@ -145,6 +145,8 @@ document.documentElement.classList.add('sang');</script>
   #gt .panel { max-height: 94%; display: flex; flex-direction: column; gap: 10px; }
   #gtThan { overflow: auto; display: flex; flex-direction: column; gap: 10px; flex: 1; }
   #gt .gtX { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 20px; background: var(--panel); color: var(--text); font-size: 18px; }
+  a.lk { color: var(--acc); font-weight: 600; text-decoration: underline; text-decoration-color: #9CC0D6; text-underline-offset: 3px; }
+  a.lk::after { content: ' ▸'; font-size: .8em; }
   .gtVid { width: 100%; border-radius: 8px; background: #000; }
   #gtVao { min-height: 50px; background: var(--acc); color: #fff; border-radius: 6px; font-size: 16px; flex: 0 0 auto; }
   /* Màn bài tập gọn: chỉnh sửa nằm sau ⚙ */
@@ -203,7 +205,7 @@ document.documentElement.classList.add('sang');</script>
   <div class="r"><span>Tiếng mẫu</span><select id="sTone"><option value="giong">Giọng người</option><option value="tonghop">Tiếng tổng hợp</option></select></div>
   <p class="small" id="sToneInfo"></p>
   <div class="r"><label><input type="checkbox" id="sGuide">Phát nốt mẫu cả lúc mình hát (chỉ bật khi đeo tai nghe)</label></div>
-  <p class="small">Quãng giọng là vùng bạn hát được thoải mái, không phải nốt cao nhất từng với tới. Các bài khởi động sẽ dừng trước nốt cao nhất một nửa cung. Loại giọng dùng để đánh dấu gần đúng các điểm chuyển giọng. Nếu chưa biết, để "Tự đoán", rồi làm bài Trượt còi: chỗ giọng tự lật hoặc mỏng đi là điểm chuyển thật của bạn.</p>
+  <p class="small">Quãng giọng là vùng bạn hát được thoải mái, không phải nốt cao nhất từng với tới. Các bài khởi động sẽ dừng trước nốt cao nhất một nửa cung. Loại giọng dùng để đánh dấu gần đúng các điểm chuyển giọng. Nếu chưa biết, để "Tự đoán", rồi làm bài <a class="lk" href="?bai=siren">Trượt còi</a>: chỗ giọng tự lật hoặc mỏng đi là điểm chuyển thật của bạn.</p>
 </div></div>
 
 <script>
@@ -277,6 +279,8 @@ const MO_BAI = { breath: 1, hiss: 1, hold: 1, staccato: 1 };
 // Video hướng dẫn từng bài (đã duyệt 21/12): mở đầu bằng tác dụng, rồi cách tập.
 const VIDEO_HD = { breath: 'tho-4-4-8', hiss: 'xi-sss', hold: 'giu-not-thang', staccato: 'ha-ngat-tieng' };
 
+// Tên bài trong phần chữ thành liên kết mở thẳng bài đó (21/12: user khó tìm bài khi đọc danh sách các bước tập).
+const L = (k, t) => `<a class="lk" data-ex="${k}" href="?bai=${k}">${t || EX[k].name}</a>`;
 // ---------- Bài học ----------
 const SECS = {
   'Hơi thở': [
@@ -292,7 +296,7 @@ const SECS = {
     `<h4>Hàm, lưỡi, vòm miệng</h4><ul><li><b>Hàm dưới thả lỏng</b>, mở theo chiều dọc. Nốt càng cao mở càng rộng, khoảng hai ngón tay ở nốt cao. Không bành miệng ngang.</li><li><b>Lưỡi nằm thả</b>, đầu lưỡi chạm nhẹ chân răng cửa dưới.</li><li><b>Nâng vòm mềm</b>: cảm giác như bắt đầu ngáp hoặc ngửi bông hoa. Miệng trong rộng, tiếng tròn hơn.</li></ul>`,
     `<h4>Hát trên nguyên âm</h4><p>Tiếng vang ra từ nguyên âm. Ngân dài nguyên âm chính, <b>đặt phụ âm cuối thật nhanh ở cuối</b> nốt. Ví dụ "thương": ngân "ươ…" rồi mới khép "ng".</p><p>Với tiếng Việt, giai điệu đã thay cho dấu thanh. Hát rõ chữ, nhưng đừng cố uốn giọng theo dấu hỏi, ngã.</p>`,
     `<h4>Nốt cao: đổi nguyên âm một chút</h4><p>Lên cao, nguyên âm hẹp như "i", "ê" dễ bị chói và bóp cổ. Hãy mở nhẹ: "i" hơi về "ư", "a" hơi về "ơ" hoặc "o". Người nghe vẫn hiểu chữ, còn cổ bạn thoải mái hơn.</p>`,
-    `<h4>Đặt giọng phía trước</h4><p>Đây là <b>cảm giác</b>, không phải đẩy tiếng vào mũi. Ngân "mmm" hoặc "ng" và tìm cảm giác rung ở môi, sống mũi, gò má. Rồi mở ra nguyên âm mà vẫn giữ chỗ rung đó. Giọng sẽ sáng và đi xa mà không cần hát to.</p>`,
+    `<h4>Đặt giọng phía trước</h4><p>Đây là <b>cảm giác</b>, không phải đẩy tiếng vào mũi. ${L('hum','Ngân "mmm"')} hoặc "ng" và tìm cảm giác rung ở môi, sống mũi, gò má. Rồi mở ra nguyên âm mà vẫn giữ chỗ rung đó. Giọng sẽ sáng và đi xa mà không cần hát to.</p>`,
     { ex: 'hum' }, { ex: 'vowels' },
     '@<a href="https://academic.oup.com/book/49281" target="_blank" rel="noopener">R. Miller, The Structure of Singing</a> · <a href="https://singwise.com/articles/singing-in-the-upper-range" target="_blank" rel="noopener">Singwise: hát vùng cao</a> · <a href="https://vocology.utah.edu/_resources/documents/major_benefits_of_sovtes_titze.pdf" target="_blank" rel="noopener">I. Titze, bài bán tắc (SOVT)</a>'
   ],
@@ -307,12 +311,12 @@ const SECS = {
     '@<a href="https://en.wikipedia.org/wiki/Passaggio" target="_blank" rel="noopener">Passaggio</a> · <a href="https://www.phys.unsw.edu.au/jw/reprints/m1m2.pdf" target="_blank" rel="noopener">Henrich: cơ chế thanh quản M1/M2</a> · <a href="https://singwise.com/articles/singing-in-the-upper-range" target="_blank" rel="noopener">Singwise: hát vùng cao</a> · <a href="https://academic.oup.com/book/49281" target="_blank" rel="noopener">R. Miller, The Structure of Singing</a>'
   ],
   'Khởi động': [
-    `<h4>Thứ tự 10–15 phút</h4><ol><li>Hơi thở: nhịp thở 4-4-8, xì "sss".</li><li>Rung môi hoặc ngân "mmm" ở vùng giữa.</li><li>Thang 5 nốt, lên dần từng nửa cung.</li><li>Rải hợp âm và trượt còi để mở vùng cao.</li><li>Luyến nhanh để giọng linh hoạt.</li></ol>`,
+    `<h4>Thứ tự 10–15 phút</h4><ol><li>Hơi thở: ${L('breath','nhịp thở 4-4-8')}, ${L('hiss','xì "sss"')}.</li><li>${L('lip','Rung môi')} hoặc ${L('hum','ngân "mmm"')} ở vùng giữa.</li><li>${L('scale5','Thang 5 nốt')}, lên dần từng nửa cung.</li><li>${L('arp','Rải hợp âm')} và ${L('siren','trượt còi')} để mở vùng cao.</li><li>${L('run','Luyến nhanh')} để giọng linh hoạt.</li></ol>`,
     '!Bắt đầu <b>nhỏ tiếng</b> ở vùng giữa. Lên dần nửa cung, không ép nốt cao. Thấy rát, khàn hoặc đau thì dừng, uống nước ấm và nghỉ.',
     `<h4>Cách dùng bài luyện</h4><p>App phát mẫu trước, rồi tới lượt bạn hát lại đúng nhịp đó. Đường chấm là giọng bạn, thanh ngang là nốt cần hát. Hát xong mỗi lượt, nốt đúng tô xanh, lệch ít tô vàng, lệch nhiều tô đỏ, rồi bài dừng để bạn nghỉ. Bấm Bắt đầu lần nữa để hát lại; muốn lên hay xuống thì đổi nốt gốc bằng nút − +.</p><p>Nên đeo tai nghe. Nếu dùng loa ngoài, app chỉ phát mẫu trước, không phát khi bạn hát, để micro không nghe nhầm tiếng loa.</p>`,
-    `<h4>Thổi qua ống hút</h4><p>Nhóm bài "bán tắc" (rung môi, ngân "m", ống hút) giúp dây thanh rung nhẹ mà hiệu quả, rất hợp để khởi động và để giọng mệt hồi lại. Ống hút có nhiều bằng chứng nhất. Dùng ống hút uống nước bình thường, ngậm kín môi, ngân "u" qua ống: trượt lên xuống, rồi hát cả câu nhạc qua ống. Không phồng má.</p>`,
+    `<h4>Thổi qua ống hút</h4><p>Nhóm bài "bán tắc" (${L('lip','rung môi')}, ${L('hum','ngân "m"')}, ${L('straw','ống hút')}) giúp dây thanh rung nhẹ mà hiệu quả, rất hợp để khởi động và để giọng mệt hồi lại. Ống hút có nhiều bằng chứng nhất. Dùng ống hút uống nước bình thường, ngậm kín môi, ngân "u" qua ống: trượt lên xuống, rồi hát cả câu nhạc qua ống. Không phồng má.</p>`,
     { ex: 'straw' }, { ex: 'lip' }, { ex: 'scale5' }, { ex: 'arp' }, { ex: 'rossini' },
-    `<h4>Hạ giọng sau buổi tập</h4><p>Như giãn cơ sau khi chạy: 2–3 phút hát <b>nhỏ, chậm, đi dần xuống thấp</b> bằng rung môi, ống hút hoặc "mmm". Có thể kết thúc bằng vài tiếng giọng cá (vocal fry, tiếng lạo xạo rất nhẹ ở đáy giọng) nếu thấy dễ chịu, rồi nói chuyện bình thường nhẹ nhàng.</p>`,
+    `<h4>Hạ giọng sau buổi tập</h4><p>Như giãn cơ sau khi chạy: 2–3 phút hát <b>nhỏ, chậm, đi dần xuống thấp</b> bằng rung môi, ống hút hoặc "mmm" (bài ${L('cool')} và ${L('coolglide')}). Có thể kết thúc bằng vài tiếng giọng cá (vocal fry, tiếng lạo xạo rất nhẹ ở đáy giọng) nếu thấy dễ chịu, rồi nói chuyện bình thường nhẹ nhàng.</p>`,
     { ex: 'cool' }, { ex: 'coolglide' },
     '@<a href="https://vocology.utah.edu/_resources/documents/major_benefits_of_sovtes_titze.pdf" target="_blank" rel="noopener">I. Titze, bài bán tắc (SOVT)</a> · <a href="https://www.vocology.utah.edu/_resources/documents/intro_a_video_straw_phonation_titze.pdf" target="_blank" rel="noopener">I. Titze, thổi ống hút</a> · <a href="https://academic.csuohio.edu/voice-area/singer-resources/" target="_blank" rel="noopener">CSU: tài liệu cho người hát</a>'
   ],
@@ -326,14 +330,14 @@ const SECS = {
   'Luyến láy': [
     `<h4>Luyến (legato)</h4><p>Nối các nốt liền nhau, hơi không đứt giữa hai nốt. Tưởng tượng giọng là một sợi chỉ chạy qua các hạt cườm.</p>`,
     `<h4>Luyến nhanh và láy</h4><p>Chuỗi nốt nhanh hay hoa mỹ quanh nốt chính. Tập <b>chậm trước</b> cho đúng từng nốt, rồi tăng tốc độ. Hát nhẹ, đừng đánh hơi vào từng nốt (thành "a-ha-ha-ha"). Đổi tốc độ ngay trong bài luyện.</p>`,
-    `<h4>Độ rung (vibrato)</h4><p>Rung tự nhiên là dao động cao độ khoảng <b>5–7 lần mỗi giây</b>, rộng chừng <b>±¼ tới ±½ cung</b> ở nhạc nhẹ, còn ca sĩ cổ điển có thể rung tới <b>±1 cung</b>. Nó đến khi hơi đều và cổ họng thả lỏng, không phải do lắc hàm hay nhún bụng.</p><ol><li>Tập giữ nốt thẳng trước.</li><li>Đưa giọng qua lại nửa cung, chậm rồi nhanh dần.</li><li>Ngân dài, thả lỏng và để rung tự đến. Dùng bài đo độ rung để xem.</li></ol>`,
+    `<h4>Độ rung (vibrato)</h4><p>Rung tự nhiên là dao động cao độ khoảng <b>5–7 lần mỗi giây</b>, rộng chừng <b>±¼ tới ±½ cung</b> ở nhạc nhẹ, còn ca sĩ cổ điển có thể rung tới <b>±1 cung</b>. Nó đến khi hơi đều và cổ họng thả lỏng, không phải do lắc hàm hay nhún bụng.</p><ol><li>Tập ${L('hold','giữ nốt thẳng')} trước.</li><li>Đưa giọng qua lại nửa cung, chậm rồi nhanh dần (${L('vibtrain')}).</li><li>Ngân dài, thả lỏng và để rung tự đến. Dùng bài ${L('vibcheck')} để xem.</li></ol>`,
     { ex: 'run' }, { ex: 'turn' }, { ex: 'vibtrain' }, { ex: 'vibcheck' },
     '@<a href="https://pubmed.ncbi.nlm.nih.gov/15193655/" target="_blank" rel="noopener">nghiên cứu đo độ rung</a> · <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC8995401" target="_blank" rel="noopener">độ rung cổ điển và nhạc nhẹ</a> · <a href="https://academic.oup.com/book/49281" target="_blank" rel="noopener">R. Miller, The Structure of Singing</a>'
   ],
   'Lịch tập': [
     () => logSummary(),
-    `<h4>Mỗi ngày 22 phút</h4><ol><li>3 phút hơi thở: nhịp thở 4-4-8, xì "sss".</li><li>5 phút khởi động: ống hút hoặc rung môi, thang 5 nốt.</li><li>5 phút vùng giọng: trượt còi, rải hợp âm "nây".</li><li>4 phút giữ nốt và luyến nhanh.</li><li>3 phút hát một câu khó trong bài đang tập, trong app học hát.</li><li>2 phút hạ giọng: 5 nốt đi xuống, trượt xuống nhẹ.</li></ol>`,
-    `<h4>Theo tuần</h4><ul><li><b>Tuần 1–2:</b> hơi thở, khẩu hình, thang 5 nốt ở vùng giữa.</li><li><b>Tuần 3–4:</b> thêm trượt còi, rải hợp âm, giữ nốt 6 giây.</li><li><b>Tuần 5 trở đi:</b> nhỏ – to – nhỏ, luyến nhanh, thang 9 nốt, đo độ rung.</li></ul><p>Tập đều mỗi ngày một ít tốt hơn tập dồn một buổi dài.</p>`,
+    `<h4>Mỗi ngày 22 phút</h4><ol><li>3 phút hơi thở: ${L('breath','nhịp thở 4-4-8')}, ${L('hiss','xì "sss"')}.</li><li>5 phút khởi động: ${L('straw','ống hút')} hoặc ${L('lip','rung môi')}, ${L('scale5','thang 5 nốt')}.</li><li>5 phút vùng giọng: ${L('siren','trượt còi')}, ${L('arp','rải hợp âm "nây"')}.</li><li>4 phút ${L('hold','giữ nốt')} và ${L('run','luyến nhanh')}.</li><li>3 phút hát một câu khó trong bài đang tập, trong app học hát.</li><li>2 phút hạ giọng: ${L('cool','5 nốt đi xuống')}, ${L('coolglide','trượt xuống nhẹ')}.</li></ol>`,
+    `<h4>Theo tuần</h4><ul><li><b>Tuần 1–2:</b> hơi thở, khẩu hình, ${L('scale5','thang 5 nốt')} ở vùng giữa.</li><li><b>Tuần 3–4:</b> thêm ${L('siren','trượt còi')}, ${L('arp','rải hợp âm')}, ${L('hold','giữ nốt 6 giây')}.</li><li><b>Tuần 5 trở đi:</b> ${L('messa','nhỏ – to – nhỏ')}, ${L('run','luyến nhanh')}, ${L('rossini','thang 9 nốt')}, ${L('vibcheck','đo độ rung')}.</li></ul><p>Tập đều mỗi ngày một ít tốt hơn tập dồn một buổi dài.</p>`,
     `<h4>Giữ gìn giọng</h4><ul><li>Uống đủ nước, nước ấm trước khi hát. Hạn chế đồ lạnh, cay, rượu trước buổi tập.</li><li>Ngủ đủ giấc. Giọng mệt thì nghỉ, không hát khi đau họng hoặc khản tiếng.</li><li>Tránh gào thét, nói to lâu ở chỗ ồn, hắng giọng liên tục.</li><li>Khàn kéo dài trên hai tuần thì người hát nên đi khám tai mũi họng (hướng dẫn chung là 4 tuần, nhưng người dùng giọng nhiều nên đi sớm).</li><li><b>Đi khám ngay</b> nếu đau nhói khi hát, mất tiếng đột ngột, ho ra máu hoặc khó thở.</li></ul>`,
     '@<a href="https://www.aafp.org/pubs/afp/issues/2018/1115/p606.html" target="_blank" rel="noopener">AAO-HNS 2018 về khàn tiếng</a> · <a href="https://academic.csuohio.edu/voice-area/singer-resources/" target="_blank" rel="noopener">CSU: tài liệu cho người hát</a>'
   ]
@@ -353,7 +357,7 @@ function logSummary() {
   const by = {}; t.forEach(x => { const v = x.nhom === 'hiss' ? x.hoi : x.diem; if (v != null) (by[x.nhom] = by[x.nhom] || []).push(v); });
   const best = LS.get('hh.kt.hissBest', '');
   let h = `<h4>Bạn đã tập</h4><p>7 ngày qua: <b>${days.size}</b> ngày có tập.${best ? ` Kỷ lục xì hơi: <b>${best} giây</b>.` : ''}</p>`;
-  h += Object.keys(by).length ? '<ul>' + Object.keys(by).map(k => `<li>${EX[k] ? EX[k].name : k}: ${by[k].length} lượt, tốt nhất ${Math.max(...by[k])}${k === 'hiss' ? ' giây' : '%'}</li>`).join('') + '</ul>' : '<p class="small">Hôm nay chưa tập bài nào.</p>';
+  h += Object.keys(by).length ? '<ul>' + Object.keys(by).map(k => `<li>${EX[k] ? L(k) : k}: ${by[k].length} lượt, tốt nhất ${Math.max(...by[k])}${k === 'hiss' ? ' giây' : '%'}</li>`).join('') + '</ul>' : '<p class="small">Hôm nay chưa tập bài nào.</p>';
   h += '<p><a href="./lich-su.html?loai=bai-tap">Đồ thị tiến bộ từng bài, so sánh các lượt, xuất CSV ›</a></p>';
   return h;
 }
@@ -369,7 +373,7 @@ const HD_CAM_AM = {
     `<h4>Cảm âm là gì</h4><p>Là khả năng <b>nghe ra cao độ và hát trúng nó</b>. Hát lệch nốt thường không phải do dây thanh yếu mà do tai chưa so được giọng mình với nốt mẫu. Tập đều thì sai số giảm dần, và đo được bằng <b>cent</b>.</p>`,
     `<h4>Cent là gì</h4><p>Một bán cung (ví dụ từ C4 lên C#4) chia làm 100 cent. Lệch +30 cent nghĩa là cao hơn nốt đích gần một phần ba bán cung (<b>phô</b>), −30 cent là thấp hơn (<b>non</b>). Tai người thường bắt đầu nghe ra độ lệch khi hai nốt cách nhau khoảng 5 đến 10 cent, nếu nghe chúng liền nhau.</p>`,
     `<h4>Cảm âm nằm ở đâu trong app</h4><ul><li><a href="./cam-am.html?che-do=kb"><b>Luyện tập › Cảm âm</b></a>: bấm phím nghe nốt mẫu (giọng người hoặc piano) rồi hát theo, bật 🎧 Nghe giọng để thấy mình lệch bao nhiêu cent.</li><li><a href="./cam-am.html?che-do=loop"><b>Thu âm › Phân tích đoạn ngân</b></a>: cắt và lặp đoạn ngân của chính bạn, đo chất giọng, lưu thành mẫu cho bàn phím.</li><li><b>Kiến thức › Cảm âm &amp; chỉ số</b> (trang này): ý nghĩa các chỉ số, cách hát đúng, cảnh báo. Ba bài nghe rồi hát lại nằm ở mục <b>Bài tập</b>.</li></ul>`,
-    `<h4>Một buổi tập nên thế nào</h4><ol><li>Khởi động 5 đến 10 phút (rung môi, ngân "m", thổi ống hút, nhóm Khởi động &amp; hạ giọng).</li><li>Tập cảm âm 10 đến 15 phút ở vùng giọng thoải mái.</li><li>Nghỉ, uống nước. Hát nhỏ và đi dần xuống thấp 2 phút để hạ giọng.</li></ol>`
+    `<h4>Một buổi tập nên thế nào</h4><ol><li>Khởi động 5 đến 10 phút (${L('lip','rung môi')}, ${L('hum','ngân "m"')}, ${L('straw','thổi ống hút')}).</li><li><a class="lk" href="./cam-am.html?che-do=kb">Tập cảm âm</a> 10 đến 15 phút ở vùng giọng thoải mái.</li><li>Nghỉ, uống nước. Hát nhỏ và đi dần xuống thấp 2 phút để hạ giọng.</li></ol>`
   ],
   'Chỉ số': [
     '!Chạm vào một chỉ số để xem: <b>nó cho biết gì</b>, <b>số to hay nhỏ thì tốt</b>, <b>tập thế nào</b>, kèm bài tập gợi ý.',
@@ -522,7 +526,8 @@ function render() {
   if (n) veNhom(n); else veDanhSach();
   $('list').scrollTop = 0;
 }
-$('list').onclick = e => { const x = e.target.closest('[data-ex]'); if (x) openEx(x.dataset.ex); };
+$('list').onclick = e => { const x = e.target.closest('[data-ex]'); if (x) { e.preventDefault(); openEx(x.dataset.ex); } };
+$('gtThan').addEventListener('click', e => { const x = e.target.closest('[data-ex]'); if (x) { e.preventDefault(); dongGiaiThich(); openEx(x.dataset.ex); } });
 { const q = new URLSearchParams(location.search);
   let id = q.get('nhom');
   if (!id && q.get('trang') === 'cam-am') id = 'cao-do';
