@@ -1398,7 +1398,7 @@ $('exp35').onclick = () => exportSeq([3, 4, 5]);
 $('exp46').onclick = () => exportSeq([4, 5, 6]);
 
 // ================================================================ tab & cài đặt
-// Trang này có 2 chế độ, nằm ở 2 mục khác nhau của menu: Bàn phím (Luyện tập › Cảm âm) và Cắt & Lặp (Thu âm › Phân tích đoạn ngân).
+// Trang này có 2 chế độ, nằm ở 2 mục khác nhau của menu: Bàn phím (Luyện tập › Cao độ) và Cắt & Lặp (Thu âm › Phân tích đoạn ngân).
 const CHE_DO = (() => { const v = new URLSearchParams(location.search).get('che-do'); return v === 'loop' ? 'loop' : 'kb'; })();
 function showTab(t) {
   if (t !== CHE_DO) return;

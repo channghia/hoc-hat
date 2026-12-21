@@ -115,6 +115,44 @@ document.documentElement.classList.add('sang');</script>
   html.sang #pGo { color: #fff; border-radius: 6px; }
   h4.nhomTap { margin: 6px 0 -2px; font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; }
   html.sang #pBox { border-radius: 6px; background: #FFFFFF; border: 1px solid var(--line); }
+  /* Luyện tập theo nhóm (gộp Kiến thức, 21/12) */
+  .ltHint { font-size: 13px; color: var(--dim); }
+  .ltNhom { display: flex; gap: 12px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; text-decoration: none; color: inherit; flex: 0 0 auto; }
+  .ltNhom .ic, .ltTieu .ic { flex: 0 0 46px; height: 46px; border-radius: 8px; background: var(--acc-soft); display: grid; place-items: center; font-size: 23px; }
+  .ltNhom.doc .ic { background: #F2EEF8; }
+  .ltNhom .d { flex: 1; display: flex; flex-direction: column; }
+  .ltNhom .d b { font-size: 16px; color: var(--text); }
+  .ltNhom .d span { font-size: 13px; color: var(--dim); line-height: 1.35; }
+  .ltNhom .d em { font-style: normal; font-size: 12px; color: #8A9AA6; margin-top: 2px; }
+  .ltNhom .ch { color: #8A9AA6; font-size: 20px; }
+  .back { font-size: 14px; color: var(--acc); font-weight: 600; text-decoration: none; flex: 0 0 auto; }
+  .ltTieu { display: flex; gap: 12px; align-items: center; flex: 0 0 auto; }
+  .ltTieu h2 { margin: 0; font-size: 21px; color: var(--text); }
+  .ltTieu p { margin: 0; font-size: 14px; color: var(--dim); }
+  .ltXem { display: flex; align-items: center; gap: 10px; text-align: left; background: var(--acc-soft); color: var(--acc); border: 1px solid #C9DDEA; border-radius: 8px; padding: 10px 12px; font-size: 15px; flex: 0 0 auto; }
+  .ltXem small { display: block; font-weight: 400; font-size: 12px; color: var(--dim); }
+  .ltBai { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0 6px 0 12px; min-height: 58px; cursor: pointer; text-decoration: none; color: inherit; flex: 0 0 auto; }
+  .ltBai .so { flex: 0 0 26px; height: 26px; border-radius: 13px; background: var(--panel); color: var(--dim); font-size: 13px; font-weight: 700; display: grid; place-items: center; }
+  .ltBai.da .so { background: #E3F3EA; color: #1E7A4E; }
+  .ltBai .d { flex: 1; display: flex; flex-direction: column; padding: 6px 0; }
+  .ltBai .d b { font-size: 15px; color: var(--text); }
+  .ltBai .d small { font-size: 12px; color: #8A9AA6; line-height: 1.3; }
+  .ltBai .go { background: var(--acc); color: #fff; min-height: 40px; padding: 0 14px; font-size: 14px; font-weight: 600; border-radius: 6px; display: grid; place-items: center; }
+  #gt .panel { max-height: 94%; display: flex; flex-direction: column; gap: 10px; }
+  #gtThan { overflow: auto; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  #gt .gtX { width: 40px; height: 40px; min-height: 40px; padding: 0; border-radius: 20px; background: var(--panel); color: var(--text); font-size: 18px; }
+  .gtVid { width: 100%; border-radius: 8px; background: #000; }
+  #gtVao { min-height: 50px; background: var(--acc); color: #fff; border-radius: 6px; font-size: 16px; flex: 0 0 auto; }
+  /* Màn bài tập gọn: chỉnh sửa nằm sau ⚙ */
+  .pGear { margin-left: auto; width: 40px; min-height: 36px; padding: 0; font-size: 18px; background: var(--panel) !important; color: var(--text) !important; border: 1px solid var(--line) !important; }
+  #pTom { font-size: 13px; color: var(--dim); margin-top: -4px; }
+  #pTom b { color: var(--text); }
+  #set { z-index: 10; }
+  #set h5 { margin: 10px 0 2px; font-size: 12px; font-weight: 700; color: #8A9AA6; text-transform: uppercase; letter-spacing: .04em; }
+  #pCtl { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+  #pCtl .r .lbl { flex: 0 0 110px; }
+  #pCtl .r select { flex: 0 1 auto; }
+  #setBai { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 </style>
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/lich-su.js"></script>
@@ -129,24 +167,31 @@ document.documentElement.classList.add('sang');</script>
     <button class="icon" id="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.4" fill="#1e2228"/><circle cx="15" cy="17" r="2.4" fill="#1e2228"/></svg></button>
   </header>
   <nav id="khung"></nav>
-  <div id="secs"></div>
   <div id="list"></div>
 </div>
 
 <div class="sheet" id="prac" hidden><div class="panel">
-  <h3><span id="pTitle"></span><button id="pClose">Đóng</button></h3>
+  <h3><span id="pTitle"></span><button class="pGear" id="pGear" aria-label="Cài đặt">⚙</button><button id="pClose">Đóng</button></h3>
+  <div id="pTom"></div>
   <div id="pInfo"></div>
   <div id="pRead"><div id="pNote">–</div><div id="pSide"><b id="pCents">–</b><div id="pExtra"></div></div></div>
   <div id="pPhase"></div>
   <div id="pMoKhung" hidden><div id="pMo"></div><div id="pMoChu"></div></div>
   <div id="pBox"><canvas id="pc"></canvas></div>
-  <div class="row" id="pCtl"></div>
   <button id="pGo">Bắt đầu</button>
   <div id="pRes"></div>
 </div></div>
 
+<div class="sheet" id="gt" hidden><div class="panel">
+  <h3><span id="gtTen"></span><button class="gtX" id="gtX" aria-label="Đóng">✕</button></h3>
+  <div id="gtThan"></div>
+  <button id="gtVao">Vào tập ›</button>
+</div></div>
+
 <div class="sheet" id="set" hidden><div class="panel">
-  <h3>Cài đặt <button id="setClose">Xong</button></h3>
+  <h3>⚙ Cài đặt <button id="setClose">Xong</button></h3>
+  <div id="setBai"><h5>Bài này</h5><div class="row" id="pCtl"></div></div>
+  <h5>Chung cho mọi bài</h5>
   <div class="r"><span>Nốt thấp nhất</span><select id="sLo"></select></div>
   <div class="r"><span>Nốt cao nhất</span><select id="sHi"></select></div>
   <div class="r"><span>Loại giọng</span><select id="sVoice"><option value="auto">Tự đoán theo quãng</option><option value="bass">Nam trầm (bass)</option><option value="bari">Nam trung (baritone)</option><option value="tenor">Nam cao (tenor)</option><option value="mezzo">Nữ trung (mezzo)</option><option value="sop">Nữ cao (soprano)</option></select></div>
@@ -184,8 +229,8 @@ function fillSettings() {
   $('sLo').innerHTML = opts(33, 64, S.lo); $('sHi').innerHTML = opts(55, 91, S.hi);
   $('sVoice').value = S.voice; $('sTone').value = S.tone; toneInfo(); $('sGuide').checked = S.guide;
 }
-$('gear').onclick = () => { fillSettings(); $('set').hidden = false; };
-$('setClose').onclick = () => { $('set').hidden = true; render(); };
+$('gear').onclick = () => { fillSettings(); $('setBai').hidden = true; $('set').hidden = false; };
+$('setClose').onclick = () => { $('set').hidden = true; if ($('prac').hidden) render(); else tomTat(); };
 $('set').onclick = e => { if (e.target.id === 'set') $('setClose').onclick(); };
 const doiGioiMau = () => { if (window.GiongMau) GiongMau.setGioi(zone().fem ? 'nu' : 'nam').then(toneInfo); };
 $('sLo').onchange = e => { S.lo = +e.target.value; if (S.hi - S.lo < 12) S.hi = S.lo + 12; LS.set('hh.kt.lo', S.lo); LS.set('hh.kt.hi', S.hi); fillSettings(); doiGioiMau(); };
@@ -309,7 +354,7 @@ function logSummary() {
 // ---------- Hiển thị bài học ----------
 // Cảm âm đã tách khỏi Thanh nhạc, thuộc nhóm Phòng thu: ky-thuat.html?trang=cam-am là trang Hướng dẫn cảm âm
 // (link cũ ?muc=Cảm âm cũng vào đây). Trang Thanh nhạc thường không còn mục Cảm âm.
-const CAM_AM = (() => { const q = new URLSearchParams(location.search); return q.get('trang') === 'cam-am' || q.get('muc') === 'Cảm âm'; })();
+const CAM_AM = false;   // trang Hướng dẫn cảm âm cũ đã nhập vào nhóm Cao độ / Các con số của Luyện tập
 // Trang Hướng dẫn cảm âm (nhóm Phòng thu): giải thích chỉ số, cách hát đúng, cảnh báo giữ giọng.
 // Ba bài nghe–hát để ở mục "Bài tập" cuối cùng.
 const HD_CAM_AM = {
@@ -317,7 +362,7 @@ const HD_CAM_AM = {
     `<h4>Cảm âm là gì</h4><p>Là khả năng <b>nghe ra cao độ và hát trúng nó</b>. Hát lệch nốt thường không phải do dây thanh yếu mà do tai chưa so được giọng mình với nốt mẫu. Tập đều thì sai số giảm dần, và đo được bằng <b>cent</b>.</p>`,
     `<h4>Cent là gì</h4><p>Một bán cung (ví dụ từ C4 lên C#4) chia làm 100 cent. Lệch +30 cent nghĩa là cao hơn nốt đích gần một phần ba bán cung (<b>phô</b>), −30 cent là thấp hơn (<b>non</b>). Tai người thường bắt đầu nghe ra độ lệch khi hai nốt cách nhau khoảng 5 đến 10 cent, nếu nghe chúng liền nhau.</p>`,
     `<h4>Cảm âm nằm ở đâu trong app</h4><ul><li><a href="./cam-am.html?che-do=kb"><b>Luyện tập › Cảm âm</b></a>: bấm phím nghe nốt mẫu (giọng người hoặc piano) rồi hát theo, bật 🎧 Nghe giọng để thấy mình lệch bao nhiêu cent.</li><li><a href="./cam-am.html?che-do=loop"><b>Thu âm › Phân tích đoạn ngân</b></a>: cắt và lặp đoạn ngân của chính bạn, đo chất giọng, lưu thành mẫu cho bàn phím.</li><li><b>Kiến thức › Cảm âm &amp; chỉ số</b> (trang này): ý nghĩa các chỉ số, cách hát đúng, cảnh báo. Ba bài nghe rồi hát lại nằm ở mục <b>Bài tập</b>.</li></ul>`,
-    `<h4>Một buổi tập nên thế nào</h4><ol><li>Khởi động 5 đến 10 phút (rung môi, ngân "m", thổi ống hút, xem trang Thanh nhạc).</li><li>Tập cảm âm 10 đến 15 phút ở vùng giọng thoải mái.</li><li>Nghỉ, uống nước. Hát nhỏ và đi dần xuống thấp 2 phút để hạ giọng.</li></ol>`
+    `<h4>Một buổi tập nên thế nào</h4><ol><li>Khởi động 5 đến 10 phút (rung môi, ngân "m", thổi ống hút, nhóm Khởi động &amp; hạ giọng).</li><li>Tập cảm âm 10 đến 15 phút ở vùng giọng thoải mái.</li><li>Nghỉ, uống nước. Hát nhỏ và đi dần xuống thấp 2 phút để hạ giọng.</li></ol>`
   ],
   'Chỉ số': [
     '!Chạm vào một chỉ số để xem: <b>nó cho biết gì</b>, <b>số to hay nhỏ thì tốt</b>, <b>tập thế nào</b>, kèm bài tập gợi ý.',
@@ -369,57 +414,119 @@ if (CAM_AM) {
 }
 // Mỗi phần thanh nhạc có 2 mặt, nằm ở 2 mục của menu: Kiến thức (?muc=X, chỉ đọc) và Luyện tập (?che-do=tap&muc=X, chỉ bài tập).
 // Ở Luyện tập, Khởi động gom luôn bài tập của Hơi thở và Khẩu hình.
-const TAP = (() => { const q = new URLSearchParams(location.search); return !CAM_AM && (q.get('che-do') === 'tap' || !!q.get('bai')); })();
-const TAP_GOM = { 'Khởi động': ['Hơi thở', 'Khẩu hình', 'Khởi động'] }, TAP_CUA = { 'Hơi thở': 'Khởi động', 'Khẩu hình': 'Khởi động' };
-const ktLink = (muc, tap) => './ky-thuat.html?' + (tap ? 'che-do=tap&' : '') + 'muc=' + encodeURIComponent(muc);
-const coBaiTap = k => (SECS[k] || []).some(it => it && typeof it === 'object');
-if (!CAM_AM) { $('secs').style.display = 'none'; document.querySelector('header b').textContent = TAP ? 'Luyện tập' : 'Kiến thức thanh nhạc'; }
-const SEC_KEY = CAM_AM ? 'hh.ca.sec' : 'hh.kt.sec', SEC0 = CAM_AM ? 'Bắt đầu' : 'Hơi thở';
-let sec = LS.get(SEC_KEY, SEC0); if (!SECS[sec]) sec = SEC0;
-function render() {
-  $('secs').innerHTML = Object.keys(SECS).map(s => `<button class="${s === sec ? 'on' : ''}">${s}</button>`).join('');
-  // Trên điện thoại: thẻ chỉ số (có data-gist) thu gọn thành một dòng "tên · ý nghĩa", chạm để mở, bài tập gợi ý nằm trong thẻ.
-  const items = [];
-  let nguon = SECS[sec];
-  if (TAP) {   // chỉ bài tập, lời nhắc; Lịch tập giữ nguyên vì là kế hoạch tập
-    nguon = [];
-    const phan = TAP_GOM[sec] || [sec];
-    nguon.push('!Lý thuyết: ' + phan.map(k => `<a href="${ktLink(k)}">${k}</a>`).join(' · ') + ' (mục Kiến thức).');
-    for (const k of phan) {
-      if (phan.length > 1) nguon.push(`<h4 class="nhomTap">${k}</h4>`);
-      for (const it of SECS[k]) if (sec === 'Lịch tập' || typeof it === 'function' || typeof it === 'object' || (typeof it === 'string' && it[0] === '!')) nguon.push(it);
+// ---------- Luyện tập theo nhóm (21/12, user duyệt) ----------
+// Luyện tập và Kiến thức gộp làm một: mỗi nhóm là một mục tiêu, có phần giải thích (video thuyết minh nếu đã làm,
+// chưa có video thì hiện chữ) và các bài tập. Mỗi bài chỉ nằm ở MỘT nhóm.
+// Kiến thức lấy từ SECS / HD_CAM_AM: chuỗi bắt đầu bằng <h4> thành một mục gập, '!' là lời nhắc, '@' là nguồn.
+const NHOM = [
+  { id: 'tho', ic: '🫁', ten: 'Hơi thở', mt: 'Hơi ra ổn định, đều và đủ lực', ex: ['breath', 'hiss', 'staccato'], kt: [['Hơi thở']], khu: 'Nền tảng' },
+  { id: 'khoi-dong', ic: '🔥', ten: 'Khởi động & hạ giọng', mt: 'Làm ấm dây thanh trước khi hát, thả lỏng sau khi hát', ex: ['straw', 'lip', 'scale5', 'cool', 'coolglide'], kt: [['Khởi động']], khu: 'Nền tảng' },
+  { id: 'khau-hinh', ic: '👄', ten: 'Khẩu hình & độ vang', mt: 'Hàm, lưỡi, môi đúng chỗ để tiếng tròn và vang', ex: ['hum', 'vowels'], kt: [['Khẩu hình']], khu: 'Nền tảng' },
+  { id: 'cao-do', ic: '🎯', ten: 'Cao độ (cảm âm)', mt: 'Nghe đúng nốt, hát trúng nốt', ex: ['@kb', 'earSame', 'earMem', 'earInt'], kt: [['Bắt đầu', 'HD', ['Cảm âm nằm ở đâu trong app']], ['Hát đúng', 'HD']], khu: 'Nền tảng' },
+  { id: 'vung-giong', ic: '↕️', ten: 'Vùng giọng & chuyển giọng', mt: 'Nối giọng ngực lên giọng đầu không gãy', ex: ['siren', 'arp', 'octave', 'rossini'], kt: [['Vùng giọng']], khu: 'Kỹ thuật' },
+  { id: 'giu-not', ic: '➖', ten: 'Giữ nốt', mt: 'Giữ một nốt vững, điều khiển to nhỏ', ex: ['hold', 'messa'], kt: [['Giữ nốt']], khu: 'Kỹ thuật' },
+  { id: 'luyen-lay', ic: '〰️', ten: 'Luyến láy & độ rung', mt: 'Chuyển nốt liền, nhanh, rung giọng tự nhiên', ex: ['run', 'turn', 'vibtrain', 'vibcheck'], kt: [['Luyến láy']], khu: 'Kỹ thuật' },
+  { id: 'phat-am', ic: '🗣️', ten: 'Phát âm lời', mt: 'Đọc rõ lời bài, kể cả tiếng nước ngoài', link: './phat-am.html', khu: 'Kỹ thuật' },
+  { id: 'lich-tap', ic: '📅', ten: 'Lịch tập & giữ giọng', mt: 'Tập bao lâu, nghỉ thế nào, lỗi hay gây đau họng', kt: [['Lịch tập'], ['An toàn', 'HD']], khu: 'Chỉ đọc' },
+  { id: 'con-so', ic: '📏', ten: 'Các con số trong app', mt: 'Cent, độ rung, CPP… nghĩa là gì, bao nhiêu là tốt', kt: [['Chỉ số', 'HD']], khu: 'Chỉ đọc' }
+];
+// Bài không nằm trong EX (mở trang khác).
+const EX_NGOAI = { '@kb': { name: 'Bàn phím cảm âm', sub: 'Bấm phím nghe nốt mẫu, hát theo, xem lệch bao nhiêu cent.', href: './cam-am.html?che-do=kb' } };
+// Link cũ (?muc=…, ?che-do=tap, ?trang=cam-am) đưa về nhóm tương ứng.
+const NHOM_CU = { 'Hơi thở': 'tho', 'Khẩu hình': 'khau-hinh', 'Vùng giọng': 'vung-giong', 'Khởi động': 'khoi-dong', 'Giữ nốt': 'giu-not', 'Luyến láy': 'luyen-lay', 'Lịch tập': 'lich-tap', 'Cảm âm': 'cao-do' };
+const nhomCua = key => NHOM.find(n => (n.ex || []).includes(key));
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+function ktCua(n) {   // các mục kiến thức của nhóm, theo thứ tự
+  const out = [];
+  for (const [k, kho, bo] of n.kt || []) {
+    for (let it of ((kho === 'HD' ? HD_CAM_AM : SECS)[k] || [])) {
+      if (typeof it === 'function') it = it();
+      if (!it || typeof it !== 'string') continue;
+      const m = it.match(/^<h4(?: data-gist="([^"]*)")?>([^<]*)<\/h4>([\s\S]*)$/);
+      if (m && bo && bo.includes(m[2])) continue;
+      out.push(m ? { ten: m[2], gist: m[1] || '', body: m[3] } : it);
     }
-  } else if (!CAM_AM) {   // chỉ đọc
-    nguon = SECS[sec].filter(it => !(it && typeof it === 'object'));
-    if (coBaiTap(sec)) nguon.push(`!Bài tập cho phần này: <a href="${ktLink(TAP_CUA[sec] || sec, true)}">Luyện tập › ${TAP_CUA[sec] || sec}</a>`);
   }
-  for (let it of nguon) {
-    if (typeof it === 'function') it = it();
-    const last = items[items.length - 1];
-    if (typeof it === 'object' && last && last.acc) { last.ex.push(it); continue; }
-    const m = typeof it === 'string' && it.match(/^<h4 data-gist="([^"]*)">([^<]*)<\/h4>([\s\S]*)$/);
-    items.push(m ? { acc: true, ten: m[2], gist: m[1], body: m[3], ex: [] } : it);
-  }
-  $('list').innerHTML = items.map(it => {
-    if (it && it.acc) return `<details class="acc"><summary><b>${it.ten}</b><span>${it.gist}</span></summary>${it.body}${it.ex.map(x => { const e = EX[x.ex]; return `<div class="ex" data-ex="${x.ex}"><div class="d"><b>${e.name}</b>${e.sub}</div><span class="go">Tập</span></div>`; }).join('')}</details>`;
-    if (typeof it === 'object') { const e = EX[it.ex]; return `<div class="ex" data-ex="${it.ex}"><div class="d"><b>${e.name}</b>${e.sub}</div><span class="go">Tập</span></div>`; }
-    if (it[0] === '!') return `<div class="tip">${it.slice(1)}</div>`;
-    if (it[0] === '@') return `<div class="src">Nguồn: ${it.slice(1)}</div>`;
-    if (it.startsWith('<h4 class="nhomTap">')) return it;
-    return `<div class="card">${it}</div>`;
-  }).join('');
-  $('list').scrollTop = 0;
-  const on = $('secs').querySelector('.on'); if (on && on.scrollIntoView) on.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  return out;
 }
-$('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return; sec = b.textContent; LS.set(SEC_KEY, sec); render(); };
-$('list').onclick = e => { const x = e.target.closest('.ex'); if (x) openEx(x.dataset.ex); };
-{ const q = new URLSearchParams(location.search), mu = q.get('muc');
-  if (!CAM_AM && mu && SECS[mu]) { sec = mu; LS.set('hh.kt.sec', sec); }
-  const b = q.get('bai');   // mở thẳng một bài: hiện mục chứa bài đó
-  if (!CAM_AM && b) { const k = Object.keys(SECS).find(k => SECS[k].some(it => it && it.ex === b)); if (k) sec = k; }
-  if (TAP) { sec = TAP_CUA[sec] || sec; if (!coBaiTap(sec) && sec !== 'Lịch tập') sec = 'Khởi động'; }
-  window.KT_MUC = sec; if (window.Khung) Khung.dung(); }
+function veKienThuc(n) {
+  const ds = ktCua(n), nguon = ds.filter(x => typeof x === 'string' && x[0] === '@').map(x => x.slice(1));
+  let h = '';
+  if (n.video) h += `<video class="gtVid" src="${n.video}" controls playsinline preload="metadata"${n.poster ? ` poster="${n.poster}"` : ''}></video>`;
+  else {
+    let dau = true;
+    for (const it of ds) {
+      if (typeof it === 'object') { h += `<details class="acc"${dau ? ' open' : ''}><summary><b>${it.ten}</b>${it.gist ? `<span>${it.gist}</span>` : ''}</summary>${it.body}</details>`; dau = false; }
+      else if (it[0] === '!') h += `<div class="tip">${it.slice(1)}</div>`;
+      else if (it[0] !== '@') h += `<div class="card">${it}</div>`;
+    }
+  }
+  if (nguon.length) h += `<div class="src">Nguồn: ${nguon.join(' · ')}</div>`;
+  return h;
+}
+// Kết quả gần nhất của một bài (Lịch sử tiến bộ chung).
+function ketQua(key) {
+  const a = window.LichSu ? LichSu.tatCa().filter(x => x.loai === 'bai-tap' && x.nhom === key) : [];
+  if (!a.length) return { hom: 0, txt: '' };
+  const day = t => new Date(t).toDateString(), hom = a.filter(x => day(x.t) === day(Date.now())).length;
+  const cuoi = a.reduce((p, x) => x.t > p.t ? x : p), v = key === 'hiss' ? cuoi.hoi : cuoi.diem;
+  const gt = v == null ? '' : key === 'hiss' ? v + ' giây' : v + '%';
+  return { hom, txt: hom ? `Hôm nay: ${hom} lượt${gt ? ' · lần cuối ' + gt : ''}` : gt ? 'Lần trước: ' + gt : '' };
+}
+const nhomQ = () => new URLSearchParams(location.search).get('nhom');
+function veDanhSach() {
+  document.querySelector('header b').textContent = 'Luyện tập'; document.title = 'Luyện tập';
+  let h = '<div class="ltHint">Mỗi nhóm có phần giải thích và các bài tập cho cùng một mục tiêu.</div>', khu = '';
+  for (const n of NHOM) {
+    if (n.khu !== khu) { khu = n.khu; h += `<h4 class="nhomTap">${khu}</h4>`; }
+    const ex = (n.ex || []).filter(k => EX[k]), xong = ex.filter(k => ketQua(k).hom).length;
+    const phu = n.link ? 'theo từng bài trong Kho' : ex.length || n.ex ? `${(n.ex || []).length} bài${xong ? ` · hôm nay ✓ ${xong}/${ex.length}` : ''}` : '';
+    h += `<a class="ltNhom${n.ex || n.link ? '' : ' doc'}" href="${n.link || '?nhom=' + n.id}"><span class="ic">${n.ic}</span><span class="d"><b>${n.ten}</b><span>${n.mt}</span>${phu ? `<em>${phu}</em>` : ''}</span><span class="ch">›</span></a>`;
+  }
+  $('list').innerHTML = h;
+}
+function veNhom(n) {
+  document.querySelector('header b').textContent = 'Luyện tập'; document.title = n.ten + ' · Luyện tập';
+  let h = `<a class="back" href="./ky-thuat.html">‹ Tất cả nhóm</a>
+    <div class="ltTieu"><span class="ic">${n.ic}</span><div><h2>${n.ten}</h2><p>${n.mt}</p></div></div>`;
+  if (n.ex) {
+    h += `<button class="ltXem" id="ltXem">📖<span>Xem lại giải thích<small>${n.video ? 'Video thuyết minh' : 'Đọc phần giải thích'}</small></span></button>`;
+    h += '<h4 class="nhomTap">Bài tập · làm theo thứ tự</h4>';
+    n.ex.forEach((k, i) => {
+      const e = EX[k] || EX_NGOAI[k]; if (!e) return;
+      const kq = EX[k] ? ketQua(k) : { hom: 0, txt: '' };
+      h += `<${e.href ? `a href="${e.href}"` : `div data-ex="${k}"`} class="ltBai${kq.hom ? ' da' : ''}"><span class="so">${kq.hom ? '✓' : i + 1}</span><span class="d"><b>${e.name}</b><small>${kq.txt || e.sub}</small></span><span class="go">Tập</span></${e.href ? 'a' : 'div'}>`;
+    });
+  } else h += veKienThuc(n);   // nhóm chỉ đọc: hiện chữ ngay trên trang
+  $('list').innerHTML = h;
+  if ($('ltXem')) $('ltXem').onclick = () => moGiaiThich(n);
+}
+function moGiaiThich(n) {
+  $('gtTen').textContent = n.ic + ' ' + n.ten; $('gtThan').innerHTML = veKienThuc(n);
+  $('gtVao').textContent = `Vào tập ${(n.ex || []).length} bài ›`;
+  $('gt').hidden = false; $('gtThan').scrollTop = 0;
+  LS.set('hh.lt.daXem.' + n.id, '1');
+}
+function dongGiaiThich() { const v = $('gtThan').querySelector('video'); if (v) v.pause(); $('gt').hidden = true; }
+$('gtX').onclick = dongGiaiThich; $('gtVao').onclick = dongGiaiThich;
+$('gt').onclick = e => { if (e.target.id === 'gt') dongGiaiThich(); };
+function render() {
+  const n = NHOM.find(x => x.id === nhomQ());
+  if (n) veNhom(n); else veDanhSach();
+  $('list').scrollTop = 0;
+}
+$('list').onclick = e => { const x = e.target.closest('[data-ex]'); if (x) openEx(x.dataset.ex); };
+{ const q = new URLSearchParams(location.search);
+  let id = q.get('nhom');
+  if (!id && q.get('trang') === 'cam-am') id = 'cao-do';
+  if (!id && q.get('muc')) id = NHOM_CU[q.get('muc')];
+  if (!id && q.get('bai')) { const n = nhomCua(q.get('bai')); if (n) id = n.id; }
+  if (id !== q.get('nhom') && NHOM.some(n => n.id === id)) history.replaceState(null, '', '?nhom=' + id + (q.get('bai') ? '&bai=' + q.get('bai') + (q.get('not') ? '&not=' + encodeURIComponent(q.get('not')) : '') : ''));
+  else if (!id && (q.get('muc') || q.get('trang') || q.get('che-do'))) history.replaceState(null, '', location.pathname);
+  if (window.Khung) Khung.dung(); }
 render();
+// Lần đầu vào một nhóm: tự mở phần giải thích. Lần sau chỉ còn nút "Xem lại giải thích".
+{ const n = NHOM.find(x => x.id === nhomQ()); if (n && n.ex && !new URLSearchParams(location.search).get('bai') && !LS.get('hh.lt.daXem.' + n.id, '')) moGiaiThich(n); }
 
 // ---------- Âm thanh ----------
 let ctx, stream, analyser, tbuf, master, micOn = false;
@@ -645,11 +752,26 @@ function openEx(key) {
     if (cur.t === 'pat') { root += d; clampRoot(); } else { holdNote = Math.max(S.lo, Math.min(S.hi, holdNote + d)); if (ctx && !run) { unlock(); const t = ctx.currentTime + 0.03; voice(t, t + 0.8, [[t, holdNote]]); } }
     showRoot(); if (!run) drawIdle(); };
   $('pGo').textContent = 'Bắt đầu'; $('pGo').className = '';
-  $('prac').hidden = false; sizeCv(); drawIdle();
+  $('prac').hidden = false; sizeCv(); drawIdle(); xepHang(); tomTat();
+}
+// Bảng ⚙ › Bài này: mỗi cài đặt một hàng (nhãn bên trái), tách theo các nhãn .lbl.
+function xepHang() {
+  const c = $('pCtl'), con = [...c.children]; let r = null;
+  for (const k of con) { if (k.classList.contains('lbl')) { r = document.createElement('div'); r.className = 'r'; c.appendChild(r); } (r || c).appendChild(k); }
 }
 function clampRoot() { const st = cur.steps; root = Math.max(S.lo - Math.min(...st), Math.min(S.hi - 1 - Math.max(...st), root)); }
 function showRoot() { const r = $('pRoot'); if (r) r.textContent = nm(cur.t === 'pat' ? root : holdNote); }
-$('pClose').onclick = () => { stopRun(); $('prac').hidden = true; if (sec === 'Lịch tập') render(); };
+// Một dòng tóm tắt cài đặt của bài đang mở; chỉnh thì bấm ⚙ (ý user 21/12: giao diện gọn, cài đặt gom một chỗ).
+function tomTat() {
+  if (!cur) return; const v = id => $(id) ? $(id).value : '', chu = id => $(id) && $(id).selectedOptions[0] ? $(id).selectedOptions[0].textContent : '';
+  const t = cur.t === 'pat' ? `Nốt gốc <b>${nm(root)}</b> · tốc độ <b>${chu('pSpeed').toLowerCase()}</b>`
+    : cur.t === 'hold' ? `Nốt <b>${nm(holdNote)}</b> · dài <b>${holdLen} giây</b>`
+    : cur.t === 'ear' ? `<b>${v('pN')}</b> lượt` + ($('pIv') ? ` · quãng <b>${chu('pIv')}</b> <b>${chu('pDir').toLowerCase()}</b>` : '')
+    : cur.t === 'breath' ? `Nhịp <b>${chu('pBr')}</b>` : '';
+  $('pTom').innerHTML = (t ? t + ' · ' : '') + 'đổi trong ⚙';
+}
+$('pGear').onclick = () => { fillSettings(); $('setBai').hidden = !$('pCtl').innerHTML.trim(); $('set').hidden = false; };
+$('pClose').onclick = () => { stopRun(); $('prac').hidden = true; render(); };
 $('pGo').onclick = async () => {
   if (run) { stopRun(true); return; }
   if (dangMo) return;   // đang mở mic/tải giọng mẫu cho lần bấm trước: bỏ qua lần bấm này
