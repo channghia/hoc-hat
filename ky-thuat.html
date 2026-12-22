@@ -292,9 +292,9 @@ const EX = {
   vibcheck: { t: 'hold', name: 'Đo độ rung', sub: 'Ngân dài một nốt, app đo tốc độ và biên độ rung.', len: 8, vib: true }
 };
 // Bài đã có mô phỏng cơ thể (lib/mo-phong.js). Làm dần từng bài theo ý user (18/12).
-const MO_BAI = { breath: 1, hiss: 1, hold: 1, staccato: 1 };
+const MO_BAI = { breath: 1, hiss: 1, hold: 1, staccato: 1, earSame: 1, earMem: 1, earInt: 1 };
 // Video hướng dẫn từng bài (đã duyệt 21/12): mở đầu bằng tác dụng, rồi cách tập.
-const VIDEO_HD = { breath: 'tho-4-4-8', hiss: 'xi-sss', hold: 'giu-not-thang', staccato: 'ha-ngat-tieng' };
+const VIDEO_HD = { breath: 'tho-4-4-8', hiss: 'xi-sss', hold: 'giu-not-thang', staccato: 'ha-ngat-tieng', earSame: 'nghe-mot-not', earMem: 'nho-not-4-giay', earInt: 'hat-theo-quang' };
 
 // Tên bài trong phần chữ thành liên kết mở thẳng bài đó (21/12: user khó tìm bài khi đọc danh sách các bước tập).
 const L = (k, t) => `<a class="lk" data-ex="${k}" href="?bai=${k}">${t || EX[k].name}</a>`;
@@ -1261,10 +1261,11 @@ function startEar() {
     } else if (!st.res) {
       st.res = earScore(st); logResult(cur.key, st.res.score, st.res.miss ? {} : { lechDau: st.res.med, dung: st.res.inb * 100, vaoMs: st.res.entry == null ? null : st.res.entry * 1000, not: st.tg }); earShow(st, rounds);
       if (mode === 'int') { const t = ctx.currentTime + 0.15; voice(t, t + 1, [[t, st.tg]], 0.26); }
+      phase(mode === 'int' ? 'Nghe nốt đúng: ' + nm(st.tg) : `Xong lượt ${k}/${N}`);
       waitUntil = now + (mode === 'int' ? 2 : 1.3);
       if (k >= N) { drawEar(st, now); earSummary(rounds); stopRun(); return; }
     } else if (now > waitUntil) next();
-    drawEar(st, now);
+    drawEar(st, now); moPhongTai(now, st, REF, f.m);
   };
   loop();
 }
@@ -1350,6 +1351,7 @@ const MO_CAM = {
   xiCho: 'Sườn và bụng nở khi hít.', lay: 'Sườn và bụng nở khi hít.',
   xi: 'Mép lưỡi chạm răng hàm trên hai bên (xem đầu ở hình Nhìn thẳng); hơi mát ở đầu lưỡi, sau răng cửa. Cuối hơi bụng thóp vào.',
   ha: 'Bụng trên (dưới xương ức) nảy vào nhẹ ở đầu mỗi tiếng rồi thả, không gồng cứng. Đây là cách dạy phổ biến; đo cơ cho thấy có đợt co theo từng nốt khi hát nhanh (Watson, Williams & James 2012), còn nghiên cứu riêng về staccato thì ít.',
+  taiLay: 'Sườn và bụng nở khi hít.', taiHat: 'Nốt trầm thường thấy rung nhẹ ở ngực.',
   ngan: 'Nốt dưới khoảng D4 (300 Hz) thường thấy rung ở ngực: rung do xương và mô truyền đi, tiếng vẫn do dây thanh tạo ra (Sundberg 1983). Rung ở mặt khi lên cao thì nhiều người kể nhưng đo đạc chưa chắc chắn, nên hình không tô. Cuối hơi bụng thóp vào.'
 };
 function moChu(pha) { if (pha === moPha) return; moPha = pha; $('pMoChu').innerHTML = (MoPhong.LOI[pha] || pha) + (MO_CAM[pha] ? (moVid ? ' <b>Nên cảm thấy:</b> ' : ' <b style="color:#D63384">Chỗ hồng:</b> ') + MO_CAM[pha] : ''); }
@@ -1434,6 +1436,36 @@ function moPhongHa(now, rep) {
   if (dang && tr < 0.07) MoPhong.ve({ vol, khi: -0.6, duong: 'mieng', am: 'h', thanh: 0, cao, hoanh: 0.3, suon: 0.4, bung: nay, cam: ['bung'] });
   else if (dang) MoPhong.ve({ vol, khi: -0.35, duong: 'mieng', am: 'a', thanh: 1, cao, to: 0.6, hoanh: 0.3, suon: 0.4, bung: nay, cam: ['bung'] });
   else MoPhong.ve({ vol, khi: 0, duong: 'mieng', am: 'a', thanh: 0, cao, hoanh: 0.3, suon: 0.4, bung: nay, cam: [] });
+}
+
+// Cảm âm: nghe mẫu (sóng âm vào tai) → [nhớ 4 giây: thanh môn mở, thở nhẹ, không ngân thành tiếng] → lấy hơi → ngân "a", dây thanh theo cao độ micro đo.
+// Bóng suy nghĩ: nốt đang nghe; nét đứt = nốt đang tưởng tượng trong đầu.
+const LOI_TAI = {
+  taiNghe: 'Nghe nốt mẫu: thở nhẹ, chưa hát. Nghe cho rõ nốt cao hay thấp trước khi cất tiếng.',
+  taiNho: 'Nghĩ tiếng nốt đó đang vang trong đầu, không ngân thành tiếng; dây thanh mở. Cơ quanh thanh quản có thể khẽ hoạt động khi tưởng tượng (Pruitt và cs. 2019), đó là bình thường.',
+  taiLay: 'Lấy hơi nhẹ trước khi hát: sườn và bụng nở ra, vai không nhô lên. Trong lúc đó nghĩ sẵn nốt sắp hát.',
+  taiHat: 'Hát "a": hai dây thanh khép lại và rung, nốt càng cao càng dài và căng. Hình chạy theo cao độ micro đo được (minh họa).',
+  taiXong: 'Xong lượt: thở ra, thả lỏng, xem dòng kết quả rồi nghe lượt sau.',
+  taiSo: 'Đây là nốt đúng. So với nốt bạn vừa hát: cao hơn hay thấp hơn?'
+};
+function moPhongTai(now, st, REF, m) {
+  if ($('pMoKhung').hidden) return;
+  Object.assign(MoPhong.LOI, LOI_TAI);
+  const em = u => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, u)));
+  const caoCua = n => Math.max(0, Math.min(1, (n - S.lo) / Math.max(1, S.hi - S.lo)));
+  const het = st.t + REF, layTu = Math.max(het, st.s0 - 0.9), dich = nm(st.tg) + (st.iv ? '?' : '');
+  const tho = 0.4 + 0.03 * Math.sin((now - st.t) * 1.8);
+  if (now < het) { moChu('taiNghe'); MoPhong.ve({ vol: tho, am: 'nghi', cao: caoCua(st.ref), tai: now >= st.t ? 1 : 0, bong: now >= st.t ? nm(st.ref) : '' }); return; }
+  if (now < layTu) { moChu('taiNho'); MoPhong.ve({ vol: tho, am: 'nghi', cao: caoCua(st.ref), bong: dich, bongMo: true }); return; }
+  if (now < st.s0) { const u = (now - layTu) / (st.s0 - layTu); moChu('taiLay');
+    MoPhong.ve({ vol: 0.4 + 0.4 * em(u), khi: 0.4 + 0.3 * Math.sin(Math.PI * u), duong: 'mui', am: 'nghi', hoanh: 1, suon: 1, cao: caoCua(st.ref), cam: ['suon', 'bung'], bong: dich, bongMo: true }); return; }
+  const x = (now - st.s0) / st.D;
+  if (x < 1.06) { moChu('taiHat');
+    MoPhong.ve({ vol: 0.8 - 0.3 * Math.min(1, x), khi: m ? -0.32 : 0, duong: 'mieng', am: m || x < 0.9 ? 'a' : 'nghi', thanh: m ? 1 : 0, cao: caoCua(m || st.tg), to: 0.55,
+      hoanh: Math.max(0, 0.6 * (1 - x * 1.3)), suon: Math.max(0, 0.6 * (1 - x)), cam: 440 * Math.pow(2, (st.tg - 69) / 12) < 300 ? ['nguc'] : [] }); return; }
+  const so = st.iv && now < st.s0 + st.D + 1.45;   // bài quãng: app đang phát nốt đúng
+  moChu(so ? 'taiSo' : 'taiXong');
+  MoPhong.ve({ vol: 0.5 - 0.1 * em((x - 1.06) * 2), am: 'nghi', cao: caoCua(st.tg), tai: so ? 1 : 0, bong: so ? nm(st.tg) : '' });
 }
 
 // ===== Nhịp thở (không cần mic) =====
