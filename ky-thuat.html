@@ -293,6 +293,15 @@ const EX = {
 };
 // Bài đã có mô phỏng cơ thể (lib/mo-phong.js). Làm dần từng bài theo ý user (18/12).
 const MO_BAI = { breath: 1, hiss: 1, hold: 1, staccato: 1 };
+// Nhóm Vùng giọng (22/12): âm hát, lời giải thích và chỗ nên cảm thấy của từng bài; hình do moPhongVung vẽ.
+const NGUC_RUNG = 'ngực rung ở nốt thấp (dưới khoảng D4), lên cao bớt dần (Sundberg 1983).';
+const MO_VUNG = {
+  siren: { am: 'u', loi: 'Trượt còi: càng lên cao, cơ nhẫn giáp càng kéo dây thanh dài, căng và mỏng. Chỗ giọng gãy là lúc dây thanh đổi cách rung đột ngột (Roubeau, Henrich & Castellengo 2009). Tới vùng tô vàng thì hát nhẹ lại, không đẩy hơi.', cam: NGUC_RUNG },
+  arp: { am: 'nay', loi: 'Âm "n": đầu lưỡi chạm sau răng cửa trên, vòm mềm hạ, tiếng ra mũi. Sang "ây": lưỡi rời ra, vòm mềm nâng, tiếng ra miệng. Tiếng sáng chủ yếu do hình dạng miệng và họng (Sundberg & Thalén 2010). Nghiên cứu riêng về bài này còn ít.', cam: NGUC_RUNG },
+  octave: { am: 'u', loi: 'Nhảy quãng 8: dây thanh phải dài ra, căng lên và áp lực hơi phải tăng cùng lúc; áp lực lệch thì cao độ cũng lệch (Sundberg 1992). Đi xuống thì dây thanh ngắn dần, áp lực giảm dần theo từng nốt.', cam: NGUC_RUNG },
+  rossini: { am: 'a', loi: 'Thang 9 nốt: mỗi cao độ cần một áp lực hơi riêng, trong khi phổi vơi dần nên lực đàn hồi của phổi cũng giảm (Sundberg 1992). Đầu câu, cơ hoành và cơ liên sườn ngoài hãm hơi; càng về cuối, cơ bụng càng phải giúp đẩy hơi.', cam: NGUC_RUNG }
+};
+Object.assign(MO_BAI, { siren: 1, arp: 1, octave: 1, rossini: 1 });
 // Video hướng dẫn từng bài (đã duyệt 21/12): mở đầu bằng tác dụng, rồi cách tập.
 const VIDEO_HD = { breath: 'tho-4-4-8', hiss: 'xi-sss', hold: 'giu-not-thang', staccato: 'ha-ngat-tieng' };
 
@@ -991,6 +1000,7 @@ function startPat() {
       stopRun(); showRoot(); phase(msg, 'ok'); veLai = () => drawPat(rep, now); veLai(); return;
     }
     if (cur.stac) moPhongHa(now, rep);
+    if (MO_VUNG[cur.key]) moPhongVung(now, rep, MO_VUNG[cur.key]);
     drawPat(rep, now);
   };
   loop();
@@ -1329,6 +1339,7 @@ function moPhongMo() {
   // Mọi bài đều dùng hình SVG chạy theo đồng hồ của bài tập, nên phổi nở và xẹp đúng từng giây của nhịp.
   // (21/12: bỏ video Flow ở bài thở vì trong video phổi nở xong từ giây thứ 2 và còn phồng lên lúc bắt đầu thở ra, lệch nhịp 4–4–8.)
   moVid = null; $('pMo').classList.remove('video'); $('pMo').innerHTML = '';
+  if (co && MO_VUNG[cur.key]) MoPhong.LOI[cur.key] = MO_VUNG[cur.key].loi;
   MoPhong.gan($('pMo'));
   moPhongNghi();
 }
@@ -1352,6 +1363,7 @@ const MO_CAM = {
   ha: 'Bụng trên (dưới xương ức) nảy vào nhẹ ở đầu mỗi tiếng rồi thả, không gồng cứng. Đây là cách dạy phổ biến; đo cơ cho thấy có đợt co theo từng nốt khi hát nhanh (Watson, Williams & James 2012), còn nghiên cứu riêng về staccato thì ít.',
   ngan: 'Nốt dưới khoảng D4 (300 Hz) thường thấy rung ở ngực: rung do xương và mô truyền đi, tiếng vẫn do dây thanh tạo ra (Sundberg 1983). Rung ở mặt khi lên cao thì nhiều người kể nhưng đo đạc chưa chắc chắn, nên hình không tô. Cuối hơi bụng thóp vào.'
 };
+for (const k in MO_VUNG) MO_CAM[k] = MO_VUNG[k].cam;
 function moChu(pha) { if (pha === moPha) return; moPha = pha; $('pMoChu').innerHTML = (MoPhong.LOI[pha] || pha) + (MO_CAM[pha] ? (moVid ? ' <b>Nên cảm thấy:</b> ' : ' <b style="color:#D63384">Chỗ hồng:</b> ') + MO_CAM[pha] : ''); }
 function moPhongNghi() {
   if ($('pMoKhung').hidden) return;
@@ -1434,6 +1446,33 @@ function moPhongHa(now, rep) {
   if (dang && tr < 0.07) MoPhong.ve({ vol, khi: -0.6, duong: 'mieng', am: 'h', thanh: 0, cao, hoanh: 0.3, suon: 0.4, bung: nay, cam: ['bung'] });
   else if (dang) MoPhong.ve({ vol, khi: -0.35, duong: 'mieng', am: 'a', thanh: 1, cao, to: 0.6, hoanh: 0.3, suon: 0.4, bung: nay, cam: ['bung'] });
   else MoPhong.ve({ vol, khi: 0, duong: 'mieng', am: 'a', thanh: 0, cao, hoanh: 0.3, suon: 0.4, bung: nay, cam: [] });
+}
+
+// Nhóm Vùng giọng (trượt còi, rải hợp âm "nây", nhảy quãng 8, thang 9 nốt): hát liền một hơi từ đầu tới cuối lượt.
+// Hình cho thấy cách làm ĐÚNG theo nốt cần hát (không theo tiếng người hát). Dây thanh dài ngắn tính theo quãng của bài để nhìn rõ thay đổi (minh họa).
+// Áp lực hơi tăng theo cao độ (Sundberg 1992, STL-QPSR 33(1)). Lên quãng 8 đột ngột thì cơ hoành đi lên nhanh hơn (Traser và cs. 2020, PLoS ONE 15(12): e0244539).
+function moPhongVung(now, rep, cf) {
+  if ($('pMoKhung').hidden) return;
+  const kep = u => Math.max(0, Math.min(1, u)), em = u => 0.5 - 0.5 * Math.cos(Math.PI * kep(u));
+  const ms = rep.notes.map(n => n.m), thap = Math.min(...ms) - 1, rong = Math.max(...ms) + 1 - thap, caoCua = m => kep((m - thap) / rong);
+  const cao0 = caoCua(ms[0]), layTu = Math.max(rep.t0 + rep.T, rep.sing - 0.7);
+  if (now < layTu) { moChu('nghe'); MoPhong.ve({ vol: 0.4, am: 'nghi', cao: cao0 }); return; }
+  if (now < rep.sing) { const u = (now - layTu) / (rep.sing - layTu); moChu('lay');
+    MoPhong.ve({ vol: 0.4 + 0.5 * em(u), khi: 0.4 + 0.5 * Math.sin(Math.PI * u), duong: 'mui', am: 'nghi', hoanh: 1, suon: 1, cao: cao0, cam: ['suon', 'bung'] }); return; }
+  const t = now - rep.sing, x = Math.min(rep.T, t), u = x / Math.max(0.1, rep.T), xong = t > rep.T + 0.05;
+  let m, am = cf.am;
+  if (cur.glide) m = targetAt(rep, x);
+  else {
+    let i = rep.notes.findIndex(n => x < n.e); if (i < 0) i = rep.notes.length - 1;
+    const n = rep.notes[i], tr = x - n.s, d = n.e - n.s, truoc = i ? rep.notes[i - 1].m : n.m;
+    m = truoc + (n.m - truoc) * em(tr / Math.min(0.08, d * 0.3));   // hát liền tiếng: chuyển nốt trong khoảng 80 ms
+    if (am === 'nay') am = xong ? 'i' : tr < Math.min(0.12, d * 0.25) ? 'n' : tr < d * 0.62 ? 'ow' : 'i';   // n → ơ → i
+  }
+  const cao = caoCua(m), luc = 0.35 + 0.65 * cao;
+  moChu(cur.key);
+  MoPhong.ve({ vol: 0.9 - 0.45 * u, khi: xong ? 0 : -(0.18 + 0.14 * luc), duong: 'mieng', am, thanh: xong ? 0 : 1, cao, to: 0.35 + 0.25 * cao,
+    hoanh: 0.6 * kep(1 - u * 1.3), suon: 0.6 * kep(1 - u), suonTrong: 0.6 * kep((u - 0.65) / 0.35), bung: xong ? 0.1 : kep(0.12 + 0.18 * cao + 0.5 * kep((u - 0.5) / 0.5)),
+    cam: !xong && mf(m) < 300 ? ['nguc'] : [] });
 }
 
 // ===== Nhịp thở (không cần mic) =====
