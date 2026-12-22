@@ -2,6 +2,7 @@
 import os, sys, math
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'render_goc.py')).read())
 S = [0.0, 8.3, 14.3, 24.3, 35.3, 46.3, 59.3]; HET = 72.0   # đầu mỗi cảnh, giây
+SZ, SX = sc.get('sz', 1.), sc.get('sx', 1.); DH = 2.56 * (1 - SZ); TAM = 1.45 - .5 * DH; XA = 1 - .09 * DH   # tỉ lệ đầu, tâm nhìn, khoảng cách máy quay
 BO = {n: bpy.data.collections[n] for n in ('nguoi', 'thanhquan', 'ben', 'vi')}
 for i in range(NH): O[f'hn{i}'].scale = (0, 0, 0)
 CS = [o.name for o in BO['ben'].objects if o.data and getattr(o.data, 'shape_keys', None)]
@@ -13,8 +14,8 @@ def nguoi2(t, m=0., V=.4, nham=0., bong=1., day=1., rung=0., mini=0., Gm=.6, Rm=
     for n in CO: keys(n, V=V)
     keys('ao', B=0); HONG.default_value = 0; i = int(round(m * 8))
     for j in range(10): O[f'dau{j}'].hide_render = j != i
-    O['mieng_dong'].hide_render = i > 0; O['luoi'].hide_render = i < 2; O['luoi'].location = (0, -.62, 2.34 - .195 * i / 9)
-    chop = max(max(0, 1 - abs(t - x) / .09) for x in (11.2, 66.5, 71.4)); z = .108 * max(.09, (1 - nham) * (1 - chop))
+    O['mieng_dong'].hide_render = i > 0; O['luoi'].hide_render = i < 2; O['luoi'].location = (0, .1 - .72 * SX, 1.76 + (.58 - .195 * i / 9) * SZ)
+    chop = max(max(0, 1 - abs(t - x) / .09) for x in (11.2, 66.5, 71.4)); z = .108 * (.5 + .5 * SX) * max(.09, (1 - nham) * (1 - chop))
     for n in 'TP': O['mat' + n].scale[2] = z; O['may' + n].location[2] = .03 * m - .015 * nham
     for n, r, sy, a in (('b2', .09, .4, 0), ('b1', .15, .4, .15), ('b0', .88, .10, .3)): k = ss(bong, a, a + .55) * (1 + .0 * t); k = max(k, .001); O[n].scale = (r * k, r * k * sy, r * k); O[n].hide_render = bong < .02
     sd = max(day * ss(bong, .7, 1), .001); O['soi'].scale = (sd, 1, sd)
@@ -34,7 +35,7 @@ def dat2(t):
     if c < 2:
         nguoi2(t, V=.35 + .25 * math.sin(t * 1.2), nham=mo(t, .5, .9, 8.6, 8.9), bong=ss(t, 2.2, 3.4) * (1 - ss(t, 11.6, 12.3)), day=ss(t, 4.0, 4.7) * (1 - ss(t, 10.2, 11.3)), rung=mo(t, 5.2, 5.8, 9.6, 10.4))
         q = ss(t, 12.0, 14.3); az = math.radians(-10 + 14 * ss(t, 0, 12)) * (1 - .6 * q); O['bong'].rotation_euler = (0, 0, az)
-        quy(Vector((0, 0, 1.45)).lerp(Vector((0, -.25, 1.45)), q), 16 - 11.9 * q, az, .07, 34 - 8 * q)
+        quy(Vector((0, 0, TAM)).lerp(Vector((0, -.25, 1.45)), q), 16 * XA - (16 * XA - 4.1) * q, az, .07, 34 - 8 * q)
     elif c == 2:
         LCO.default_value = .85 * mo(t, 17.6, 18.1, 19.3, 19.9); LNM.default_value = .9 * mo(t, 19.5, 20.0, 21.4, 22.0)
         G = .45 + .4 * ss(t, 21.0, 21.6) - .85 * ss(t, 22.1, 22.7) + .5 * ss(t, 23.2, 23.8); tq2(t, G, 0, 0, 0, (t - S[2]) / (S[4] - S[2]))
@@ -58,7 +59,7 @@ def dat2(t):
         quy(Vector((-.12 + .12 * u, .95, .2)), 12.6 - .6 * u, math.radians(-6 + 12 * u), math.radians(58), 36)
     else:
         a = mo(t, 69.3, 69.45, 70.8, 71.0); nguoi2(t, m=.75 * a, V=.35 + .5 * mo(t, 68.6, 69.2, 69.4, 71.0), nham=1 - ss(t, 60.2, 60.5), bong=ss(t, 59.6, 60.6), day=0, mini=ss(t, 60.4, 61.2), Gm=.7 * (1 - mo(t, 69.1, 69.35, 71.0, 71.3)), Rm=a)
-        az = math.radians(4 - 8 * ss(t, 59, 73)); O['bong'].rotation_euler = (0, 0, az); quy(Vector((0, 0, 1.45)), 15.6 + .9 * ss(t, 59, 73), az, .07, 34)
+        az = math.radians(4 - 8 * ss(t, 59, 73)); O['bong'].rotation_euler = (0, 0, az); quy(Vector((0, 0, TAM)), 15.6 * XA + .9 * ss(t, 59, 73), az, .07, 34)
 if __name__ == '__main__':
     os.makedirs(a.ra, exist_ok=True); N_ = min(a.den, int(HET * FPS))
     L = [(f't{float(x):05.2f}', float(x)) for x in a.t.split(',')] if a.t else [(f'{i:04d}', i / FPS) for i in range(a.tu + a.lech, N_, a.buoc)]
