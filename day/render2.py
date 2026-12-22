@@ -2,7 +2,7 @@
 import os, sys, math
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'render_goc.py')).read())
 S = [0.0, 8.3, 14.3, 24.3, 35.3, 46.3, 59.3]; HET = 72.0   # đầu mỗi cảnh, giây
-SZ, SX = sc.get('sz', 1.), sc.get('sx', 1.); DH = 2.56 * (1 - SZ); TAM = 1.45 - .5 * DH; XA = 1 - .09 * DH   # tỉ lệ đầu, tâm nhìn, khoảng cách máy quay
+SZ, SX = sc.get('sz', 1.), sc.get('sx', 1.); DH = 2.56 * (1 - SZ); TAM = 1.05; XA = .75   # tỉ lệ đầu, tâm nhìn, khoảng cách máy quay
 BO = {n: bpy.data.collections[n] for n in ('nguoi', 'thanhquan', 'ben', 'vi')}
 for i in range(NH): O[f'hn{i}'].scale = (0, 0, 0)
 CS = [o.name for o in BO['ben'].objects if o.data and getattr(o.data, 'shape_keys', None)]
@@ -59,7 +59,7 @@ def dat2(t):
         quy(Vector((-.12 + .12 * u, .95, .2)), 12.6 - .6 * u, math.radians(-6 + 12 * u), math.radians(58), 36)
     else:
         a = mo(t, 69.3, 69.45, 70.8, 71.0); nguoi2(t, m=.75 * a, V=.35 + .5 * mo(t, 68.6, 69.2, 69.4, 71.0), nham=1 - ss(t, 60.2, 60.5), bong=ss(t, 59.6, 60.6), day=0, mini=ss(t, 60.4, 61.2), Gm=.7 * (1 - mo(t, 69.1, 69.35, 71.0, 71.3)), Rm=a)
-        az = math.radians(4 - 8 * ss(t, 59, 73)); O['bong'].rotation_euler = (0, 0, az); quy(Vector((0, 0, TAM)), 15.6 * XA + .9 * ss(t, 59, 73), az, .07, 34)
+        az = math.radians(4 - 8 * ss(t, 59, 73)); O['bong'].rotation_euler = (0, 0, az); quy(Vector((0, 0, TAM)), 15.4 * XA + .7 * ss(t, 59, 73), az, .07, 34)
 if __name__ == '__main__':
     os.makedirs(a.ra, exist_ok=True); N_ = min(a.den, int(HET * FPS))
     L = [(f't{float(x):05.2f}', float(x)) for x in a.t.split(',')] if a.t else [(f'{i:04d}', i / FPS) for i in range(a.tu + a.lech, N_, a.buoc)]
