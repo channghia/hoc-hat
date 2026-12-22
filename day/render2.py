@@ -58,16 +58,22 @@ def dat2(t):
         k = .55 * ss(t, 39.2, 40.8) + .45 * ss(t, 41.2, 43.2); f = 2.2 + 2.4 * k; ph = 2 * math.pi * 2.2 * (t - 35) + (2 * math.pi * 2.4 * max(0, t - 39.3) * k)
         for n in CS: keys(n, S=k)
         for s_ in (1, -1): keys(f'nepb{s_}', R=(.5 + .5 * math.sin(ph)) * (1 - .45 * k))
-        x_ = ss(t, 35.6, 37.4); quy(Vector((0, -.02, .66 - .54 * x_)), 6.95 + 2.65 * x_, math.radians((-68 - 3 * math.sin((t - 35) * .25)) * x_), math.radians(7 + 9 * x_), 30)   # xoay từ mặt trước sang mặt bên
+        x_ = ss(t, 35.6, 37.4); y_ = ss(t, 44.9, 46.4); D_ = (6.95 + 2.65 * x_) * (2.3 / 9.6)**y_; W_ = (D_ - 9.6) / (2.3 - 9.6) if y_ > 0 else 0
+        quy(Vector((0, -.02, .66 - .54 * x_)).lerp(Vector((-.07, -.27, .70)), W_), D_, math.radians((-68 - 3 * math.sin((t - 35) * .25)) * x_ - 12 * y_), math.radians(7 + 9 * x_ - 10 * y_), 30)   # xoay sang bên; cuối cảnh tiến sát nếp đang căng
     elif c == 5:
         u = (t - S[5]) / (S[6] - S[5]); x = 2.2 * math.sin(2 * math.pi * (t - 46.3) / 6.0); O['vio'].rotation_euler = (0, 0, -.10); b = 1 - ss(t, 55.2, 56.4)
         O['vi_keo'].location = (x, .22, .80); O['vi_keo'].scale = (max(b, .001),) * 3
         for n in ('canvi', 'longvi', 'goc'): O[n].hide_render = b < .02
-        for i in range(4): keys(f'dv{i}', R=(1 if i == 2 else .12) * math.sin(2 * math.pi * 7.3 * t))
+        for i in range(4): keys(f'dv{i}', R=(1 if i == 2 else .12) * ss(t, 47.3, 48.8) * math.sin(2 * math.pi * 7.3 * t))
         h = ss(t, 55.3, 56.4)
         for i in range(60):
             uu = (hv[i][0] + (t - 55) * .28) % 1; o = O[f'hv{i}']; s = .075 * h * (.6 + .4 * hv[i][3]) * min(1, 4 * uu * (1 - uu) * 1.6); o.location = (-3.0 + 6.0 * uu, .30 + .32 * (hv[i][1] - .5) + .18 * math.sin(6 * uu + 6 * hv[i][2]), .92 + .35 * hv[i][2]); o.scale = (s, s, s)
         quy(Vector((-.12 + .12 * u, .95, .2)), 12.6 - .6 * u, math.radians(-6 + 12 * u), math.radians(58), 36)
+        e = ss(t, 46.75, 49.0)
+        if e < 1:   # mở cảnh: sát một dây đàn đang nằm ngang đúng chỗ của nếp, rồi lùi và xoay ra cả cây đàn
+            bpy.context.view_layer.update(); M = O['vio'].matrix_world; p0 = M @ Vector((.045, 1.35, .69)); X0 = (M.to_3x3() @ Vector((0, 1, 0))).normalized(); Z0 = Vector((0, 0, 1)); Y0 = Z0.cross(X0)
+            from mathutils import Matrix
+            q0 = Matrix((X0, Y0, Z0)).transposed().to_quaternion(); q1 = cam.rotation_euler.to_quaternion(); d1 = 12.6 - .6 * u; t1 = cam.location - q1 @ Vector((0, 0, d1)); d = .62 * (d1 / .62)**e; w = (d - .62) / (d1 - .62); qq = q0.slerp(q1, e); cam.location = p0.lerp(t1, w) + qq @ Vector((0, 0, d)); cam.rotation_euler = qq.to_euler()
     else:
         a = mo(t, 69.3, 69.45, 70.8, 71.0); nguoi2(t, m=.75 * a, V=.35 + .5 * mo(t, 68.6, 69.2, 69.4, 71.0), nham=1 - ss(t, 60.2, 60.5), bong=ss(t, 59.6, 60.6), day=0, mini=ss(t, 60.4, 61.2), Gm=.7 * (1 - mo(t, 69.1, 69.35, 71.0, 71.3)), Rm=a)
         az = math.radians(4 - 8 * ss(t, 59, 73)); O['bong'].rotation_euler = (0, 0, az); quy(Vector((0, 0, TAM)), 15.4 * XA + .7 * ss(t, 59, 73), az, .07, 34)
