@@ -6,6 +6,7 @@ SZ, SX = sc.get('sz', 1.), sc.get('sx', 1.); DH = 2.56 * (1 - SZ); TAM = 1.05; X
 BO = {n: bpy.data.collections[n] for n in ('nguoi', 'thanhquan', 'ben', 'vi')}
 for i in range(NH): O[f'hn{i}'].scale = (0, 0, 0)
 CS = [o.name for o in BO['ben'].objects if o.data and getattr(o.data, 'shape_keys', None)]
+NAPA, NAPC = [bpy.data.materials[k].node_tree.nodes['NAP'].inputs[1] for k in ('nap_ao', 'nap_co')]
 LCO, LNM = [bpy.data.materials['niem'].node_tree.nodes[k].inputs[1] for k in ('LCO', 'LNM')]
 rn = np.random.default_rng(9); hv = rn.uniform(0, 1, (60, 4))
 def mo(x, a, b, c, d): return ss(x, a, b) * (1 - ss(x, c, d))
@@ -32,9 +33,10 @@ def tq2(t, G, v, Q, qi, u, w=0.):
 def dat2(t):
     c = sum(t >= x for x in S) - 1; col = {0: 'nguoi', 1: 'nguoi', 2: 'thanhquan', 3: 'thanhquan', 4: 'ben', 5: 'vi', 6: 'nguoi'}[c]
     for n, k in BO.items(): k.hide_render = n != col
+    NAPC.default_value = .94 * ss(t, 10.7, 12.6) if t < 30 else .94; NAPA.default_value = .90 * ss(t, 11.0, 13.2) if t < 30 else .90   # vỏ ngoài trong suốt dần
     if c < 2:
-        nguoi2(t, V=.35 + .25 * math.sin(t * 1.2), nham=mo(t, .5, .9, 8.6, 8.9), bong=ss(t, 2.2, 3.4) * (1 - ss(t, 11.6, 12.3)), day=ss(t, 4.0, 4.7) * (1 - ss(t, 10.2, 11.3)), rung=mo(t, 5.2, 5.8, 9.6, 10.4))
-        q = ss(t, 12.0, 14.3); az = math.radians(-10 + 14 * ss(t, 0, 12)) * (1 - .6 * q); O['bong'].rotation_euler = (0, 0, az)
+        nguoi2(t, V=.35 + .25 * math.sin(t * 1.2), nham=mo(t, .5, .9, 8.6, 8.9), bong=ss(t, 2.2, 3.4) * (1 - ss(t, 11.0, 11.7)), day=ss(t, 4.0, 4.7) * (1 - ss(t, 10.2, 11.3)), rung=mo(t, 5.2, 5.8, 9.6, 10.4))
+        q = ss(t, 10.9, 14.2); az = math.radians(-10 + 14 * ss(t, 0, 12)) * (1 - .6 * q); O['bong'].rotation_euler = (0, 0, az)
         quy(Vector((0, 0, TAM)).lerp(Vector((0, -.25, 1.45)), q), 16 * XA - (16 * XA - 4.1) * q, az, .07, 34 - 8 * q)
     elif c == 2:
         LCO.default_value = .85 * mo(t, 17.6, 18.1, 19.3, 19.9); LNM.default_value = .9 * mo(t, 19.5, 20.0, 21.4, 22.0)
