@@ -304,6 +304,7 @@ const MO_VUNG = {
 Object.assign(MO_BAI, { siren: 1, arp: 1, octave: 1, rossini: 1 });
 // Video hướng dẫn từng bài (đã duyệt 21/12): mở đầu bằng tác dụng, rồi cách tập.
 const VIDEO_HD = { breath: 'tho-4-4-8', hiss: 'xi-sss', hold: 'giu-not-thang', staccato: 'ha-ngat-tieng' };
+Object.assign(VIDEO_HD, { siren: 'truot-coi', arp: 'rai-hop-am-nay', octave: 'nhay-quang-8', rossini: 'thang-9-not' });
 
 // Tên bài trong phần chữ thành liên kết mở thẳng bài đó (21/12: user khó tìm bài khi đọc danh sách các bước tập).
 const L = (k, t) => `<a class="lk" data-ex="${k}" href="?bai=${k}">${t || EX[k].name}</a>`;
