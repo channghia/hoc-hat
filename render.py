@@ -68,13 +68,14 @@ def dat(t):
         nhin((to[0] + d * math.sin(az) * math.cos(el), to[1] - d * math.cos(az) * math.cos(el), to[2] + d * math.sin(el)), to, f)
     else:
         G = Gt(t); v = vr(t); w = 2 * math.pi * 2.6 * t; keys('tq', G=G, R1=v * (.5 + .5 * math.sin(w)), R2=v * (.5 + .5 * math.sin(w - 1.2)))
-        qi = float(np.interp(t, TT, QI)); q = min(1, Qt(t) * 1.6); mo = max(G, .16 * v * (.5 + .5 * math.sin(w)))
+        qi = float(np.interp(t, TT, QI)); k = min(1, Qt(t) * 1.6); e = .012 + .42 * G + .085 * v * (.5 + .5 * math.sin(w))
+        BZ = [-5, -1.1, -.62, -.24, 0, .16, .27, .40, .56, .72, .86, 1.1, 1.5, 2.2, 5]; BW = [.64, .62, .46, e + .13, e, e, .60, .70, .62, .42 + .15 * G, .36 + .16 * G, .48, .66, .80, .86]
         for i in range(NT):
-            u = (tu0[i] + qi * .55) % 1; z = -2.6 + 5.2 * u; s1 = (1 - ty[i]) / 2; e = .50 * mo * min(1, s1 / .65); k = min(1, abs(z - .1) / .9)**1.5; r = .42 * (1 + .9 * max(0, z))
-            x = tx[i] * (e * .9 * (1 - k) + r * k); y = ty[i] * (1 - .25 * k) ; tu = max(0, z) * .10
-            o = O[f'ht{i}']; o.location = (x + tu * math.sin(tz[i] + 5 * z), y + tu * math.cos(tz[i] * 2 + 4 * z), z); s = .052 * q * min(1, math.sin(math.pi * u) * 2.2) * (1 if i % 10 < 10 * (.35 + .65 * Qt(t)) else 0); o.scale = (s, s, s)
-        u = (t - 10.5) / 13.9; d = 8.6 - .7 * ss(u, 0, 1); el = math.radians(66 + 6 * u); az = math.radians(10 - 20 * u); to = Vector((0, -.05, .1))
-        nhin((to[0] + d * math.cos(el) * math.sin(az), to[1] - d * math.cos(el) * math.cos(az), to[2] + d * math.sin(el)), to, 36)
+            u = (tu0[i] + qi * .42) % 1; z = -3.6 + 6.8 * u; rong = max(0, float(np.interp(z, BZ, BW)) - .055)
+            x = tx[i] * rong + (.05 * math.sin(tz[i] + 6 * z) if z > .9 else 0); r = .050 * (.7 + .3 * hs[i % NH])
+            s = r * k * (1 if i % 10 < 10 * (.35 + .65 * Qt(t)) else 0) * min(1, max(0, (rong + .055) / .06)); o = O[f'ht{i}']; o.location = (x, .06 + .16 * abs(ty[i]), z); o.scale = (s, s, s)
+        u = (t - 10.5) / 13.9; d = 11.2 - 1.6 * ss(u, 0, .6); el = math.radians(7); az = math.radians(-16 + 30 * u); to = Vector((0, 0, .12))
+        nhin((to[0] + d * math.cos(el) * math.sin(az), to[1] - d * math.cos(el) * math.cos(az), to[2] + d * math.sin(el)), to, 33)
 os.makedirs(a.ra, exist_ok=True)
 L = [(f't{float(x):05.2f}', float(x)) for x in a.t.split(',')] if a.t else [(f'{i:04d}', i / FPS) for i in range(a.tu + a.lech, a.den, a.buoc)]
 for n, t in L:

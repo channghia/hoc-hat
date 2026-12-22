@@ -169,43 +169,38 @@ v, f = mesh_sdf(giap, (-.22, -.42, 1.3), (.22, -.05, 1.65), .006); obj('giap', v
 # bệ
 mBe = mat('be', (250, 240, 222), .5); th = np.linspace(0, 2 * np.pi, 120, endpoint=False); pr = [(0, -1.88), (2.0, -1.88), (2.07, -1.91), (2.10, -1.98), (2.10, -2.2), (0, -2.2)]
 v = np.array([(a * np.cos(t), .62 * a * np.sin(t), z) for a, z in pr for t in th]); f = [(i * 120 + j, (i + 1) * 120 + j, (i + 1) * 120 + (j + 1) % 120, i * 120 + (j + 1) % 120) for i in range(5) for j in range(120)]; o = obj('be', v, f, mBe, NG)
-# ---------- thanh quản nhìn từ trên (+y = trước) ----------
-nph = 480; ph = np.linspace(0, 2 * np.pi, nph, endpoint=False); cs, sn = np.cos(ph), np.sin(ph)
-def mep(G, dx=0.):   # đường mép dây thanh; s=0 ở mép trước, s≈0,65 mỏm thanh, s=1 mép sau
-    ye = np.sign(sn) * np.abs(sn)**.55 * 1.0; ye = np.where(np.abs(cs) < .02, np.sign(sn), ye); s = (1 - ye) / 2
-    e = np.where(s < .65, s / .65, 1 - .55 * (np.clip(s - .65, 0, 1) / .35)**2); hinh = np.sin(np.pi * np.clip(s / .68, 0, 1))
-    x = (.004 + .50 * G * e * np.clip(np.abs(cs) / .12, 0, 1)**.5 + dx * hinh) * np.sign(cs) * np.clip(np.abs(cs) / .02, 0, 1); return np.stack([x, ye], -1), s
-RINGS = [(-1, -4.5), (-1, -2.4), (-1, -1.3), (-.55, -.62), (-.12, -.26), (0, -.10), (0, 0), (.10, .05), (.26, .03), (.40, -.06), (.50, -.10), (.55, .04), (.50, .24), (.60, .36), (.78, .46), (.98, .92), (1.08, 1.0), (1.22, .82), (1.5, .15), (1.9, .1), (2.6, .9), (4.5, 2.6)]
-el = np.stack([1.12 * cs, 1.42 * sn - .05], -1); tr = np.stack([.62 * cs, .62 * sn - .12], -1)
-def tq(G, d1=0., d2=0.):
-    R = []
-    for i, (l, z) in enumerate(RINGS):
-        E, s = mep(G, d1 if i in (4, 5) else d2 if i in (6, 7) else 0.)
-        xy = E * (1 + l) - tr * l if l < 0 else E * max(1 - l, 0) + el * l
-        zz = np.full(nph, z)
-        if .9 < l < 1.3: zz += .35 * np.clip(sn, 0, 1)**2
-        R.append(np.column_stack([xy, zz]))
-    R = np.stack(R); t = np.linspace(0, len(RINGS) - 1, (len(RINGS) - 1) * 9 + 1); i = np.minimum(t.astype(int), len(RINGS) - 2); u = (t - i)[:, None, None]
-    a, b, c, d = R[np.maximum(i - 1, 0)], R[i], R[i + 1], R[np.minimum(i + 2, len(R) - 1)]
-    v = .5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u**2 + (3 * b - a - 3 * c + d) * u**3)
-    v[..., 2] += (.05 * np.sin(v[..., 2] * 16)) * 0
-    m = (v[..., 2] < -1.0); v[..., :2] = np.where(m[..., None], (v[..., :2] - A(0, -.12)) * (1 + .06 * np.sin(v[..., 2:3] * 17)) + A(0, -.12), v[..., :2])
-    xa = .24 + .30 * G; hi = np.clip((t - 13) / 2, 0, 1)[:, None]
-    for q in (1, -1): v[..., 2] += hi * (.62 * np.exp(-((v[..., 0] - q * xa)**2 + (v[..., 1] + 1.36)**2) / .04) + .25 * np.exp(-((v[..., 0] - q * (xa + .42))**2 + (v[..., 1] + 1.08)**2) / .035))
-    return v.reshape(-1, 3), t, s
-v0, t, s = tq(0.); T, S = np.meshgrid(t, s, indexing='ij'); T, S = T.ravel(), S.ravel(); n = len(t)
-Fq = [(i * nph + j, i * nph + (j + 1) % nph, (i + 1) * nph + (j + 1) % nph, (i + 1) * nph + j) for i in range(n - 1) for j in range(nph)]
-hong = L(236, 134, 134); c = np.tile(hong, (len(T), 1)); w = (np.clip((T - 3.2) / 1.2, 0, 1) * np.clip((9.3 - T) / 1.2, 0, 1) * np.clip((.74 - S) / .10, 0, 1))[:, None]; c = c * (1 - w) + L(252, 243, 232) * w
-w = np.clip((3.5 - T) / 2, 0, 1)[:, None]; c = c * (1 - w) + L(150, 50, 60) * w; w = np.clip((T - 13.5) / 2, 0, 1)[:, None]; c = c * (1 - w) + L(242, 156, 150) * w; w = np.clip((T - 15.5) / 3, 0, 1)[:, None]; c = c * (1 - w) + L(186, 84, 92) * w
-mNiem = mat('niem', rough=.24, sss=.22, attr=True, coat=.5)
-obj('tq', v0, Fq, mNiem, TQ, c, {'G': tq(1.)[0], 'R1': tq(0., .036, 0.)[0], 'R2': tq(0., 0., .036)[0]})
-def nap(p):   # nắp thanh quản: phiến cong hình lá
-    b = np.clip((p[..., 2] - .75) / 1.05, 0, 1); yy = 1.52 + .34 * b - .55 * p[..., 0]**2 * b - .12 * np.sin(np.pi * b)
-    return smax(np.abs(p[..., 1] - yy) * .85 - .055, (np.sqrt((p[..., 0] / .62)**2 + ((p[..., 2] - 1.12) / .72)**2 + 1e-9) - 1) * .6, .09)
-v, f = mesh_sdf(nap, (-.8, .9, .3), (.8, 2.2, 2.0), .02); obj('nap', v, f, mNiem, TQ, np.tile(L(248, 186, 170), (len(v), 1)))
-obj('day', *(lambda q: (q[0] * A(.8, .8, .01) + A(0, -.12, -4.3), q[1]))(ball(1, 16)), mat('toi', (50, 14, 20), .9), TQ)
+# ---------- thanh quản cắt đứng ngang (mặt phẳng coronal), nhìn từ phía trước: hai dây thanh khép từ hai bên vào giữa ống thở ----------
+def bien(G, d1=0., d2=0.):   # biên lòng ống: (nửa bề rộng, cao độ) từ dưới lên
+    e = .012 + .42 * G
+    return np.array([(.66, -5), (.66, -3), (.66, -1.6), (.62, -1.1), (.46, -.62), (e + .13, -.24), (e + .015 + d1, -.04), (e + d1 * .7 + d2 * .3, .06), (e + .01 + d2, .16), (e + .12 + d2 * .5, .235), (.60 + .06 * G, .27), (.70, .40), (.62 + .05 * G, .56), (.40 + .15 * G, .70), (.36 + .16 * G, .86), (.46 + .12 * G, 1.08), (.66, 1.5), (.80, 2.2), (.86, 3.2), (.86, 5)])
+def bienmin(*a): P = bien(*a); return spline(P, 14)
+XN = lambda z: 1.02 + .50 / (1 + np.exp(-(z + .95) / .13))
+def tq(*a):
+    B = bienmin(*a); w, z = np.maximum(B[:, 0], .004), B[:, 1]; w = w + np.where(z < -1.25, .035 * np.cos((z + 1.5) * 2 * np.pi / .42), 0); X = XN(z); q = []
+    for u in np.linspace(1, 0, 7): q.append((X, .06 + .9 * u))                                    # mặt ngoài
+    for t in np.linspace(0, np.pi / 2, 5)[1:]: q.append((X - .06 * (1 - np.cos(t)), .06 - .06 * np.sin(t)))
+    for u in np.linspace(0, 1, 46)[1:-1]: q.append((X - .06 + (w + .03 - X + .06) * u, 0 * X))        # mặt cắt
+    for t in np.linspace(0, np.pi / 2, 5): q.append((w + .03 * (1 - np.sin(t)), .03 * (1 - np.cos(t))))
+    for t in np.linspace(0, np.pi / 2, 16)[1:]: q.append((w * np.cos(t), .03 + .75 * np.sin(t)))   # lòng ống phía sau
+    R = [np.stack([x, np.broadcast_to(y, x.shape), z], -1) for x, y in q]; L_ = [r * A(-1, 1, 1) for r in R[-2::-1]]; return np.stack(R + L_, 1)
+v0 = tq(0.); nz, nu = v0.shape[:2]; Fq = [(i * nu + j, (i + 1) * nu + j, (i + 1) * nu + j + 1, i * nu + j + 1) for i in range(nz - 1) for j in range(nu - 1)]
+ax_, y_, z_ = np.abs(v0[..., 0]), v0[..., 1], v0[..., 2]; w0 = np.maximum(bienmin(0.)[:, 0], .004)[:, None]; kc = ax_ - w0
+c = np.tile(L(250, 224, 196), (nz, nu, 1)); mixc = lambda c, k, col: c * (1 - k[..., None]) + col * k[..., None]
+co = np.exp(-(((kc - .40 + .35 * (z_ + .1)) / .25)**2 + ((z_ + .09) / .16)**2)**1.6); c = mixc(c, co * (y_ < .02), L(226, 150, 128))          # cơ giáp phễu trong thân dây thanh
+c = mixc(c, np.clip(1 - kc / .05, 0, 1) * (y_ < .05), L(240, 176, 156)); mep_ = np.clip(1 - kc / .13, 0, 1)**.6 * np.exp(-((z_ - .06) / .19)**4); c = mixc(c, mep_, L(255, 250, 240))   # mép dây thanh màu ngà
+idx = np.arange(nu); trong_ = (y_ > .032) & (kc < .02); c = mixc(c, trong_ * 1., L(222, 236, 238)); c = mixc(c, trong_ * np.exp(-((z_ - .05) / .22)**4), L(250, 240, 226))
+mNiem = mat('niem', rough=.6, sss=.12, attr=True)
+fl = lambda a: a.reshape(-1, 3)
+obj('tq', fl(v0), Fq, mNiem, TQ, fl(c), {'G': fl(tq(1.)), 'R1': fl(tq(0., .085, 0.)), 'R2': fl(tq(0., 0., .085))})
+mSun2 = mat('sun2', (120, 178, 206), .45, .05)
+def tam(n, x, z, rx, rz): 
+    v, f = mesh_sdf(lambda p: box(p, (0, 0, 0), (rx, .06, rz), min(rx, .06) * .9), (-rx - .0437, -.1273, -rz - .0461), (rx + .05, .12, rz + .05), .012)
+    for s in (1, -1): obj(f'{n}{s}', v * A(s, 1, 1) + A(s * x, 0, z), f if s > 0 else f[:, ::-1], mSun2, TQ)
+tam('giapcat', 1.29, .52, .10, .92); tam('nhan', 1.0, -.92, .11, .27)
+for i in range(7): tam(f'kqv{i}', .845, -1.5 - .42 * i, .075, .13)
+v = [(x, 7, z) for z in (-30, 30) for x in (-40, 40)]; obj('phong2', v, [(0, 1, 3, 2)], mat('phong2', (212, 232, 238), .9, emit=.35), TQ)
 # ---------- hạt hơi ----------
-mHoi = mat('hoi', (120, 196, 240), .15, coat=.5, emit=.35); rng = np.random.default_rng(3); bv2, bf2 = ball(1, 12); me = None
+mHoi = mat('hoi', (52, 150, 232), .15, coat=.5, emit=.35); rng = np.random.default_rng(3); bv2, bf2 = ball(1, 12); me = None
 for n_, col, k in (('hn', NG, 26), ('ht', TQ, 70)):
     for i in range(k):
         if me is None: o = obj(f'{n_}{i}', bv2, bf2, mHoi, col); me = o.data
@@ -217,7 +212,7 @@ def den(n, loc, to, sz, e, rgb, col):
     l = bpy.data.lights.new(n, 'AREA'); l.size = sz; l.energy = e; l.color = rgb; o = bpy.data.objects.new(n, l); col.objects.link(o); o.location = loc
     from mathutils import Vector; o.rotation_euler = (Vector(to) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler(); return o
 den('chinh', (-4.5, -6.5, 7), (0, 0, .8), 3.2, 620, (1, .95, .88), NG); den('phu', (6, -5, 2.5), (0, 0, .5), 4, 190, (.85, .93, 1), NG); den('vien', (3, 3.5, 6.5), (0, 0, 2), 2.5, 420, (1, .9, .8), NG); den('ruot', (0, -7, .3), (0, 0, 0), 1.6, 90, (1, .95, .92), NG)
-den('t1', (-3, -2.5, 6), (0, 0, 0), 1.8, 260, (1, .95, .9), TQ); den('t2', (3.5, 2, 5), (0, 0, 0), 2, 110, (.85, .92, 1), TQ); den('t3', (0, -.8, 7), (0, -.1, -1), .7, 90, (1, .97, .95), TQ)
+den('t1', (-4, -6, 5), (0, 0, 0), 2.6, 420, (1, .96, .9), TQ); den('t2', (5, -5, 1), (0, 0, 0), 3, 150, (.88, .95, 1), TQ); den('t3', (0, -3.5, -3), (0, .5, 0), 1.5, 40, (1, 1, 1), TQ); den('t4', (0, -2, 9), (0, 6, 0), 5, 420, (1, 1, 1), TQ)
 mP = mat('phong', (250, 238, 214), .9); yy = [(-18, -2.2), (9, -2.2)] + [(9 + 4 * np.sin(q), -2.2 + 4 * (1 - np.cos(q))) for q in np.linspace(.1, np.pi / 2, 14)] + [(13, 26)]
 v = [(x, y, z) for y, z in yy for x in (-40, 40)]; obj('phong', v, [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(len(yy) - 1)], mP, NG)
 cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam')); sc.collection.objects.link(cam); sc.camera = cam
