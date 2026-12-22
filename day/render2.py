@@ -2,6 +2,10 @@
 import os, sys, math
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'render_goc.py')).read())
 S = [0.0, 8.3, 14.3, 24.3, 35.3, 46.3, 59.3]; HET = 72.0   # đầu mỗi cảnh, giây
+NUA = list(O['nua'].children); NUAM = []
+for o in NUA:   # vật liệu riêng cho nửa trước để làm mờ
+    m_ = o.data.materials[0].copy(); o.data.materials[0] = m_; NUAM.append(m_); o.visible_shadow = o.visible_diffuse = False
+GTM = O['nua_giap'].data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Base Color']; GT0 = list(GTM.default_value); GT1 = list(bpy.data.materials['sun2'].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value)
 SZ, SX = sc.get('sz', 1.), sc.get('sx', 1.); DH = 2.56 * (1 - SZ); TAM = 1.05; XA = .75   # tỉ lệ đầu, tâm nhìn, khoảng cách máy quay
 BO = {n: bpy.data.collections[n] for n in ('nguoi', 'thanhquan', 'ben', 'vi')}
 for i in range(NH): O[f'hn{i}'].scale = (0, 0, 0)
@@ -29,7 +33,12 @@ def tq2(t, G, v, Q, qi, u, w=0.):
     for i in range(NT):
         uu = (tu0[i] + qi * .42) % 1; z = -3.6 + 6.8 * uu; rg = max(0, float(np.interp(z, BZ, BW)) - .055); s = .050 * (.7 + .3 * hs[i % NH]) * k * (1 if i % 10 < 6 else 0) * min(1, max(0, (rg + .055) / .06))
         o = O[f'ht{i}']; o.location = (tx[i] * rg, .06 + .16 * abs(ty[i]), z); o.scale = (s, s, s)
-    quy(Vector((0, 0, .12)), 10.4 - 1.0 * ss(u, .3, 1), math.radians(-14 + 26 * u), math.radians(7), 33)
+    mo_ = 1 - ss(t, 15.0, 16.7); an = mo_ < .004   # nửa TRƯỚC mờ dần, lộ mặt cắt bên trong
+    for o in NUA: o.hide_render = an
+    for m_ in NUAM: m_.node_tree.nodes['Principled BSDF'].inputs['Alpha'].default_value = mo_
+    GTM.default_value = [a_ + (b_ - a_) * ss(t, 14.7, 15.8) for a_, b_ in zip(GT0, GT1)]   # sụn giáp đổi dần từ trắng (hình trong cổ) sang xanh (màu mặt cắt)
+    ng = mo(t, 14.5, 15.5, 16.3, 17.6); az0 = -14 + 26 * u; az0 = az0 * ss(t, 14.6, 17.6) if t < 17.6 else az0
+    quy(Vector((0, 0, .12)), 10.4 - 1.0 * ss(u, .3, 1) + .6 * ng, math.radians(az0 + 30 * ng), math.radians(7 + 4 * ng), 33)
 def dat2(t):
     c = sum(t >= x for x in S) - 1; col = {0: 'nguoi', 1: 'nguoi', 2: 'thanhquan', 3: 'thanhquan', 4: 'ben', 5: 'vi', 6: 'nguoi'}[c]
     for n, k in BO.items(): k.hide_render = n != col
@@ -49,7 +58,7 @@ def dat2(t):
         k = .55 * ss(t, 39.2, 40.8) + .45 * ss(t, 41.2, 43.2); f = 2.2 + 2.4 * k; ph = 2 * math.pi * 2.2 * (t - 35) + (2 * math.pi * 2.4 * max(0, t - 39.3) * k)
         for n in CS: keys(n, S=k)
         for s_ in (1, -1): keys(f'nepb{s_}', R=(.5 + .5 * math.sin(ph)) * (1 - .45 * k))
-        quy(Vector((0, -.02, .12)), 9.6, math.radians(-68 - 3 * math.sin((t - 35) * .25)), math.radians(16), 30)
+        x_ = ss(t, 35.6, 37.4); quy(Vector((0, -.02, .66 - .54 * x_)), 6.95 + 2.65 * x_, math.radians((-68 - 3 * math.sin((t - 35) * .25)) * x_), math.radians(7 + 9 * x_), 30)   # xoay từ mặt trước sang mặt bên
     elif c == 5:
         u = (t - S[5]) / (S[6] - S[5]); x = 2.2 * math.sin(2 * math.pi * (t - 46.3) / 6.0); O['vio'].rotation_euler = (0, 0, -.10); b = 1 - ss(t, 55.2, 56.4)
         O['vi_keo'].location = (x, .22, .80); O['vi_keo'].scale = (max(b, .001),) * 3
