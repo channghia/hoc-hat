@@ -592,8 +592,12 @@ function tick() {
     $('cents').className = Math.abs(c) <= 15 ? 'ok' : Math.abs(c) <= 30 ? 'warn' : 'bad';
     $('hz').textContent = f.toFixed(1) + ' Hz';
     $('mark').style.left = (50 + c) + '%';
+    // Vừa cất giọng sau khoảng lặng: đặt khung ngay vào giọng mình và chọn quãng tám cho đường ca sĩ luôn.
+    // Trước đây khung trượt dần từ tầm ca sĩ xuống, còn đường ca sĩ đợi 20 khung mới dời quãng tám
+    // → đường ca sĩ nhảy ra ngoài khung khoảng 1 giây.
+    const moiCat = !hist.length || now - hist[hist.length - 1].t > 0.5;
     hist.push({ t: now, midi, tho });
-    center += (midi - center) * 0.05;
+    if (moiCat) { center = midi; datDich(midi); } else center += (midi - center) * 0.05;
     if (rec && rec.state === 'recording') trace.push([+(now - recT0 / 1000).toFixed(3), +midi.toFixed(2)]);
     if (playing && pbRef) pbTrace.push([$('playback').currentTime, midi]);
   }
@@ -602,6 +606,18 @@ function tick() {
   draw(now);
 }
 let csDich = 0;   // số nửa cung dời đường ca sĩ (bội của 12)
+function datDich(midi) {
+  if (!BAI.caoDo.length || mu.paused) return;
+  const mt = mu.currentTime, sg = BAI.caoDo.filter(([t]) => t > mt - 3 && t < mt + 2).map(p => p[1]);
+  if (!sg.length) return;
+  sg.sort((x, z) => x - z);
+  doiDich(12 * Math.round((midi - sg[sg.length >> 1]) / 12));
+}
+function doiDich(d) {
+  if (d === csDich) return;
+  csDich = d; const l = document.querySelector('.kLeg');
+  if (l) l.dataset.dich = d ? (d < 0 ? 'đường ca sĩ dời xuống ' : 'đường ca sĩ dời lên ') + Math.abs(d / 12) + ' quãng tám' : '';
+}
 function draw(now) {
   g.clearRect(0, 0, W, H);
   const span = 14, lo = center - span / 2, y = m => H - (m - lo) / span * H;
@@ -629,7 +645,7 @@ function draw(now) {
       if (sg.length > 20) {
         const med = a => { a = a.slice().sort((x, z) => x - z); return a[a.length >> 1]; };
         const d = 12 * Math.round((med(hist.map(h => h.midi)) - med(sg)) / 12);
-        if (d !== csDich) { csDich = d; const l = document.querySelector('.kLeg'); if (l) l.dataset.dich = d ? (d < 0 ? 'đường ca sĩ dời xuống ' : 'đường ca sĩ dời lên ') + Math.abs(d / 12) + ' quãng tám' : ''; }
+        doiDich(d);
       }
     }
     // Khi mình chưa hát, cho khung đồ thị trôi theo cao độ ca sĩ để đường ca sĩ không ra ngoài khung.
