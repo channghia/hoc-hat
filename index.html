@@ -612,8 +612,15 @@ function draw(now) {
     g.beginPath(); g.moveTo(0, y(m)); g.lineTo(W, y(m)); g.stroke();
     if (nat) { g.fillStyle = '#7A8C9A'; g.fillText(NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1), 4, y(m) - 2); }
   }
+  // Có đường ca sĩ thì vạch "bây giờ" đặt ở 65 % bề ngang: bên trái là đã hát, bên phải là đường ca sĩ sắp tới
+  // (khoảng 2 giây) để thấy trước nốt mà chuẩn bị. Thu tự do thì vạch ở mép phải như cũ.
+  const coTruoc = BAI.caoDo.length && !mu.paused, X0 = coTruoc ? W * 0.65 : W;
+  if (coTruoc) {
+    g.fillStyle = 'rgba(7,87,132,.06)'; g.fillRect(X0, 0, W - X0, H);
+    g.strokeStyle = 'rgba(7,87,132,.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(X0, 0); g.lineTo(X0, H); g.stroke();
+  }
   // Cao độ ca sĩ (từ phần tách lời), chạy theo thời gian nhạc nền.
-  if (BAI.caoDo.length && !mu.paused) {
+  if (coTruoc) {
     const mt = mu.currentTime; g.fillStyle = 'rgba(154,91,11,.45)';
     // Giọng nam hát bài ca sĩ nữ (hoặc ngược lại) thường thấp/cao hơn đúng 1 quãng tám: dời đường ca sĩ về quãng tám
     // của mình để hai đường nằm cùng khung (phần chấm cent cũng quy về cùng quãng tám).
@@ -627,13 +634,15 @@ function draw(now) {
     }
     // Khi mình chưa hát, cho khung đồ thị trôi theo cao độ ca sĩ để đường ca sĩ không ra ngoài khung.
     if (!hist.length || now - hist[hist.length - 1].t > 1) {
-      let k = 0, hi = BAI.caoDo.length - 1; while (k < hi) { const md = (k + hi + 1) >> 1; if (BAI.caoDo[md][0] <= mt) k = md; else hi = md - 1; }
-      if (Math.abs(BAI.caoDo[k][0] - mt) < 0.5) center += (BAI.caoDo[k][1] + csDich - center) * 0.03;
+      const mt2 = mt + 0.6;   // nhìn trước một chút để khung kịp dời tới nốt sắp hát
+      let k = 0, hi = BAI.caoDo.length - 1; while (k < hi) { const md = (k + hi + 1) >> 1; if (BAI.caoDo[md][0] <= mt2) k = md; else hi = md - 1; }
+      if (Math.abs(BAI.caoDo[k][0] - mt2) < 0.5) center += (BAI.caoDo[k][1] + csDich - center) * 0.03;
     }
     // vẽ thành đường liền như đường của mình, nối qua chỗ hụt dưới 0,15 giây
     g.strokeStyle = 'rgba(154,91,11,.5)'; g.lineWidth = 4; g.lineJoin = g.lineCap = 'round'; g.beginPath();
     let lt = -9, lm = 0;
-    for (const [t, m0] of BAI.caoDo) { const m = m0 + csDich; if (t < mt - 6 * (mu.playbackRate || 1)) continue; if (t > mt) break; const x = W - (mt - t) / (mu.playbackRate || 1) / 6 * W; if (t - lt < 0.15 && Math.abs(m - lm) < 2) g.lineTo(x, y(m)); else { g.moveTo(x, y(m)); g.lineTo(x + 0.1, y(m)); } lt = t; lm = m; }
+    const r = mu.playbackRate || 1, tTruoc = (W - X0) / W * 6 * r;
+    for (const [t, m0] of BAI.caoDo) { const m = m0 + csDich; if (t < mt - X0 / W * 6 * r) continue; if (t > mt + tTruoc) break; const x = X0 - (mt - t) / r / 6 * W; if (t - lt < 0.15 && Math.abs(m - lm) < 2) g.lineTo(x, y(m)); else { g.moveTo(x, y(m)); g.lineTo(x + 0.1, y(m)); } lt = t; lm = m; }
     g.stroke();
   }
   g.fillStyle = '#075784';
@@ -641,7 +650,7 @@ function draw(now) {
   g.strokeStyle = '#075784'; g.lineWidth = 3; g.lineJoin = g.lineCap = 'round';
   g.beginPath(); let pp = null;
   for (const p of hist) {
-    const x = W - (now - p.t) / 6 * W, yy = y(p.midi);
+    const x = X0 - (now - p.t) / 6 * W, yy = y(p.midi);
     if (pp && p.t - pp.t < 0.15 && Math.abs(p.midi - pp.midi) < 2) g.lineTo(x, yy); else { g.moveTo(x, yy); g.lineTo(x + 0.1, yy); }
     pp = p;
   }
