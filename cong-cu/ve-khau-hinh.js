@@ -53,6 +53,28 @@ const AM = {
   aw: am(V.aw, 9.5, { tron: 0.6 }), ow: am(V.ow, 6), uh: am(V.uh, 8), o: am(V.o, 6, { tron: 0.85, moi: 0.35 }),
   uu: am(V.uu, 5, { tron: 0.6, moi: 0.35 }), u: am(V.u, 4.4, { tron: 1, moi: 0.6 }), uw: am(V.u, 3.6), uj: am(V.uj, 3.6, { tron: 0.2 }),
 };
+// Tiếng Anh (đuôi -en): khe lưỡi–vòm và lưỡi–thành họng đo trên phim MRI người Mỹ bản ngữ (USC 75-speaker, Lim và cs. 2021, CC BY 4.0): nguyên âm 9 người, phụ âm 6 người.
+// Khác bộ chung nhiều nhất ở gốc lưỡi: iː, uː đưa hẳn ra trước (họng rộng), ɑ ɔ lùi sát thành họng (họng hẹp).
+Object.assign(AM, {
+  'i-en': am([[57, 136], [66, 122], [84, 115.5], [106, 117.5], [124, 129], [131, 152], [137, 188]], 3.2),
+  'ih-en': am([[57.5, 139], [67, 127], [87, 121.5], [108, 122.5], [128, 131], [137, 155], [140, 188]], 4),
+  'e-en': am([[58, 143], [69, 132], [90, 126.5], [112, 127], [134, 133], [145, 157], [144, 188]], 6),
+  'ae-en': am([[59, 147], [70, 137], [91, 130], [113, 128.5], [137, 133], [149, 158], [147, 189]], 8.5),
+  'a-en': am([[59.5, 150], [73, 143.5], [96, 136], [119, 131.5], [141, 134], [151.5, 159], [148, 190]], 9.5),
+  'uh-en': am([[59.5, 146], [73, 138.5], [96, 131], [119, 127.5], [140, 131.5], [149, 158], [147, 189]], 7),
+  'ow-en': am([[59, 144], [71, 134], [94, 126.5], [117, 125], [138, 132.5], [145, 157], [145, 188]], 5.5),
+  'aw-en': am([[61, 149], [76, 145], [99, 136], [122, 127], [145, 128.5], [152.5, 157], [147.5, 189]], 8.5, { tron: 0.45 }),
+  'o-en': am([[61, 145], [75, 139], [97, 127.5], [120, 119.5], [140, 126], [147, 155], [145, 188]], 5.5, { tron: 0.85, moi: 0.35 }),
+  'uu-en': am([[59.5, 142], [73, 134.5], [95, 125.5], [119, 121.5], [139, 129.5], [146, 156], [145, 188]], 5, { tron: 0.6, moi: 0.35 }),
+  'u-en': am([[60, 139], [72, 129], [92, 119], [112, 116.5], [130, 126.5], [135, 152], [138, 188]], 4, { tron: 1, moi: 0.6 }),
+  'u-l-en': am([[61, 143], [75, 138], [98, 126], [122, 117.5], [143, 124], [151, 155], [147, 188]], 4.4, { tron: 1, moi: 0.6 }),
+  'r-en': am([[77, 138], [72, 124], [85, 119.5], [106, 122], [131, 127.5], [150, 157], [147, 188]], 3.8, { tron: 0.45 }),
+  'l-en': am([[56.5, 127], [60.5, 118.8], [73, 125], [100, 128.5], [130, 126], [149, 157], [147, 188]], 4.2),
+  'l-cuoi-en': am([[57, 127.5], [61, 119.2], [75, 128.5], [101, 131], [133, 124], [152, 156], [147.5, 189]], 4.6),
+  'th-en': am([[42.5, 135.2], [51, 131.6], [73, 123.6], [101, 127], [130, 126.5], [147.5, 157], [146.5, 188]], 6),
+  'w-en': am([[66, 146], [77, 138], [97, 128], [121, 117.5], [144, 123], [152, 156], [148, 188]], 3.6, { tron: 1, moi: 0.78 }),
+  'h-en': am([[59.5, 150], [73, 143.5], [96, 136], [119, 131.5], [141, 134], [151.5, 159], [148, 190]], 8),
+});
 // Vùng, chỗ đánh dấu, kiểu (cham: chạm kín; khe: khe hẹp), mui: hơi ra mũi; moi: dáng môi nhìn thẳng [nửa rộng, nửa cao khe, độ chu].
 const D = {
   nghi: { m: [13, 0] }, moi: { v: 0, q: [40.5, 131.6], k: 'cham', m: [13, 0] }, 'moi-mui': { v: 0, q: [40.5, 131.6], k: 'cham', mui: 1, m: [13, 0] },
@@ -69,6 +91,10 @@ const D = {
   i: { m: [16, 3] }, ih: { m: [14, 4] }, y: { m: [4.5, 3.5] }, ee: { m: [15, 5] }, e: { m: [14, 7.5] }, ae: { m: [15.5, 10] }, a: { m: [13, 12] }, aw: { m: [9.5, 9.5] }, ow: { m: [13, 6] },
   uh: { m: [13, 8] }, o: { m: [6.5, 6.5] }, uu: { m: [7.5, 5] }, u: { m: [4.5, 4] }, uw: { m: [15, 3.5] }, uj: { m: [11, 3.5] },
 };
+Object.assign(D, {
+  'i-en': D.i, 'ih-en': D.ih, 'e-en': { m: [14, 6.5] }, 'ae-en': D.ae, 'a-en': { m: [13, 11] }, 'uh-en': { m: [13, 7] }, 'ow-en': { m: [13, 5.5] }, 'aw-en': { m: [10.5, 9] },
+  'o-en': D.o, 'uu-en': D.uu, 'u-en': D.u, 'u-l-en': D.u, 'r-en': D.r, 'l-en': D.loi, 'l-cuoi-en': D.loi, 'th-en': D.th, 'w-en': { m: [4, 2.4] }, 'h-en': { m: [13, 8] },
+});
 const MAU = ['#8e6bbf', '#2f7fd1', '#1f9d55', '#f08c00', '#d6336c', '#7048e8'], KHOA = ['moi', 'rang', 'loi', 'sauloi', 'cung', 'mem'];
 const mem = []; { const G = [131, 110], M = [152, 104], T = [165, 106]; for (let i = 0; i <= 8; i++) { const t = i / 10, a = 1 - t, p = [a * a * G[0] + 2 * a * t * M[0] + t * t * T[0], a * a * G[1] + 2 * a * t * M[1] + t * t * T[1]], tx = 2 * a * (M[0] - G[0]) + 2 * t * (T[0] - M[0]), ty = 2 * a * (M[1] - G[1]) + 2 * t * (T[1] - M[1]), L = Math.hypot(tx, ty), w = 1.6 + 3.6 * Math.sin(Math.PI * Math.min(1, t * 1.35) * 0.5); mem.push([p[0] - ty / L * w, p[1] + tx / L * w - 0.6]); } }
 const DAI = { rang: [[55.2, 111.5], [54.8, 120], [51.6, 129.5]], loi: [[56, 120.4], [60, 118.6], [64.4, 115.2]], sauloi: [[64.4, 115.2], [68, 113.9], [72.5, 113.1]], cung: [[72.5, 113.1], [80, 112.6], [104, 111.2], [131, 110.8]], mem: [[131, 110.8], ...mem.slice(1)] };
@@ -115,8 +141,8 @@ function moiThang(d) {
       [...gN.querySelectorAll('text')].find(t => t.textContent === 'khí quản').parentNode.innerHTML = '';
       if (sang === 'moi') gN.querySelectorAll('path').forEach(q => { if (q.getAttribute('fill') === 'url(#mpMoi)') { q.setAttribute('stroke', mau); q.setAttribute('stroke-width', 1.8); } });
       const g = document.createElementNS(NS, 'g'); gN.appendChild(g);
-      if (sang && sang !== 'moi' && ten !== 'th' && !(sang === 'mem' && haVom)) { const e = document.createElementNS(NS, 'path'); e.setAttribute('d', duongs[sang]); e.setAttribute('fill', 'none'); e.setAttribute('stroke', mau); e.setAttribute('stroke-width', sang === 'rang' ? 2.2 : 3.2); g.appendChild(e); }
-      if (ten === 'th') for (const [d, a] of [['M62 126.8 C54 128 47 130.4 42.6 131.8 C39.4 133 39.6 136 43 136.4 C49 137 55 138.4 61 141 Z', { fill: '#EE8E9A' }], ['M62 126.8 C54 128 47 130.4 42.6 131.8 C39.4 133 39.6 136 43 136.4 C47 136.7 50 137.2 53 138', { fill: 'none', stroke: '#8E4A50', 'stroke-width': 1.4, 'stroke-linecap': 'round' }]]) { const e = document.createElementNS(NS, 'path'); e.setAttribute('d', d); for (const k in a) e.setAttribute(k, a[k]); g.appendChild(e); }   // đầu lưỡi thè qua hai hàm răng (mo-phong cắt lưỡi trong khoang miệng)
+      if (sang && sang !== 'moi' && !ten.startsWith('th') && !(sang === 'mem' && haVom)) { const e = document.createElementNS(NS, 'path'); e.setAttribute('d', duongs[sang]); e.setAttribute('fill', 'none'); e.setAttribute('stroke', mau); e.setAttribute('stroke-width', sang === 'rang' ? 2.2 : 3.2); g.appendChild(e); }
+      if (ten.startsWith('th')) for (const [d, a] of [['M62 126.8 C54 128 47 130.4 42.6 131.8 C39.4 133 39.6 136 43 136.4 C49 137 55 138.4 61 141 Z', { fill: '#EE8E9A' }], ['M62 126.8 C54 128 47 130.4 42.6 131.8 C39.4 133 39.6 136 43 136.4 C47 136.7 50 137.2 53 138', { fill: 'none', stroke: '#8E4A50', 'stroke-width': 1.4, 'stroke-linecap': 'round' }]]) { const e = document.createElementNS(NS, 'path'); e.setAttribute('d', d); for (const k in a) e.setAttribute(k, a[k]); g.appendChild(e); }   // đầu lưỡi thè qua hai hàm răng (mo-phong cắt lưỡi trong khoang miệng)
       const X = x => 309.37 + 0.58985 * x, Y = y => 64.48 + 0.53965 * y;
       svg.setAttribute('viewBox', `${X(CAT[0])} ${Y(CAT[1])} ${0.58985 * (CAT[2] - CAT[0])} ${0.53965 * (CAT[3] - CAT[1])}`); svg.removeAttribute('style');
       return svg.outerHTML;
