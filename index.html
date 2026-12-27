@@ -802,11 +802,13 @@ function batThu() {
     ghiLichSu(recId, trace, BAI, recMusicAt);
   };
   if (BAI.id && mu.src && mu.paused) { tuPhatNhac = true; $('musicBtn').onclick(); }
+  const nhacTat = BAI.id && +$('musicVol').value < 0.02;
   rec.start(1000); recT0 = performance.now();
   recMusicAt = mu.src && !mu.paused ? +mu.currentTime.toFixed(3) : null; recRate = mu.playbackRate || 1;
   if (kPhien && kPhien.cau != null) $('kCauBtn').classList.add('rec'), $('kCauBtn').querySelector('span').textContent = 'Dừng';
   else $('recBtn').classList.add('rec'), $('recBtn').querySelector('span').textContent = 'Dừng';
-  say(kPhien && kPhien.cau != null ? `Đang thu câu ${kPhien.cau + 1}…${kPhien.lap ? ' Hết câu app tự thu lần tiếp theo, bấm Dừng để thôi.' : ''}` : 'Đang thu…');
+  say((kPhien && kPhien.cau != null ? `Đang thu câu ${kPhien.cau + 1}…${kPhien.lap ? ' Hết câu app tự thu lần tiếp theo, bấm Dừng để thôi.' : ''}` : 'Đang thu…')
+    + (nhacTat ? ' Nhạc nền đang để 0 % nên không nghe thấy nhạc: bấm ⚙ › Nhạc nền để tăng.' : ''), nhacTat ? 'warn' : undefined);
 }
 const pb = $('playback');
 // Khi mic đang mở, iPhone có thể đẩy tiếng ra loa trong. Lúc nghe lại thì tạm tắt mic để tiếng ra loa ngoài.
@@ -1000,7 +1002,9 @@ async function kBat(s) {
   if (s.vocal && s.nhacNen) kV.src = URL.createObjectURL(s.vocal); else $('kVocRow').hidden = true;
   kG.src = URL.createObjectURL(s.audio);
   const nv = Kho.ls.get('hh.k.nhac2', 0.8), vv = Kho.ls.get('hh.k.voc', 0.3);
-  $('kNhacVol').value = nv; $('musicVol').value = nv; $('kVocVol').value = vv; kVocOn(Kho.ls.get('hh.k.vocOn', true));
+  // Đặt luôn mức thật của đường nhạc: trước đây chỉ đặt thanh trượt, còn mức thật tùy Web Audio dựng trước hay sau
+  // dòng này (lúc 0,6 mặc định, lúc theo số đã lưu) → thanh ghi 0 % mà vẫn có nhạc, tải lại trang thì mất nhạc.
+  $('kNhacVol').value = nv; $('musicVol').value = nv; if (musicGain) musicGain.gain.value = nv; showVolK(); $('kVocVol').value = vv; kVocOn(Kho.ls.get('hh.k.vocOn', true));
   showVolK();
   await kNap();
   kChon(0, false);
