@@ -282,8 +282,9 @@ function build() {
   monGain = ctx.createGain(); monGain.gain.value = 0; monGain.connect(soft);
   // Mọi tiếng phát ra đi qua outBus, để đổi nguồn phát (loa ↔ tai nghe) ở một chỗ.
   outBus = ctx.createGain(); outBus.connect(ctx.destination); soft.connect(outBus);
-  // Nhạc nền đã giới hạn sẵn: mức nhạc tối đa 1 × 0,5.
-  const ceil = ctx.createGain(); ceil.gain.value = 0.5; ceil.connect(outBus);
+  // Nhạc nền phát đúng mức của file ở 100 % (như trình nghe nhạc). Trước đây bị chặn ở 0,5 (-6 dB) nên khi bật
+  // Nghe giọng (giọng mình 150 %, trần 0,5) thì giọng to hơn nhạc khoảng 10 dB, gần như không nghe thấy nhạc.
+  const ceil = ctx.createGain(); ceil.gain.value = 1; ceil.connect(outBus);
   musicGain = ctx.createGain(); musicGain.gain.value = +$('musicVol').value; musicGain.connect(ceil);
   // Bản thu phát lại cũng đi qua bộ dò cao độ, để khi nghe lại vẫn thấy nốt.
   pbAnalyser = ctx.createAnalyser(); pbAnalyser.fftSize = 4096;
@@ -998,7 +999,7 @@ async function kBat(s) {
   try { Kho.dung('bai:' + s.id); } catch (_) {}
   if (s.vocal && s.nhacNen) kV.src = URL.createObjectURL(s.vocal); else $('kVocRow').hidden = true;
   kG.src = URL.createObjectURL(s.audio);
-  const nv = Kho.ls.get('hh.k.nhac', 0.6), vv = Kho.ls.get('hh.k.voc', 0.3);
+  const nv = Kho.ls.get('hh.k.nhac2', 0.8), vv = Kho.ls.get('hh.k.voc', 0.3);
   $('kNhacVol').value = nv; $('musicVol').value = nv; $('kVocVol').value = vv; kVocOn(Kho.ls.get('hh.k.vocOn', true));
   showVolK();
   await kNap();
@@ -1088,7 +1089,7 @@ function kNoi(el, gain) {
 function kVocOn(on) { $('kVocOn').classList.toggle('off', !on); $('kVocOn').textContent = on ? 'bật' : 'tắt'; Kho.ls.set('hh.k.vocOn', on); if (kVGain) kVGain.gain.value = on ? 0.5 * +$('kVocVol').value : 0; }
 $('kVocOn').onclick = () => { unlock(); if (!kVGain && kV.src) kVGain = kNoi(kV, 0); kVocOn($('kVocOn').classList.contains('off')); };
 $('kVocVol').oninput = e => { unlock(); if (!kVGain && kV.src) kVGain = kNoi(kV, 0); Kho.ls.set('hh.k.voc', +e.target.value); kVocOn(!$('kVocOn').classList.contains('off')); };
-$('kNhacVol').oninput = e => { $('musicVol').value = e.target.value; if (musicGain) musicGain.gain.value = +e.target.value; Kho.ls.set('hh.k.nhac', +e.target.value); showVolK(); };
+$('kNhacVol').oninput = e => { $('musicVol').value = e.target.value; if (musicGain) musicGain.gain.value = +e.target.value; Kho.ls.set('hh.k.nhac2', +e.target.value); showVolK(); };
 function showVolK() { $('kNhacVal').textContent = Math.round(+$('kNhacVol').value * 100) + '%'; }
 $('kRate').onchange = e => { mu.playbackRate = kV.playbackRate = +e.target.value; };
 mu.addEventListener('play', () => { if (kS && kV.src && !kVGain) { kVGain = kNoi(kV, 0); kVocOn(!$('kVocOn').classList.contains('off')); } });
