@@ -366,6 +366,27 @@ for (const k in DATA) { const [dau, ...con] = Object.entries(DATA[k].secs); DATA
 
 const $ = id => document.getElementById(id);
 let lang = localStorage.getItem('pa.lang') || 'zh', sec = null, slow = localStorage.getItem('pa.slow') === '1';
+// Chỗ đang xem, nhớ trong tab này: bai = bài đang mở, lang, sec = mục đang xem của từng tiếng, vt = chỗ cuộn của từng mục
+const CHO = Object.assign({ bai: '', lang: '', sec: {}, vt: {} }, JSON.parse(sessionStorage.getItem('pa.cho') || '{}'));
+{ // Về lại trang bằng menu (không có ?bai=) thì mở tiếp bài đang học; mở đúng bài đó thì giữ cả tiếng và mục đang xem
+  const id = new URLSearchParams(location.search).get('bai');
+  if (!id && CHO.bai) history.replaceState(null, '', '?bai=' + encodeURIComponent(CHO.bai));
+  if ((!id || id === CHO.bai) && DATA[CHO.lang]) lang = CHO.lang;
+}
+sec = CHO.sec[lang] || null;
+let daVe = null;   // mục đang hiện trong #list
+const ghiCho = () => { try { sessionStorage.setItem('pa.cho', JSON.stringify(CHO)); } catch (_) {} };
+// Ghi theo mục đầu tiên đang thấy, không theo số điểm ảnh, vì chiều cao đổi khi mở hoặc ẩn nghĩa
+function luuCho() {
+  if (!daVe) return;
+  const o = $('list'), t = o.getBoundingClientRect().top, i = [...o.children].findIndex(c => c.getBoundingClientRect().bottom > t);
+  if (i >= 0) CHO.vt[daVe] = o.scrollTop < 1 ? [0, 0] : [i, t - o.children[i].getBoundingClientRect().top];
+}
+function veCho() {
+  const o = $('list'), [i, d] = CHO.vt[daVe] || [0, 0], c = o.children[i];
+  o.scrollTop = 0;
+  if (c && (i || d)) o.scrollTop = c.getBoundingClientRect().top - o.getBoundingClientRect().top + d;
+}
 const best = JSON.parse(localStorage.getItem('pa.best') || '{}');
 let voices = [];
 const loadVoices = () => { voices = speechSynthesis.getVoices(); checkVoice(); };
@@ -423,6 +444,7 @@ function theCau(x, i, L) {
   </div>`;
 }
 function render() {
+  luuCho();
   const L = DATA[lang], names = Object.keys(L.secs);
   if (!names.includes(sec)) sec = names[0];
   $('langs').innerHTML = Object.entries(DATA).map(([k, d]) => `<button data-l="${k}" class="${k === lang ? 'on' : ''}">${d.name}</button>`).join('');
@@ -436,14 +458,17 @@ function render() {
     : `<div class="it" data-i="${i}"><div class="w"><div class="t" lang="${L.voice}">${esc(x[0])}</div><div class="r">${esc(x[1])}</div></div>
        <div class="d"><i>${esc(x[2])}</i>${x[3] ? `<small>${esc(x[3])}</small>` : ''}</div>
        ${micBtn(i)}${kh(x)}</div>`).join('');
-  $('list').scrollTop = 0;
+  daVe = lang + '|' + sec; veCho();
   $('sayText').placeholder = L.ph;
   $('speed').classList.toggle('on', slow); $('speed').setAttribute('aria-pressed', slow);
   checkVoice();
 }
 
-$('langs').onclick = e => { const b = e.target.closest('button'); if (!b) return; lang = b.dataset.l; sec = null; localStorage.setItem('pa.lang', lang); speechSynthesis?.cancel(); render(); };
-$('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return; sec = b.dataset.s; render(); b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); };
+$('langs').onclick = e => { const b = e.target.closest('button'); if (!b) return; lang = CHO.lang = b.dataset.l; sec = CHO.sec[lang] || null; localStorage.setItem('pa.lang', lang); speechSynthesis?.cancel(); render(); ghiCho(); };
+$('secs').onclick = e => { const b = e.target.closest('button'); if (!b) return; sec = CHO.sec[lang] = b.dataset.s; CHO.lang = lang; render(); ghiCho(); b.scrollIntoView?.({ inline: 'nearest', block: 'nearest' }); };
+let henCho = 0;
+$('list').addEventListener('scroll', () => { clearTimeout(henCho); henCho = setTimeout(() => { luuCho(); ghiCho(); }, 200); }, { passive: true });
+addEventListener('pagehide', () => { luuCho(); ghiCho(); });
 const moKhauHinh = k => showSheet(KhauHinh.chiTiet(lang, k, DATA[lang].voice) + '<div class="acts"><button class="act close">Đóng</button><button class="act again" data-nghe="' + esc(KhauHinh.tim(lang, k).vd) + '">Nghe ví dụ</button></div>');
 $('list').onclick = e => {
   const o = e.target.closest('.khO'); if (o) { moKhauHinh(o.dataset.kh); return; }
@@ -787,7 +812,10 @@ async function napBaiPhatAm(id) {
     }));
     const name = 'Bài: ' + s.title;
     L.secs = { [name]: ['!Lời bài <b>' + esc(s.title) + '</b>. ' + (s.lang === 'vi' ? 'Mỗi câu học theo 2 bước: <b>1.</b> đọc từng chữ (bấm chữ để nghe, bấm micro để đọc theo và chấm), <b>2.</b> đọc cả câu (bấm dòng câu để nghe, bấm Cả câu để đọc và chấm).' : 'Mỗi câu học theo 3 bước: <b>1.</b> đọc từng chữ (bấm chữ để nghe, bấm micro để đọc theo và chấm), <b>2.</b> đọc cả câu (bấm dòng câu để nghe, bấm Cả câu để đọc và chấm), <b>3.</b> xem nghĩa từng chữ và cả câu (tra Wiktionary tiếng Việt và Google Dịch).' + (s.lang === 'zh' ? ' Chữ nhỏ màu cam dưới pinyin là âm Hán Việt.' : '')), ...items], ...L.secs };
-    lang = s.lang; sec = name; $('warn').textContent = ''; render();
+    if (CHO.bai !== id) { lang = CHO.lang = s.lang; sec = CHO.sec[lang] = name; CHO.bai = id; }
+    else sec = CHO.sec[lang] || sec;   // về lại bài đang học dở
+    $('warn').textContent = ''; render(); ghiCho();
+    $('secs').querySelector('.on')?.scrollIntoView?.({ inline: 'nearest', block: 'nearest' });
   } catch (e) { $('warn').textContent = 'Không đọc được bài: ' + (e.message || e); }
 }
 // Nghe ca sĩ hát đúng câu đang học (giọng đã tách nếu có, không thì bài gốc)
@@ -924,6 +952,7 @@ $('chonBai').onclick = async () => {
   const cu = new URLSearchParams(location.search).get('bai') || '';
   const s = await Kho.chonBai({ tieuDe: 'Luyện phát âm lời bài', tuDo: cu ? 'Bỏ lời bài, về bài tập phát âm' : '', dang: cu });
   if (s === null) return;
+  luuCho(); CHO.bai = ''; ghiCho();
   location.href = './phat-am.html' + (s ? '?bai=' + encodeURIComponent(s.id) : '');
 };
 </script>
