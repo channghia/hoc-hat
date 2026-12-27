@@ -36,6 +36,15 @@ const V = {
   u: [[60, 142], [74, 138], [98, 126.5], [124, 117.2], [142, 121.5], [152, 155], [147, 188]],
   uj: [[59, 141], [72, 135], [95, 123.5], [118, 117.5], [138, 123], [150, 155], [146, 188]],
 };
+// Tiếng Nhật: t/d/n áp cả phần trước lưỡi lên răng và lợi; し ち に ở ngay sau lợi; ひ lùi hơn し; う có đỉnh lưỡi gần え hơn お; わ chỉ hẹp ở môi.
+const NHAT_T = DAU([[55, 128], [59.6, 119.4], [75, 118.6]]);
+const NHAT_CH = [[57.5, 138], [62.5, 121.5], [73, 114.2], [94, 115.6], [126, 125], [146, 154.5], [145, 188]];
+const NHAT_SH = [[57.5, 138], [62.5, 123], [73, 116.2], [94, 117], [126, 125.5], [146, 154.5], [145, 188]];
+const NHAT_HI = [[58, 140], [66, 128], [82, 118], [102, 113.8], [129, 124], [146, 154], [145, 188]];
+const NHAT_W = [[58, 142], [70, 134], [92, 129.5], [116, 129.5], [137, 136], [150, 161], [147, 188]];
+const NHAT_U = [[58.5, 141], [70, 132], [90, 122], [110, 118.5], [133, 126], [148, 156], [145, 188]];
+const NHAT_E = [[58, 143], [68.5, 132.5], [88.5, 125.2], [111, 125.2], [133, 132.7], [148, 159], [145.5, 188]];
+const NHAT_O = [[60, 146], [74, 142], [98, 133.5], [122, 126.5], [142, 132], [152, 160], [148, 188]];
 const AM = {
   nghi: am(THAP, 2, { moi: 1, vom: 0 }),
   moi: am(THAP, 2, { moi: 1 }), 'moi-mui': am(THAP, 2, { moi: 1, vom: 0 }), 'moi-khe': am(THAP, 2.2, { moi: 0.72, tron: 0.2 }),
@@ -52,6 +61,13 @@ const AM = {
   i: am(V.i, 3.2), ih: am(V.ih, 4), y: am(V.i, 3.2, { tron: 1, moi: 0.6 }), ee: am(V.ee, 4.8), e: am(V.e, 7), ae: am(V.ae, 9.5), a: am(V.a, 11),
   aw: am(V.aw, 9.5, { tron: 0.6 }), ow: am(V.ow, 6), uh: am(V.uh, 8), o: am(V.o, 6, { tron: 0.85, moi: 0.35 }),
   uu: am(V.uu, 5, { tron: 0.6, moi: 0.35 }), u: am(V.u, 4.4, { tron: 1, moi: 0.6 }), uw: am(V.u, 3.6), uj: am(V.uj, 3.6, { tron: 0.2 }),
+  // Tiếng Nhật (đuôi -ja). Nguồn: Okada 1999 (IPA): t d n sát răng và lợi, う môi không chu; Kochetov 2025 (EPG): t s ở lợi, ch chạm giống t;
+  // Maekawa (rtMRI, Viện Quốc ngữ Nhật): わ chỉ hẹp ở môi, ら vỗ ở lợi cùng vùng s, ん cuối theo nguyên âm trước; JASA 149:2426 (MRI): し khác ひ;
+  // Nogita 2013 (siêu âm): う gần え hơn お; Fukuda & Hiki 1982: môi う rộng gần え, お hẹp hơn. Độ cao え お: mô tả ngữ âm (nguyên âm giữa).
+  't-ja': am(NHAT_T, 2.8), 'n-ja': am(NHAT_T, 2.8, { vom: 0 }), 'ts-ja': am(LOI, 2.6),
+  'ch-ja': am(NHAT_CH, 2.8), 'ni-ja': am(NHAT_CH, 2.8, { vom: 0 }), 'sh-ja': am(NHAT_SH, 2.6), 'hi-ja': am(NHAT_HI, 3),
+  'w-ja': am(NHAT_W, 3.4, { moi: 0.6, tron: 0.1 }),
+  'u-ja': am(NHAT_U, 3.6), 'e-ja': am(NHAT_E, 5.8), 'o-ja': am(NHAT_O, 6.2, { tron: 0.5, moi: 0.15 }),
 };
 // Vùng, chỗ đánh dấu, kiểu (cham: chạm kín; khe: khe hẹp), mui: hơi ra mũi; moi: dáng môi nhìn thẳng [nửa rộng, nửa cao khe, độ chu].
 const D = {
@@ -68,6 +84,10 @@ const D = {
   h: { m: [13, 9] }, w: { m: [4, 3] }, r: { m: [9, 4.5] },
   i: { m: [16, 3] }, ih: { m: [14, 4] }, y: { m: [4.5, 3.5] }, ee: { m: [15, 5] }, e: { m: [14, 7.5] }, ae: { m: [15.5, 10] }, a: { m: [13, 12] }, aw: { m: [9.5, 9.5] }, ow: { m: [13, 6] },
   uh: { m: [13, 8] }, o: { m: [6.5, 6.5] }, uu: { m: [7.5, 5] }, u: { m: [4.5, 4] }, uw: { m: [15, 3.5] }, uj: { m: [11, 3.5] },
+  't-ja': { v: 1, q: [58.6, 119.8], k: 'cham', m: [14, 3] }, 'n-ja': { v: 1, q: [58.6, 119.8], k: 'cham', mui: 1, m: [14, 3] },
+  'ts-ja': { v: 2, q: [61.3, 118.4], k: 'cham', m: [13, 3] }, 'ch-ja': { v: 4, q: [73, 112.8], k: 'cham', m: [13, 3] }, 'ni-ja': { v: 4, q: [73, 112.8], k: 'cham', mui: 1, m: [13, 3] },
+  'sh-ja': { v: 4, q: [73, 114], k: 'khe', m: [13, 3] }, 'hi-ja': { v: 4, q: [102, 111.8], k: 'khe', m: [14, 3] },
+  'w-ja': { v: 0, m: [10, 2.2] }, 'u-ja': { m: [12.5, 3.2] }, 'e-ja': { m: [14.5, 6.2] }, 'o-ja': { m: [8.5, 6] },
 };
 const MAU = ['#8e6bbf', '#2f7fd1', '#1f9d55', '#f08c00', '#d6336c', '#7048e8'], KHOA = ['moi', 'rang', 'loi', 'sauloi', 'cung', 'mem'];
 const mem = []; { const G = [131, 110], M = [152, 104], T = [165, 106]; for (let i = 0; i <= 8; i++) { const t = i / 10, a = 1 - t, p = [a * a * G[0] + 2 * a * t * M[0] + t * t * T[0], a * a * G[1] + 2 * a * t * M[1] + t * t * T[1]], tx = 2 * a * (M[0] - G[0]) + 2 * t * (T[0] - M[0]), ty = 2 * a * (M[1] - G[1]) + 2 * t * (T[1] - M[1]), L = Math.hypot(tx, ty), w = 1.6 + 3.6 * Math.sin(Math.PI * Math.min(1, t * 1.35) * 0.5); mem.push([p[0] - ty / L * w, p[1] + tx / L * w - 0.6]); } }
