@@ -399,13 +399,13 @@ function veBai(s) {
     <div class="ksec">Nguyên liệu</div>
     <div class="klist">
       ${dl('audio', '🎵', 'Bài gốc', 'file đã nạp', !!s.audio)}
-      ${dl('nhacNen', '🎹', 'Nhạc nền (đã tách giọng)', s.nhacNen ? 'dùng khi thu âm' : 'chưa có: tách bài để có nhạc nền', !!s.nhacNen)}
+      ${s.nhacNen ? dl('nhacNen', '🎹', 'Nhạc nền (đã tách giọng)', 'dùng khi thu âm', true) : `<div class="krow"><div class="ic">🎹</div><div class="nm">Nhạc nền<small>chưa có: Thu âm đang phát bài gốc còn tiếng ca sĩ</small></div><button class="pl" data-k="tachgiong">Tách</button></div>`}
       ${dl('vocal', '🎤', 'Giọng ca sĩ (đã tách)', s.vocal ? (s.caoDo && s.caoDo.length ? 'có đường cao độ để so khi thu' : `<span id="cdSub">${cdTrangThai[s.id] || 'đang dò đường cao độ…'}</span>`) : 'chưa có', !!s.vocal)}
       <div class="krow" data-k="loi"><div class="ic">📝</div><div class="nm">Lời bài<small>${s.lines.length} câu · ${dc === s.lines.length ? 'đã căn theo nhạc' : `đã căn ${dc}/${s.lines.length} câu`}${(s.nghi || []).some(Boolean) ? ` · <b style="color:var(--warn)">${s.nghi.filter(Boolean).length} câu cần kiểm mốc</b>` : ''} · chạm để xem, sửa, căn câu</small></div><span class="gt">›</span></div>
     </div>
     <div class="ksec">Thư mục của bài</div>
     <div class="klist">${Kho.CON_BAI.map(([k, t]) => rowDir(`bai:${s.id}/${k}`, 'f', t, `${trongThuMuc(`bai:${s.id}/${k}`).length} file`)).join('')}</div>
-    <div class="kmore"><button data-k="tachgiong">Tách lại giọng ca sĩ</button><button data-k="ganvoc">Gắn giọng ca sĩ tách sẵn</button><button data-k="xuat">Xuất bài (.hochat)</button><button data-k="doiten">Đổi tên</button><button class="del" data-k="xoabai">Xoá bài</button></div>`;
+    <div class="kmore"><button data-k="tachgiong">Tách lại giọng ca sĩ và nhạc nền</button><button data-k="ganvoc">Gắn giọng ca sĩ tách sẵn</button><button data-k="xuat">Xuất bài (.hochat)</button><button data-k="doiten">Đổi tên</button><button class="del" data-k="xoabai">Xoá bài</button></div>`;
 }
 function veFiles(tm, s) {
   const b = Kho.baiCuaThuMuc(tm), cd = Kho.CO_DINH.find(x => x[0] === tm), rieng = Kho.thuMucRieng().find(x => 'tm:' + x.id === tm);
@@ -874,7 +874,7 @@ $('panel').onclick = async e => {
   else if (a === 'chuyenmoi') { const t = prompt('Tên thư mục mới:'); const tm = t && Kho.taoThuMuc(t); if (tm) chuyen('tm:' + tm.id); }
 };
 $('menuBtn').onclick = () => openSheet(`<div class="menu">
-  <button data-a="sep">Tách giọng ca sĩ trên máy này<small>${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'Nên làm trên máy tính: điện thoại có thể rất chậm hoặc hết bộ nhớ. ' : ''}Lần đầu tải mô hình 172 MB, mỗi bài mất vài phút.</small></button>
+  <button data-a="sep">Tách giọng ca sĩ và nhạc nền trên máy này<small>${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'Nên làm trên máy tính: điện thoại có thể rất chậm hoặc hết bộ nhớ. ' : ''}Lần đầu tải mô hình 172 MB, mỗi bài mất vài phút.</small></button>
   <button data-a="tucan">Tự căn câu theo giọng ca sĩ<small>Whisper (chạy trên máy này) nghe ${S.vocal ? 'giọng ca sĩ đã tách' : 'bài gốc (chưa tách giọng nên kém chính xác hơn)'}, rồi khớp với lời bài để điền thời điểm từng câu. Câu đoán sẽ tô vàng để bạn kiểm.</small></button>
   <button data-a="voc">${S.vocal ? 'Thay' : 'Gắn'} giọng ca sĩ đã tách riêng<small>File chỉ có giọng hát, không có nhạc. App dò lại đường cao độ ca sĩ từ file này.</small></button>
   ${S.vocal ? '<button data-a="vocdel">Bỏ giọng ca sĩ tách riêng</button>' : ''}
@@ -933,7 +933,7 @@ async function separateVocals() {
   separating = true; au.pause();
   const song = S, t0 = Date.now();
   const names = { download: 'Tải mô hình', init: 'Khởi động mô hình', decode: 'Đọc file nhạc', separate: 'Tách giọng', encode: 'Lưu kết quả' };
-  openSheet(`<div style="font-weight:700;font-size:17px">Đang tách giọng ca sĩ</div><div class="note" id="sepTxt">Chuẩn bị…</div>
+  openSheet(`<div style="font-weight:700;font-size:17px">Đang tách giọng ca sĩ và nhạc nền</div><div class="note" id="sepTxt">Chuẩn bị…</div>
     <div class="bars"><div class="b"><span id="sepPh"></span><div class="t"><i id="sepBar" style="width:0;background:var(--acc)"></i></div><b id="sepPct"></b></div></div>
     <div class="note">Giữ trang này mở cho tới khi xong.</div>`);
   const step = (ph, f) => {
@@ -943,11 +943,16 @@ async function separateVocals() {
   };
   try {
     const mod = await import('./lib/tach-giong.js');
-    const vocal = await mod.tachGiong(song.audio, step);
-    song.vocal = vocal; song.caoDo = null; delete cdTrangThai[song.id]; await dbPut(song); refCache.id = null;
+    // Tách thành giọng ca sĩ + nhạc nền (nhạc nền = bài gốc trừ giọng), như trang Thêm bài. Bản cũ chỉ ra giọng
+    // nên bài tách trong Kho bị "chưa tách nhạc nền" và Thu âm phải phát bài gốc còn tiếng ca sĩ.
+    const sep = await mod.tachBai(song.audio, step);
+    step('encode', 0);
+    const out = sep.lamFile([]);
+    song.vocal = out.giong; song.nhacNen = out.nhac; song.caoDo = null; delete cdTrangThai[song.id]; await dbPut(song); refCache.id = null;
     if (S === song) { setSrc('vocal'); updateUI(); }
+    if (!$('lib').hidden) showLib();
     openSheet(`<div style="font-weight:700;font-size:17px">Đã tách xong (${Math.round((Date.now() - t0) / 1000)} giây, ${mod.backend()})</div>
-      <div class="note">Đang phát riêng giọng ca sĩ. Bấm "Nghe: giọng ca sĩ" để chuyển lại bài gốc. Muốn luyện trên iPhone: bấm ⋯ rồi Xuất bài thành file.</div>
+      <div class="note">Đã lưu giọng ca sĩ và nhạc nền vào thư mục bài. Thu âm sẽ phát nhạc nền (không còn tiếng ca sĩ); đường cao độ ca sĩ được dò lại khi mở thư mục bài.</div>
       <button class="ghost" data-a="close">Đóng</button>`);
   } catch (e) {
     openSheet(`<div style="font-weight:700;font-size:17px">Không tách được</div><div class="note">${esc(e.message || String(e))}</div>
