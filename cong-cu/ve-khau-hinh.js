@@ -49,7 +49,7 @@ const NHAT_HI = [[58, 140], [66, 128], [82, 118], [102, 113.8], [129, 124], [146
 const NHAT_W = [[58, 142], [70, 134], [92, 129.5], [116, 129.5], [137, 136], [150, 161], [147, 188]];
 const NHAT_U = [[58.5, 141], [70, 132], [90, 122], [110, 118.5], [133, 126], [148, 156], [145, 188]];
 const NHAT_E = [[58, 143], [68.5, 132.5], [88.5, 125.2], [111, 125.2], [133, 132.7], [148, 159], [145.5, 188]];
-const NHAT_O = [[60, 146], [74, 142], [98, 133.5], [122, 126.5], [142, 132], [152, 160], [148, 188]];
+const NHAT_O = [[62, 153], [76, 151], [99, 144.5], [121, 136.8], [135, 135], [152, 157], [150, 189]];   // MRI 24 người Nhật: đỉnh lưỡi chỉ cao hơn あ một phần tư khoảng あ–い, lùi sau, phía trước lưỡi thấp
 // Tiếng Việt (giọng Hà Nội), đối chiếu Kirby 2011 (JIPA 41:3) và số đo cộng hưởng 6 người nói của Emerich 2012 (luận án, bảng 4.2):
 // ư nằm giữa "i" và "u" chứ không lùi sau như u; ơ cao gần bằng ô; ch, nh đầu chữ chạm sau lợi; -ch, -nh cuối chữ chạm ở cuối ngạc cứng, không chạm lợi.
 const UW_VI = [[58.8, 140], [70.8, 132.4], [92.4, 122.5], [116.8, 116.9], [137.2, 123.7], [149.6, 155.4], [146.2, 188]];
@@ -76,11 +76,11 @@ const AM = {
   uu: am(V.uu, 5, { tron: 0.6, moi: 0.35 }), u: am(V.u, 4.4, { tron: 1, moi: 0.6 }), uw: am(V.u, 3.6), uj: am(V.uj, 3.6, { tron: 0.2 }),
   // Tiếng Nhật (đuôi -ja). Nguồn: Okada 1999 (IPA): t d n sát răng và lợi, う môi không chu; Kochetov 2025 (EPG): t s ở lợi, ch chạm giống t;
   // Maekawa (rtMRI, Viện Quốc ngữ Nhật): わ chỉ hẹp ở môi, ら vỗ ở lợi cùng vùng s, ん cuối theo nguyên âm trước; JASA 149:2426 (MRI): し khác ひ;
-  // Nogita 2013 (siêu âm): う gần え hơn お; Fukuda & Hiki 1982: môi う rộng gần え, お hẹp hơn. Độ cao え お: mô tả ngữ âm (nguyên âm giữa).
+  // Nogita 2013 (siêu âm): う gần え hơn お; Fukuda & Hiki 1982: môi う rộng gần え, お hẹp hơn. Kiểm lại 27/12 bằng đường viền MRI 24 người (rtMRIDB_cont 0.9): お sửa theo số đo; え đo được 0,58 (hình 0,64), chưa đủ chắc để đổi.
   't-ja': am(NHAT_T, 2.8), 'n-ja': am(NHAT_T, 2.8, { vom: 0 }), 'ts-ja': am(LOI, 2.6),
   'ch-ja': am(NHAT_CH, 2.8), 'ni-ja': am(NHAT_CH, 2.8, { vom: 0 }), 'sh-ja': am(NHAT_SH, 2.6), 'hi-ja': am(NHAT_HI, 3),
   'w-ja': am(NHAT_W, 3.4, { moi: 0.6, tron: 0.1 }),
-  'u-ja': am(NHAT_U, 3.6), 'e-ja': am(NHAT_E, 5.8), 'o-ja': am(NHAT_O, 6.2, { tron: 0.5, moi: 0.15 }),
+  'u-ja': am(NHAT_U, 3.6), 'e-ja': am(NHAT_E, 5.8), 'o-ja': am(NHAT_O, 5.4, { tron: 0.5, moi: 0.4 }),
   'uw-vi': am(UW_VI, 3.6), 'ow-vi': am(OW_VI, 5.6), 'ch-vi': am(CH_VI, 2.8), 'nh-vi': am(CH_VI, 2.8, { vom: 0 }),
   'nh-cuoi-vi': am(NH_CUOI, 3.6, { vom: 0 }), 'ch-cuoi-vi': am(NH_CUOI, 3.6),
   'moi-cuoi-vi': am(THAP, 2, { moi: 1 }), 'loi-cuoi-vi': am(LOI, 3.6), 'mem-cuoi-vi': am(MEM, 4.2),
@@ -127,7 +127,7 @@ const D = {
   't-ja': { v: 1, q: [58.6, 119.8], k: 'cham', m: [14, 3] }, 'n-ja': { v: 1, q: [58.6, 119.8], k: 'cham', mui: 1, m: [14, 3] },
   'ts-ja': { v: 2, q: [61.3, 118.4], k: 'cham', m: [13, 3] }, 'ch-ja': { v: 4, q: [73, 112.8], k: 'cham', m: [13, 3] }, 'ni-ja': { v: 4, q: [73, 112.8], k: 'cham', mui: 1, m: [13, 3] },
   'sh-ja': { v: 4, q: [73, 114], k: 'khe', m: [13, 3] }, 'hi-ja': { v: 4, q: [102, 111.8], k: 'khe', m: [14, 3] },
-  'w-ja': { v: 0, m: [10, 2.2] }, 'u-ja': { m: [12.5, 3.2] }, 'e-ja': { m: [14.5, 6.2] }, 'o-ja': { m: [8.5, 6] },
+  'w-ja': { v: 0, m: [10, 2.2] }, 'u-ja': { m: [12.5, 3.2] }, 'e-ja': { m: [14.5, 6.2] }, 'o-ja': { m: [8, 4] },
   'uw-vi': { m: [15, 3.5] }, 'ow-vi': { m: [13, 5.5] },
   'ch-vi': { v: 4, q: [72, 113.6], k: 'cham', m: [14, 3] }, 'nh-vi': { v: 4, q: [72, 113.6], k: 'cham', mui: 1, m: [14, 3] },
   'nh-cuoi-vi': { v: 4, q: [120, 112], k: 'cham', mui: 1, m: [14, 4] }, 'ch-cuoi-vi': { v: 4, q: [120, 112], k: 'cham', m: [14, 4] },
