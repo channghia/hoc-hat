@@ -87,6 +87,7 @@
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
 <script src="lib/kho.js"></script>
+<script src="cham-diem.js"></script>
 <style>
   /* Chế độ karaoke: mở Thu âm kèm một bài trong Kho bài (?bai=…) */
   #app.karaoke #readout, #app.karaoke #needleWrap { display: none; }
@@ -114,6 +115,7 @@
   #kVols select { font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
   #kVocOn { flex: 0 0 auto; min-height: 30px; padding: 0 10px; font-size: 12px; border-radius: 14px; background: var(--acc-soft, #E6F0F6); color: var(--acc); }
   #kVocOn.off { background: #EDF1F5; color: var(--dim); }
+  #kSheet .tk small.diem { color: var(--text); font-weight: 600; }
   #kSheet .tk { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
   #kSheet .tk.sao { border: 2px solid #1E7A4E; background: #EEF8F2; }
   #kSheet .tk .nm { flex: 1; font-size: 14px; } #kSheet .tk .nm small { display: block; color: var(--dim); font-size: 12px; }
@@ -123,6 +125,11 @@
   #kSheet .acts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   #kSheet .acts button { min-height: 44px; background: #EDF1F5; color: var(--text); font-size: 14px; }
   #kSheet .acts button.p { background: var(--bad); color: #fff; }
+  #kSheet .acts[hidden], #kHoan[hidden] { display: none !important; }
+  #kSheet h3 button.phu { background: #EDF1F5; color: var(--text); }
+  #kSheet .tk .cb { width: 28px; height: 28px; border: 2px solid var(--line); border-radius: 6px; background: var(--card); font-weight: 700; color: #fff; padding: 0; flex: 0 0 auto; }
+  #kSheet .tk.chon .cb { background: var(--bad); border-color: var(--bad); }
+  #kSheet .tk.chon { border-color: var(--bad); }
   #kMini { width: 100%; height: 90px; display: block; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
   #kTake { display: flex; flex-direction: column; gap: 6px; overflow: auto; max-height: 46vh; }
 </style>
@@ -195,11 +202,13 @@
 <audio id="kGoc" hidden playsinline></audio>
 <div id="kSheet" class="sheet" hidden>
   <div class="panel">
-    <h3><span id="kSheetT"></span> <button id="kSheetClose">Xong</button></h3>
+    <h3><span id="kSheetT"></span> <span style="display:flex;gap:6px"><button id="kXoaChon" class="phu">Chọn để xoá</button><button id="kSheetClose">Xong</button></span></h3>
     <div class="small" id="kSheetQ" style="font-size:15px"></div>
     <canvas id="kMini"></canvas>
     <div id="kTake"></div>
-    <div class="acts"><button id="kNgheCS">Nghe ca sĩ</button><button id="kXenKe">Xen kẽ</button><button class="p" id="kThuThem">Thu thêm</button></div>
+    <div id="kHoan" hidden style="display:flex;align-items:center;gap:8px;font-size:14px;background:var(--warn-soft);color:var(--warn);border-radius:6px;padding:6px 10px"><span style="flex:1"></span><button style="min-height:34px;background:var(--card);color:var(--warn);border:1px solid #E8D3A6">Hoàn tác</button></div>
+    <div class="acts" id="kActs"><button id="kNgheCS">Nghe ca sĩ</button><button id="kXenKe">Xen kẽ</button><button class="p" id="kThuThem">Thu thêm</button></div>
+    <div class="acts" id="kXoaActs" hidden style="grid-template-columns:1fr 2fr"><button id="kXoaHuy">Huỷ</button><button class="p" id="kXoaOk" disabled>Xoá</button></div>
     <p class="small" style="margin:0">Lệch cent đo bằng đường cao độ lúc bạn hát so với đường cao độ ca sĩ đã tách, đã quy về cùng quãng tám (giọng nam hát thấp hơn giọng nữ một quãng tám vẫn tính là đúng nốt). Lần ⭐ là lần được dùng khi ghép bài: app tự chọn lần lệch ít nhất, bạn chạm ☆ để đổi.</p>
   </div>
 </div>
@@ -1052,6 +1061,30 @@ $('kCauBtn').onclick = () => {
   kThu(kSel, kLap);
 };
 $('kGhepBtn').onclick = () => { if (rec && rec.state === 'recording') return; location.href = './ghep.html?bai=' + encodeURIComponent(kS.id); };
+// Chấm 3 điểm như trang Bài hát cũ (cham-diem.js): cao độ, nhịp, phát âm (khẩu hình), so với giọng ca sĩ đã tách.
+// Chưa tách giọng thì không chấm: so với bài gốc lẫn nhạc thì điểm không có nghĩa (đo 14/12: người hát đúng chỉ được 41).
+let kRef = { id: null, pcm: null };
+const kSoChu = t => { t = String(t || '').replace(/\/.*$/, ''); return (/[\u3040-\u30ff\u4e00-\u9fff]/.test(t) ? [...t.replace(/[^\u3040-\u30ff\u4e00-\u9fff]/g, '')] : t.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w))).length || 1; };
+async function kCham(r, i) {
+  if (!kS || !kS.vocal || !window.ChamDiem) return null;
+  if (r.diem && r.diem[i]) return r.diem[i];
+  const m = Kho.mocCau(kS, i, mu.duration); if (!m || r.nhacTu == null) return null;
+  if (kRef.id !== kS.id) kRef = { id: kS.id, pcm: await ChamDiem.toMono16k(await ChamDiem.decodeBlob(kS.vocal)) };
+  const k = r.tocDo || 1, vao = (m[0] - r.nhacTu) / k, ra = (m[1] - r.nhacTu) / k, le = 0.4, t0 = Math.max(0, vao - le);
+  const user = await ChamDiem.toMono16k(await ChamDiem.decodeBlob(Kho.blob(r)), t0, ra + le);
+  const SR = ChamDiem.SR, ref = kRef.pcm.subarray(Math.floor(m[0] * SR), Math.min(kRef.pcm.length, Math.ceil(m[1] * SR)));
+  const kq = ChamDiem.compare(user, ref, { units: kSoChu(kS.lines[i]), offset: vao - t0, rate: k });
+  const d = kq.error ? { loi: kq.error } : { t: kq.total, cd: kq.pitch, nh: kq.rhythm, kh: kq.diction };
+  r.diem = Object.assign(r.diem || {}, { [i]: d }); try { await Kho.luu(r); } catch (_) {}
+  if (!kq.error && window.LichSu) LichSu.ghi({ loai: 'bai-hat', nhom: kS.id + '#' + (i + 1), ten: `${kS.title} · câu ${i + 1}`, diem: kq.total, caoDo: kq.pitch, nhip: kq.rhythm, khauHinh: kq.diction });
+  log(`Chấm câu ${i + 1}: ` + (kq.error ? kq.error : `${kq.total} (cao độ ${kq.pitch ?? '–'}, nhịp ${kq.rhythm}, phát âm ${kq.diction ?? '–'})`));
+  return d;
+}
+const kDiemChu = d => !d ? '' : d.loi ? 'chưa chấm được: ' + d.loi : `điểm ${d.t} (cao độ ${d.cd ?? '–'} · nhịp ${d.nh ?? '–'} · phát âm ${d.kh ?? '–'})`;
+async function kChamHet(r, cs) {
+  for (const i of cs) { try { await kCham(r, i); } catch (e) { log('Chấm lỗi: ' + e.message); } }
+  if (!$('kSheet').hidden && kBangI >= 0) { kBy = Kho.lanThu(kFiles, kS); kBang(kBangI); }
+}
 async function kSauThu(r, ph) {
   await kNap();
   const cs = Kho.cacCau(r, kS);
@@ -1059,11 +1092,13 @@ async function kSauThu(r, ph) {
     const k = Kho.cham(r, kS, ph.cau), so = kBy[ph.cau] ? kBy[ph.cau].length : 1;
     say(`Câu ${ph.cau + 1}, lần ${so}: ` + (k ? `lệch TB ${k.cent} cent, ${k.dung} % thời gian trong ±50 cent${Math.abs(k.lechMs) >= 80 ? `, vào câu ${k.lechMs > 0 ? 'muộn' : 'sớm'} ${Math.abs(k.lechMs)} ms` : ''}.` : (kS.caoDo && kS.caoDo.length ? 'chưa đo được cao độ (hát nhỏ quá hoặc chưa hát).' : 'bài chưa có cao độ ca sĩ nên chưa so được.')));
     kChon(ph.cau, false);
+    if (kS.vocal) { const m0 = $('msg').textContent; kCham(r, ph.cau).then(d => { if (d && $('msg').textContent === m0) say(m0 + ' ' + kDiemChu(d)[0].toUpperCase() + kDiemChu(d).slice(1) + '.'); if (!$('kSheet').hidden) kBang(kBangI); }).catch(e => log('Chấm lỗi: ' + e.message)); }
     if (ph.lap && !kDung) setTimeout(() => { if (!kDung && !(rec && rec.state === 'recording')) kThu(ph.cau, true); }, 1000);
   } else if (cs.length) {
     const ks = cs.map(c => Kho.cham(r, kS, c.i)).filter(Boolean), tb = ks.length ? Math.round(ks.reduce((a, k) => a + k.cent, 0) / ks.length) : null;
     say(`Đã thu ${cs.length} câu (câu ${cs[0].i + 1}–${cs[cs.length - 1].i + 1})${tb != null ? `, lệch TB ${tb} cent` : ''}. Chạm từng ô câu để nghe lại, thu lại câu chưa ưng.`);
     kChon(cs[cs.length - 1].i, false);
+    if (kS.vocal) kChamHet(r, cs.map(c => c.i));
   }
 }
 // Chạy mỗi khung hình: dừng Thu câu khi hết câu, giữ giọng ca sĩ đi cùng nhạc nền, dừng đoạn đang nghe.
@@ -1106,7 +1141,7 @@ function kPhat(el, a, b, xong) {
 function kNgheLan(x, xong) { releaseMicForPlayback(); pb.src = URL.createObjectURL(Kho.blob(x.r)); kPhat(pb, x.a, x.b, xong); }
 function kNgheCS(i, xong) { if (!kGocSrc) kGocSrc = kNoi(kG, 0.5); const m = Kho.mocCau(kS, i, kG.duration); kPhat(kG, m[0], m[1], xong); }
 // Bảng các lần thu của một câu
-let kBangI = -1;
+let kBangI = -1, kXoa = null;   // kXoa: Set id các lần đang chọn để xoá (null = không ở chế độ xoá)
 function kBang(i) {
   kBangI = i; const ls = kBy[i] || [];
   $('kSheetT').textContent = `Câu ${i + 1} · ${ls.length} lần thu`;
@@ -1117,15 +1152,26 @@ function kBang(i) {
     const row = document.createElement('div'); row.className = 'tk' + (x.sao ? ' sao' : '');
     const st = document.createElement('button'); st.className = 'st'; st.textContent = x.sao ? '⭐' : '☆'; st.setAttribute('aria-label', 'Chọn lần này để ghép');
     st.onclick = () => { Kho.datSao(kS.id, i, x.r.id); kBy = Kho.lanThu(kFiles, kS); kVeCau(); kChon(i, false); kBang(i); };
+    if (kXoa) {
+      st.className = 'cb'; st.textContent = kXoa.has(x.r.id) ? '✓' : ''; st.setAttribute('aria-label', 'Chọn lần này để xoá');
+      if (kXoa.has(x.r.id)) row.classList.add('chon');
+      st.onclick = () => { kXoa.has(x.r.id) ? kXoa.delete(x.r.id) : kXoa.add(x.r.id); kBang(i); };
+    }
     const nm = document.createElement('div'); nm.className = 'nm';
     nm.textContent = `Lần ${k} · ${x.r.cau != null ? 'thu câu' : 'từ lần thu liền'} ${gio}${(x.r.tocDo || 1) !== 1 ? ' · ' + String(x.r.tocDo).replace('.', ',') + '×' : ''}`;
     const sm = document.createElement('small'), q = x.kq;
     sm.textContent = q ? [`lệch TB ${q.cent} cent`, `${q.dung} % trong ±50 cent`, q.te && Math.abs(q.te.cent) > 25 ? `nốt ${q.te.not} ${q.te.cent > 0 ? 'cao' : 'thấp'} ${Math.abs(q.te.cent)} cent` : '', Math.abs(q.lechMs) >= 80 ? `vào câu ${q.lechMs > 0 ? 'muộn' : 'sớm'} ${Math.abs(q.lechMs)} ms` : ''].filter(Boolean).join(' · ')
       : (kS.caoDo && kS.caoDo.length ? 'chưa đo được cao độ' : 'bài chưa có cao độ ca sĩ');
     nm.appendChild(sm);
+    const dd = x.r.diem && x.r.diem[i];
+    if (dd || !kS.vocal) { const s2 = document.createElement('small'); s2.className = 'diem'; s2.textContent = !kS.vocal ? 'chưa chấm điểm: bài chưa tách giọng ca sĩ' : kDiemChu(dd); nm.appendChild(s2); }
+    else if (kS.vocal) kCham(x.r, i).then(d => { if (d && kBangI === i && !$('kSheet').hidden) { const s2 = document.createElement('small'); s2.className = 'diem'; s2.textContent = kDiemChu(d); nm.appendChild(s2); } }).catch(() => {});
     const nghe = document.createElement('button'); nghe.textContent = 'Nghe'; nghe.onclick = () => { kVeMini(i, x); kNgheLan(x); };
     row.append(st, nm, nghe); T.appendChild(row);
   });
+  $('kActs').hidden = !!kXoa; $('kXoaActs').hidden = !kXoa;
+  $('kXoaChon').textContent = kXoa ? 'Chọn tất cả' : 'Chọn để xoá';
+  if (kXoa) { $('kXoaOk').disabled = !kXoa.size; $('kXoaOk').textContent = kXoa.size ? `Xoá ${kXoa.size} lần thu` : 'Chạm ô vuông để chọn'; }
   $('kSheet').hidden = false;
   requestAnimationFrame(() => kVeMini(i, ls.sao));
 }
@@ -1145,7 +1191,34 @@ function kVeMini(i, x) {
   const ve = (pts, col, w) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.beginPath(); let p = null; for (const q of pts) { if (p && q[0] - p[0] < 0.15 && Math.abs(q[1] - p[1]) < 2) c.lineTo(X(q[0]), Y(q[1])); else c.moveTo(X(q[0]), Y(q[1])); p = q; } c.stroke(); };
   ve(ref, 'rgba(154,91,11,.45)', 5); ve(usF, x && x.sao ? '#1E7A4E' : '#075784', 2);
 }
-$('kSheetClose').onclick = () => { $('kSheet').hidden = true; pb.pause(); kG.pause(); kDoan = null; };
+// Xoá bớt lần thu. Lần "thu câu" là file riêng nên xoá cả file; lần cắt từ Thu liền chỉ là mốc trong một file
+// chung nên chỉ đánh dấu bỏ câu này (r.boCau), các câu khác của file vẫn còn. Bấm nhầm thì Hoàn tác.
+$('kXoaChon').onclick = () => {
+  const ls = kBy[kBangI] || [];
+  if (!kXoa) kXoa = new Set(); else if (kXoa.size < ls.length) ls.forEach(x => kXoa.add(x.r.id)); else kXoa.clear();
+  kBang(kBangI);
+};
+$('kXoaHuy').onclick = () => { kXoa = null; kBang(kBangI); };
+$('kXoaOk').onclick = async () => {
+  const i = kBangI, ls = (kBy[i] || []).filter(x => kXoa.has(x.r.id)); if (!ls.length) return;
+  const ghep = kFiles.filter(f => f.loai === 'ghep' && f.ghep && f.ghep.doan);
+  const trongGhep = ls.filter(x => ghep.some(f => f.ghep.doan.some(d => d.f === x.r.id && (d.cau == null || d.cau === i))));
+  const bao = [ls.some(x => x.sao) && 'có lần ⭐ đang dùng để ghép', trongGhep.length && `${trongGhep.length} lần đang nằm trong bản ghép (bản ghép đã lưu vẫn nghe được, nhưng mở Sửa sẽ thiếu đoạn đó)`].filter(Boolean);
+  if (bao.length && !confirm(`Xoá ${ls.length} lần thu câu ${i + 1}? Lưu ý: ${bao.join('; ')}.`)) return;
+  const hoan = [];
+  for (const x of ls) {
+    const r = x.r, rieng = r.cau != null || Kho.cacCau(r, kS).length <= 1;
+    if (rieng) { await Kho.xoa(r.id); hoan.push(() => Kho.luu(r)); }
+    else { const cu = (r.boCau || []).slice(); r.boCau = cu.concat(i); await Kho.luu(r); hoan.push(() => { r.boCau = cu; return Kho.luu(r); }); }
+  }
+  kXoa = null; await kNap(); kChon(i, false);
+  const hoanTac = async () => { $('kHoan').hidden = true; for (const h of hoan) await h(); await kNap(); kChon(i, false); if (!$('kSheet').hidden) kBang(i); say(`Đã lấy lại ${ls.length} lần thu câu ${i + 1}.`); };
+  const chu = `Đã xoá ${ls.length} lần thu câu ${i + 1}.`;
+  say(chu, '', ['Hoàn tác', hoanTac]);
+  if (kBy[i]) { kBang(i); $('kHoan').querySelector('span').textContent = chu; $('kHoan').querySelector('button').onclick = hoanTac; $('kHoan').hidden = false; }
+  else $('kSheetClose').onclick();
+};
+$('kSheetClose').onclick = () => { kXoa = null; $('kHoan').hidden = true; $('kSheet').hidden = true; pb.pause(); kG.pause(); kDoan = null; };
 $('kSheet').onclick = e => { if (e.target.id === 'kSheet') $('kSheetClose').onclick(); };
 $('kNgheCS').onclick = () => { if (kBangI >= 0) kNgheCS(kBangI); };
 $('kXenKe').onclick = () => { const i = kBangI, x = kBy[i] && kBy[i].sao; if (!x) return; say('Ca sĩ hát trước, rồi đến lần ⭐ của bạn.'); kNgheCS(i, () => setTimeout(() => kNgheLan(x), 300)); };
