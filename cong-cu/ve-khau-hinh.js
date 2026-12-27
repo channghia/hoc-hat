@@ -36,6 +36,12 @@ const V = {
   u: [[60, 142], [74, 138], [98, 126.5], [124, 117.2], [142, 121.5], [152, 155], [147, 188]],
   uj: [[59, 141], [72, 135], [95, 123.5], [118, 117.5], [138, 123], [150, 155], [146, 188]],
 };
+// Tiếng Việt (giọng Hà Nội), đối chiếu Kirby 2011 (JIPA 41:3) và số đo cộng hưởng 6 người nói của Emerich 2012 (luận án, bảng 4.2):
+// ư nằm giữa "i" và "u" chứ không lùi sau như u; ơ cao gần bằng ô; ch, nh đầu chữ chạm sau lợi; -ch, -nh cuối chữ chạm ở cuối ngạc cứng, không chạm lợi.
+const UW_VI = [[58.8, 140], [70.8, 132.4], [92.4, 122.5], [116.8, 116.9], [137.2, 123.7], [149.6, 155.4], [146.2, 188]];
+const OW_VI = [[59, 144], [72.5, 136.5], [95, 127], [117, 124.3], [138.5, 131], [150, 159], [147, 188]];
+const CH_VI = [[57.5, 138.5], [61.5, 123], [70, 115.2], [92, 114.6], [126, 125], [146, 154.5], [145, 188]];
+const NH_CUOI = [[58.5, 142], [69.5, 135], [93, 121.5], [118, 113.2], [138.5, 119.5], [149, 151], [146, 188]];
 const AM = {
   nghi: am(THAP, 2, { moi: 1, vom: 0 }),
   moi: am(THAP, 2, { moi: 1 }), 'moi-mui': am(THAP, 2, { moi: 1, vom: 0 }), 'moi-khe': am(THAP, 2.2, { moi: 0.72, tron: 0.2 }),
@@ -52,6 +58,9 @@ const AM = {
   i: am(V.i, 3.2), ih: am(V.ih, 4), y: am(V.i, 3.2, { tron: 1, moi: 0.6 }), ee: am(V.ee, 4.8), e: am(V.e, 7), ae: am(V.ae, 9.5), a: am(V.a, 11),
   aw: am(V.aw, 9.5, { tron: 0.6 }), ow: am(V.ow, 6), uh: am(V.uh, 8), o: am(V.o, 6, { tron: 0.85, moi: 0.35 }),
   uu: am(V.uu, 5, { tron: 0.6, moi: 0.35 }), u: am(V.u, 4.4, { tron: 1, moi: 0.6 }), uw: am(V.u, 3.6), uj: am(V.uj, 3.6, { tron: 0.2 }),
+  'uw-vi': am(UW_VI, 3.6), 'ow-vi': am(OW_VI, 5.6), 'ch-vi': am(CH_VI, 2.8), 'nh-vi': am(CH_VI, 2.8, { vom: 0 }),
+  'nh-cuoi-vi': am(NH_CUOI, 3.6, { vom: 0 }), 'ch-cuoi-vi': am(NH_CUOI, 3.6),
+  'moi-cuoi-vi': am(THAP, 2, { moi: 1 }), 'loi-cuoi-vi': am(LOI, 3.6), 'mem-cuoi-vi': am(MEM, 4.2),
 };
 // Vùng, chỗ đánh dấu, kiểu (cham: chạm kín; khe: khe hẹp), mui: hơi ra mũi; moi: dáng môi nhìn thẳng [nửa rộng, nửa cao khe, độ chu].
 const D = {
@@ -68,6 +77,10 @@ const D = {
   h: { m: [13, 9] }, w: { m: [4, 3] }, r: { m: [9, 4.5] },
   i: { m: [16, 3] }, ih: { m: [14, 4] }, y: { m: [4.5, 3.5] }, ee: { m: [15, 5] }, e: { m: [14, 7.5] }, ae: { m: [15.5, 10] }, a: { m: [13, 12] }, aw: { m: [9.5, 9.5] }, ow: { m: [13, 6] },
   uh: { m: [13, 8] }, o: { m: [6.5, 6.5] }, uu: { m: [7.5, 5] }, u: { m: [4.5, 4] }, uw: { m: [15, 3.5] }, uj: { m: [11, 3.5] },
+  'uw-vi': { m: [15, 3.5] }, 'ow-vi': { m: [13, 5.5] },
+  'ch-vi': { v: 4, q: [72, 113.6], k: 'cham', m: [14, 3] }, 'nh-vi': { v: 4, q: [72, 113.6], k: 'cham', mui: 1, m: [14, 3] },
+  'nh-cuoi-vi': { v: 4, q: [120, 112], k: 'cham', mui: 1, m: [14, 4] }, 'ch-cuoi-vi': { v: 4, q: [120, 112], k: 'cham', m: [14, 4] },
+  'moi-cuoi-vi': { v: 0, q: [40.5, 131.6], k: 'cham', m: [13, 0] }, 'loi-cuoi-vi': { v: 2, q: [61.3, 118.4], k: 'cham', m: [13, 4] }, 'mem-cuoi-vi': { v: 5, q: [139, 113.5], k: 'cham', m: [13, 5] },
 };
 const MAU = ['#8e6bbf', '#2f7fd1', '#1f9d55', '#f08c00', '#d6336c', '#7048e8'], KHOA = ['moi', 'rang', 'loi', 'sauloi', 'cung', 'mem'];
 const mem = []; { const G = [131, 110], M = [152, 104], T = [165, 106]; for (let i = 0; i <= 8; i++) { const t = i / 10, a = 1 - t, p = [a * a * G[0] + 2 * a * t * M[0] + t * t * T[0], a * a * G[1] + 2 * a * t * M[1] + t * t * T[1]], tx = 2 * a * (M[0] - G[0]) + 2 * t * (T[0] - M[0]), ty = 2 * a * (M[1] - G[1]) + 2 * t * (T[1] - M[1]), L = Math.hypot(tx, ty), w = 1.6 + 3.6 * Math.sin(Math.PI * Math.min(1, t * 1.35) * 0.5); mem.push([p[0] - ty / L * w, p[1] + tx / L * w - 0.6]); } }
