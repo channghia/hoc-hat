@@ -1493,7 +1493,7 @@ function moPhongLien(now, rep, cf) {
 
 // "Ha" ngắt tiếng: nghe mẫu → lấy hơi nhanh → mỗi tiếng: "h" (thanh môn hé, hơi ra) rồi "a" (dây thanh khép, rung), giữa hai tiếng thanh môn mở, hơi dừng.
 // Sundberg 1992 (STL-QPSR 33(1)): khi hát staccato, thanh môn phải mở ở khoảng lặng và áp lực hơi dưới thanh môn về 0 rồi lên lại cho từng tiếng.
-// Bụng "nảy" ở mỗi tiếng là cách dạy phổ biến; đo cơ cho thấy có đợt co theo từng nốt khi hát nhanh (Watson, Williams & James 2012), nghiên cứu riêng về staccato còn ít.
+// Bụng "nảy" ở mỗi tiếng là cách dạy phổ biến. Watson, Williams & James 2012 đo cơ lưng rộng và ức đòn chũm, KHÔNG đo cơ bụng: đừng dẫn cho ý này.
 function moPhongHa(now, rep) {
   if ($('pMoKhung').hidden) return;
   const em = u => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, u)));
