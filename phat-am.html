@@ -95,13 +95,13 @@
   .it:has(.kh) { flex-wrap: wrap; } .it.multi .d { flex: 1 1 0; }
   .kh { flex: 0 0 100%; display: flex; flex-wrap: wrap; gap: 8px 16px; border-top: 1px solid var(--line); padding-top: 8px; }
   .khNhom small { display: block; font-size: 12px; color: var(--dim); margin-bottom: 2px; }
-  .khChuoi { display: flex; align-items: center; gap: 4px; } .khChuoi i { font-style: normal; color: var(--dim); }
+  .khChuoi { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .khChuoi i { font-style: normal; color: var(--dim); }
   .it .khO, .khO { position: relative; display: block; padding: 0; background: #FBF6EA; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; color: var(--text); text-align: left; }
   .khO img, .khTo img, .khNhac img { display: block; width: 100%; height: auto; }
-  .khChuoi .khO { width: 124px; flex: 0 1 124px; }
+  .khChuoi .khO { flex: 0 0 min(124px, calc((100vw - 116px) / 3)); }
   .khO b { position: absolute; top: 4px; right: 4px; padding: 0 7px; border-radius: 6px; background: var(--m); color: #fff; font-size: 13px; line-height: 20px; }
   .khAnh { position: relative; display: block; } .khTia { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .khO > span[lang] { display: block; padding: 4px 8px 0; font-size: 15px; } .khO small { display: block; padding: 0 8px 4px; font-weight: 400; font-size: 12px; color: var(--dim); } .khLuoi .khO { background: var(--card); }
+  .khO > span[lang] { display: block; padding: 4px 8px 0; font-size: 15px; } .khO small { display: block; padding: 0 8px 4px; font-weight: 400; font-size: 12px; color: var(--dim); } .khLuoi .khO { background: var(--card); display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; }
   .khVung { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--m); border-radius: 8px; padding: 10px 12px; }
   .khVung h3 { margin: 0; font-size: 16px; color: var(--m); } .khVung p { margin: 2px 0 8px; font-size: 14px; color: var(--dim); }
   .khLuoi { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 8px; }
@@ -253,7 +253,7 @@ const DATA = {
         ['think', '/θ/', 'lưỡi giữa răng, thổi', 'Không phải "th" hay "t" tiếng Việt. Thè nhẹ đầu lưỡi ra giữa hai hàm răng.'],
         ['the · that', '/ð/', 'như trên, có rung', 'Không đọc thành "đờ" hay "dơ".'],
         ['very · wave', '/v/ · /w/', 'v: răng chạm môi', 'w là tròn môi rồi mở, không chạm răng.'],
-        ['light · right', '/l/ · /r/', 'l chạm vòm · r không chạm', 'r: cong lưỡi về sau, không chạm đâu cả, môi hơi tròn.'],
+        ['light · right', '/l/ · /r/', 'l chạm lợi · r không chạm', 'r: nhấc đầu lưỡi, không chạm đâu cả, môi hơi tròn.'],
         ['she · see', '/ʃ/ · /s/', '"s" chu môi · "x"', 'sh tròn môi đẩy ra trước.'],
         ['judge · jump', '/dʒ/', 'gần "tr" có rung', ''],
         ['zero · easy', '/z/', '"x" có rung', 'Người Việt hay đọc thành "d" hoặc "s".'],
