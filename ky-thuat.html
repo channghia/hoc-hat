@@ -311,8 +311,13 @@ const MO_VUNG = {
   arp: { am: 'nay', loi: 'Âm "n": đầu lưỡi chạm sau răng cửa trên, vòm mềm hạ, tiếng ra mũi. Sang "ây": lưỡi rời ra, vòm mềm nâng, tiếng ra miệng. Tiếng sáng chủ yếu do hình dạng miệng và họng (Sundberg & Thalén 2010). Nghiên cứu riêng về bài này còn ít.', cam: NGUC_RUNG },
   octave: { am: 'u', loi: 'Nhảy quãng 8: dây thanh phải dài ra, căng lên và áp lực hơi phải tăng cùng lúc; áp lực lệch thì cao độ cũng lệch (Sundberg 1992). Đi xuống thì dây thanh ngắn dần, áp lực giảm dần theo từng nốt.', cam: NGUC_RUNG },
   rossini: { am: 'a', loi: 'Thang 9 nốt: mỗi cao độ cần một áp lực hơi riêng, trong khi phổi vơi dần nên lực đàn hồi của phổi cũng giảm (Sundberg 1992). Đầu câu, cơ hoành và cơ liên sườn ngoài hãm hơi; càng về cuối, cơ bụng càng phải giúp đẩy hơi.', cam: NGUC_RUNG }
+};
 Object.assign(MO_BAI, { siren: 1, arp: 1, octave: 1, rossini: 1 });
 Object.assign(VIDEO_HD, { siren: 'truot-coi', arp: 'rai-hop-am-nay', octave: 'nhay-quang-8', rossini: 'thang-9-not' });
+// Nhóm Luyến láy & độ rung (22/12): hát liền tiếng, dây thanh dài ngắn theo từng nốt.
+Object.assign(MO_BAI, { run: 1, turn: 1, vibtrain: 1, vibcheck: 1 });
+const MO_LUYEN = { run: 'luyenNhanh', turn: 'lay5', vibtrain: 'rungTap' };
+Object.assign(VIDEO_HD, { run: 'luyen-nhanh-5-not', turn: 'lay-quanh-not-chinh', vibtrain: 'rung-co-chu-y', vibcheck: 'do-do-rung' });   // nhóm Luyến láy & độ rung
 
 // Tên bài trong phần chữ thành liên kết mở thẳng bài đó (21/12: user khó tìm bài khi đọc danh sách các bước tập).
 const L = (k, t) => `<a class="lk" data-ex="${k}" href="?bai=${k}">${t || EX[k].name}</a>`;
@@ -1010,6 +1015,7 @@ function startPat() {
     }
     if (cur.stac) moPhongHa(now, rep); else if (MO_TRUOT[cur.key]) moPhongTruot(now, rep, MO_TRUOT[cur.key]); else if (MO_NOT[cur.key]) moPhongNot(now, rep, MO_NOT[cur.key]); else if (MO_LIEN[cur.key]) moPhongLien(now, rep, MO_LIEN[cur.key]);
     if (MO_VUNG[cur.key]) moPhongVung(now, rep, MO_VUNG[cur.key]);
+    if (MO_LUYEN[cur.key]) moPhongLuyen(now, rep, MO_LUYEN[cur.key]);
     drawPat(rep, now);
   };
   loop();
@@ -1092,7 +1098,7 @@ function startHold() {
       const x = f.t - s0; if (x >= 0 && x <= D) fr.push({ x, m: f.m, r: f.rms });
       readout(f.m, tg);
       const v = vibrato(fr, 1.2); $('pExtra').textContent = v ? `Rung ${v.rate.toFixed(1)} lần/giây · ±${v.ext} cent` : '';
-    } else { drawHold(st, now); holdResult(st); stopRun(); return; }
+    } else { holdResult(st); stopRun(); veLai = () => drawHold(st, now); veLai(); return; }   // giữ đồ thị khi khung đổi cỡ vì chữ kết quả dài ra
     moPhongNgan(now, c, refEnd, s0, D, tg, f.m);
     drawHold(st, now);
   };
@@ -1393,6 +1399,19 @@ const MO_CAM = {
   ngan: 'Nốt dưới khoảng D4 (300 Hz) thường thấy rung ở ngực: rung do xương và mô truyền đi, tiếng vẫn do dây thanh tạo ra (Sundberg 1983). Rung ở mặt khi lên cao thì nhiều người kể nhưng đo đạc chưa chắc chắn, nên hình không tô. Cuối hơi bụng thóp vào.'
 };
 for (const k in MO_VUNG) MO_CAM[k] = MO_VUNG[k].cam;
+// Nhóm Luyến láy & độ rung. Độ dài dây thanh trên hình phóng đại, vì đổi một hai nốt thì dây thanh thật chỉ dài ngắn đi rất ít.
+if (window.MoPhong) Object.assign(MoPhong.LOI, {
+  luyenNhanh: 'Cả chuỗi nốt nằm trong một hơi. Hai dây thanh khép và rung liền từ nốt đầu tới nốt cuối. Lên cao dây thanh dài, căng hơn; xuống thấp thì ngắn lại (hình phóng đại cho dễ thấy).',
+  lay5: 'Láy trong một hơi: lên nốt trên dây thanh dài ra, xuống nốt dưới thì ngắn lại, rồi về đúng nốt chính. Vẫn một âm "a" nên hàm và lưỡi giữ yên (hình phóng đại cho dễ thấy).',
+  rungTap: 'Cơ nhẫn giáp co thì dây thanh dài ra, giọng lên nửa cung; cơ nhả thì dây thanh ngắn lại, giọng về. Khi rung thật, cơ này cũng co nhả theo nhịp (Hsiao và cs. 1994), nhưng nhanh hơn: khoảng 5–7 lần mỗi giây.',
+  rungDo: 'Mỗi lần rung, dây thanh dài ra một chút rồi ngắn lại, nên cao độ lên xuống quanh nốt chính. Hình chạy theo giọng micro nghe được, phóng đại cho dễ thấy.'
+});
+Object.assign(MO_CAM, {
+  luyenNhanh: 'Ngực có thể rung nhẹ ở nốt trầm. Hơi ra đều, không bật "h" giữa các nốt.',
+  lay5: 'Ngực có thể rung nhẹ ở nốt trầm. Cổ và hàm thả lỏng.',
+  rungTap: 'Ngực có thể rung nhẹ ở nốt trầm. Không lắc hàm, không nhún bụng.',
+  rungDo: 'Ngực có thể rung nhẹ ở nốt trầm. Cuối hơi bụng thóp vào.'
+});
 function moChu(pha) { if (pha === moPha) return; moPha = pha; $('pMoChu').innerHTML = (MoPhong.LOI[pha] || pha) + (MO_CAM[pha] ? (moVid ? ' <b>Nên cảm thấy:</b> ' : ' <b style="color:#D63384">Chỗ hồng:</b> ') + MO_CAM[pha] : ''); }
 function moPhongNghi() {
   if ($('pMoKhung').hidden) return;
@@ -1447,10 +1466,10 @@ function moPhongNgan(now, c, refEnd, s0, D, tg, m) {
     MoPhong.ve({ vol: 0.4 + 0.5 * em(u), khi: 0.4 + 0.5 * Math.sin(Math.PI * u), duong: 'mui', am: 'nghi', hoanh: 1, suon: 1, cao, cam: ['suon', 'bung'] }); return; }
   const x = Math.min(1, (now - s0) / D);
   // Lúc ngân, dây thanh trên hình chạy theo cao độ micro đo được (m); không nghe thấy giọng thì dây thanh không rung.
-  const coGiong = !!m, caoDo = coGiong ? Math.max(0, Math.min(1, (m - S.lo) / Math.max(1, S.hi - S.lo))) : cao;
+  const coGiong = !!m, caoDo = coGiong && cur.vib ? Math.max(0, Math.min(1, 0.5 + (m - tg) * 0.8)) : coGiong ? Math.max(0, Math.min(1, (m - S.lo) / Math.max(1, S.hi - S.lo))) : cao;
   const to = cur.messa ? Math.sin(Math.PI * x) : 0.6;   // nhỏ – to – nhỏ: áp lực hơi dưới thanh môn tăng rồi giảm
-  moChu(cur.messa ? 'messa' : 'ngan');
-  MoPhong.ve({ vol: 0.9 - 0.6 * x, khi: coGiong ? -(0.2 + 0.25 * to) : 0, duong: 'mieng', am: 'a', thanh: coGiong ? 1 : 0, cao: caoDo, to, ...(cur.messa ? { hamThem: -5 + 8 * to, bien: 0.45 + 1.1 * to } : {}),
+  moChu(cur.messa ? 'messa' : cur.vib ? 'rungDo' : 'ngan');
+  MoPhong.ve({ vol: 0.9 - 0.6 * x, khi: coGiong ? -(0.2 + 0.25 * to) : 0, duong: 'mieng', am: 'a', thanh: coGiong ? 1 : 0, cao: caoDo, phong: cur.vib ? 1.6 : 1, to, ...(cur.messa ? { hamThem: -5 + 8 * to, bien: 0.45 + 1.1 * to } : {}),
     hoanh: Math.max(0, 0.6 * (1 - x * 1.3)), suon: Math.max(0, 0.6 * (1 - x)), suonTrong: Math.max(0, (x - 0.6) / 0.4) * 0.7,
     bung: Math.max(Math.max(0, (x - 0.45) / 0.55) * 0.8, cur.messa ? 0.6 * to : 0), cam: [...(440 * Math.pow(2, (tg - 69) / 12) < 300 ? ['nguc'] : []), ...(x > 0.6 ? ['bung'] : [])] });
 }
@@ -1582,6 +1601,26 @@ function moPhongVung(now, rep, cf) {
   MoPhong.ve({ vol: 0.9 - 0.45 * u, khi: xong ? 0 : -(0.18 + 0.14 * luc), duong: 'mieng', am, thanh: xong ? 0 : 1, cao, to: 0.35 + 0.25 * cao,
     hoanh: 0.6 * kep(1 - u * 1.3), suon: 0.6 * kep(1 - u), suonTrong: 0.6 * kep((u - 0.65) / 0.35), bung: xong ? 0.1 : kep(0.12 + 0.18 * cao + 0.5 * kep((u - 0.5) / 0.5)),
     cam: !xong && mf(m) < 300 ? ['nguc'] : [] });
+}
+
+// Luyến nhanh, láy, tập rung: nghe mẫu → lấy hơi → hát liền một hơi. Khác bài "Ha": dây thanh khép và rung suốt, không mở ra giữa hai nốt,
+// cao độ chuyển trong khoảng 60 ms chứ không nhảy bậc. Hình cho thấy cách làm đúng theo mẫu, không theo tiếng người hát.
+function moPhongLuyen(now, rep, loi) {
+  if ($('pMoKhung').hidden) return;
+  const em = u => 0.5 - 0.5 * Math.cos(Math.PI * Math.max(0, Math.min(1, u)));
+  const ms = rep.notes.map(n => n.m), lo = Math.min(...ms), hi = Math.max(...ms), rong = hi - lo < 2 ? 0.5 : 0.8;
+  const caoCua = m => 0.5 + rong * ((m - lo) / (hi - lo) - 0.5);
+  const N = rep.notes.length, cao0 = caoCua(ms[0]), layTu = Math.max(rep.t0 + rep.T, rep.sing - 0.7);
+  if (now < layTu) { moChu('nghe'); MoPhong.ve({ vol: 0.4, am: 'nghi', cao: cao0 }); return; }
+  if (now < rep.sing) { const u = (now - layTu) / (rep.sing - layTu); moChu('lay');
+    MoPhong.ve({ vol: 0.4 + 0.5 * em(u), khi: 0.5 * Math.sin(Math.PI * u), duong: 'mui', am: 'nghi', hoanh: 1, suon: 1, cao: cao0, cam: ['suon', 'bung'] }); return; }
+  const x = now - rep.sing, p = Math.min(1, x / rep.T), dang = x < rep.T;
+  let i = 0; while (i + 1 < N && x >= rep.notes[i + 1].s) i++;
+  const truoc = i ? ms[i - 1] : ms[0], cao = caoCua(truoc + (ms[i] - truoc) * em((x - rep.notes[i].s) / 0.06));
+  const tram = 440 * Math.pow(2, (ms[i] - 69) / 12) < 300;   // rung ngực rõ khi dưới khoảng 300 Hz (Sundberg 1983)
+  moChu(loi);
+  MoPhong.ve({ vol: 0.9 - 0.3 * p, khi: dang ? -0.3 : 0, duong: 'mieng', am: 'a', thanh: dang ? 1 : 0, cao, phong: 1.6, to: 0.6,
+    hoanh: 0.5 * (1 - p), suon: 0.5 * (1 - 0.6 * p), bung: 0.3, cam: dang && tram ? ['nguc'] : [] });
 }
 
 // ===== Nhịp thở (không cần mic) =====
