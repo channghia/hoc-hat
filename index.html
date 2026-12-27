@@ -606,20 +606,29 @@ function tick() {
   draw(now);
 }
 let csDich = 0;   // số nửa cung dời đường ca sĩ (bội của 12)
+let csDichCo = false;   // đã biết mình hát lệch ca sĩ mấy quãng tám (nhớ theo bài)
 function datDich(midi) {
-  if (!BAI.caoDo.length || mu.paused) return;
+  if (!BAI.caoDo.length || mu.paused || csDichCo) return;   // lần đầu cất giọng: đoán tạm từ khung đầu
   const mt = mu.currentTime, sg = BAI.caoDo.filter(([t]) => t > mt - 3 && t < mt + 2).map(p => p[1]);
   if (!sg.length) return;
   sg.sort((x, z) => x - z);
   doiDich(12 * Math.round((midi - sg[sg.length >> 1]) / 12));
 }
 function doiDich(d) {
+  if (csDichCo && BAI.id) try { Kho.ls.set('hh.k.dich.' + BAI.id, d); } catch (_) {}
   if (d === csDich) return;
   csDich = d; const l = document.querySelector('.kLeg');
   if (l) l.dataset.dich = d ? (d < 0 ? 'đường ca sĩ dời xuống ' : 'đường ca sĩ dời lên ') + Math.abs(d / 12) + ' quãng tám' : '';
 }
 function draw(now) {
   g.clearRect(0, 0, W, H);
+  // Luôn giữ nốt ca sĩ đang hát trong khung (cách mép ít nhất 2 nửa cung), dù khung đang đi theo giọng mình
+  // hay quãng tám vừa đổi: trước đây lúc vừa cất giọng khung nhảy theo giọng mình làm đường ca sĩ ra ngoài.
+  if (BAI.caoDo.length && !mu.paused) {
+    const mt = mu.currentTime; let k = 0, hi = BAI.caoDo.length - 1;
+    while (k < hi) { const md = (k + hi + 1) >> 1; if (BAI.caoDo[md][0] <= mt) k = md; else hi = md - 1; }
+    if (Math.abs(BAI.caoDo[k][0] - mt) < 0.3) { const sp = BAI.caoDo[k][1] + csDich; center = Math.min(sp + 5, Math.max(sp - 5, center)); }
+  }
   const span = 14, lo = center - span / 2, y = m => H - (m - lo) / span * H;
   g.font = '11px -apple-system, sans-serif';
   for (let m = Math.ceil(lo); m <= lo + span; m++) {
@@ -640,12 +649,13 @@ function draw(now) {
     const mt = mu.currentTime; g.fillStyle = 'rgba(154,91,11,.45)';
     // Giọng nam hát bài ca sĩ nữ (hoặc ngược lại) thường thấp/cao hơn đúng 1 quãng tám: dời đường ca sĩ về quãng tám
     // của mình để hai đường nằm cùng khung (phần chấm cent cũng quy về cùng quãng tám).
-    if (hist.length > 20 && now - hist[hist.length - 1].t < 1) {
-      const sg = BAI.caoDo.filter(([t]) => t > mt - 6 && t <= mt).map(p => p[1]);
+    // Xác nhận quãng tám bằng 2 giây hát gần nhất (đủ 40 khung) so với ca sĩ cùng lúc
+    const gan = hist.filter(h => h.t > now - 2);
+    if (gan.length > 40 && now - hist[hist.length - 1].t < 0.3) {
+      const sg = BAI.caoDo.filter(([t]) => t > mt - 2 && t <= mt).map(p => p[1]);
       if (sg.length > 20) {
         const med = a => { a = a.slice().sort((x, z) => x - z); return a[a.length >> 1]; };
-        const d = 12 * Math.round((med(hist.map(h => h.midi)) - med(sg)) / 12);
-        doiDich(d);
+        csDichCo = true; doiDich(12 * Math.round((med(gan.map(h => h.midi)) - med(sg)) / 12));
       }
     }
     // Khi mình chưa hát, cho khung đồ thị trôi theo cao độ ca sĩ để đường ca sĩ không ra ngoài khung.
@@ -686,6 +696,7 @@ function napBai(b) {
   BAI.id = b.id || null; BAI.ten = b.ten || '';
   BAI.loi = (b.loi || []).filter(x => x && x.t != null).sort((a, c) => a.t - c.t);
   BAI.caoDo = (b.caoDo || []).map(p => Array.isArray(p) ? p : [p.t, p.midi]).sort((a, c) => a[0] - c[0]);
+  { let d = null; try { d = BAI.id ? Kho.ls.get('hh.k.dich.' + BAI.id, null) : null; } catch (_) {} csDichCo = d != null; doiDich(d || 0); }
   if (b.nhacNen) {
     mu.src = typeof b.nhacNen === 'string' ? b.nhacNen : URL.createObjectURL(b.nhacNen);
     $('musicBtn').disabled = false;
@@ -916,9 +927,15 @@ $('musicFile').onchange = e => { const f = e.target.files[0]; if (!f) return; na
 $('musicBtn').onclick = () => {
   unlock(); build();
   if (!musicSrc && musicGain) { try { musicSrc = ctx.createMediaElementSource(mu); musicSrc.connect(musicGain); } catch (e) { log('Nối nhạc lỗi: ' + e.message); } }
-  if (mu.paused) mu.play().catch(e => say('Không phát được nhạc: ' + e.message, 'bad')); else mu.pause();
+  if (mu.paused) {
+    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+    mu.play().then(() => log(`Nhạc: phát từ ${mu.currentTime.toFixed(2)} s · âm thanh ${ctx ? ctx.state : '–'} · nối Web Audio ${musicSrc ? 'có' : 'không'} · mức ${musicGain ? musicGain.gain.value.toFixed(2) : '–'}`))
+      .catch(e => { say('Không phát được nhạc: ' + e.message, 'bad'); log('Nhạc lỗi: ' + e.name + ' ' + e.message); });
+  } else mu.pause();
 };
 mu.onplay = () => $('musicBtn').classList.add('on');
+mu.addEventListener('error', () => log('Nhạc: file lỗi ' + (mu.error ? mu.error.code + ' ' + (mu.error.message || '') : '')));
+mu.addEventListener('stalled', () => log('Nhạc: đứng chờ dữ liệu ở ' + mu.currentTime.toFixed(2) + ' s'));
 mu.onpause = mu.onended = () => $('musicBtn').classList.remove('on');
 $('musicVol').oninput = e => { if (musicGain) musicGain.gain.value = +e.target.value; };
 
