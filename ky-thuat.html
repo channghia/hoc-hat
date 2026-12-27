@@ -308,7 +308,7 @@ const MO_LIEN = {
 const NGUC_RUNG = 'ngực rung ở nốt thấp (dưới khoảng D4), lên cao bớt dần (Sundberg 1983).';
 const MO_VUNG = {
   siren: { am: 'u', loi: 'Trượt còi: càng lên cao, cơ nhẫn giáp càng kéo dây thanh dài, căng và mỏng. Chỗ giọng gãy là lúc dây thanh đổi cách rung đột ngột (Roubeau, Henrich & Castellengo 2009). Tới vùng tô vàng thì hát nhẹ lại, không đẩy hơi.', cam: NGUC_RUNG },
-  arp: { am: 'nay', loi: 'Âm "n": đầu lưỡi chạm sau răng cửa trên, vòm mềm hạ, tiếng ra mũi. Sang "ây": lưỡi rời ra, vòm mềm nâng, tiếng ra miệng. Tiếng sáng chủ yếu do hình dạng miệng và họng (Sundberg & Thalén 2010). Nghiên cứu riêng về bài này còn ít.', cam: NGUC_RUNG },
+  arp: { am: 'nay', loi: 'Âm "n": đầu lưỡi chạm sau răng cửa trên, vòm mềm hạ, tiếng ra mũi. Sang "ây": lưỡi rời ra, vòm mềm nâng, tiếng ra miệng. Tiếng sáng chủ yếu do hình dạng miệng và họng (Sundberg & Thalén 2010).', cam: NGUC_RUNG },
   octave: { am: 'u', loi: 'Nhảy quãng 8: dây thanh phải dài ra, căng lên và áp lực hơi phải tăng cùng lúc; áp lực lệch thì cao độ cũng lệch (Sundberg 1992). Đi xuống thì dây thanh ngắn dần, áp lực giảm dần theo từng nốt.', cam: NGUC_RUNG },
   rossini: { am: 'a', loi: 'Thang 9 nốt: mỗi cao độ cần một áp lực hơi riêng, trong khi phổi vơi dần nên lực đàn hồi của phổi cũng giảm (Sundberg 1992). Đầu câu, cơ hoành và cơ liên sườn ngoài hãm hơi; càng về cuối, cơ bụng càng phải giúp đẩy hơi.', cam: NGUC_RUNG }
 };
@@ -1175,8 +1175,7 @@ function huongDanXi() { return `<details class="hdxi"><summary><b>Cách làm đ�
 <li>Để máy yên một chỗ suốt lượt: độ đều được tính theo độ to, nên máy dịch xa gần thì số đo cũng chao theo.</li>
 <li>Tắt quạt, điều hòa nếu được. Không dùng tai nghe Bluetooth vì micro của nó cắt mất dải cao của tiếng "s".</li></ul>
 <h4>5. Giữ hơi đều</h4><p>Xì nhỏ, to nhỏ như nhau từ đầu tới cuối. Giữ sườn nở càng lâu càng tốt, không thóp bụng đột ngột. Gần cuối hơi, tiếng xì nhỏ dần là bình thường: app vẫn nghe tới khi tiếng tắt hẳn. Không hít trộm giữa chừng, vì app đếm số lần ngắt và trừ phần đó khỏi thời gian.</p>
-<h4>Những điểm các nguồn chưa thống nhất</h4><ul>
-<li><b>Bài xì có giúp hát tốt hơn không:</b> đây là bài tập quen thuộc của giáo viên thanh nhạc, nhưng chưa có nghiên cứu chứng minh xì lâu hơn thì hát tốt hơn. Theo Johnson &amp; Sandage (J Voice 2021), chưa có bài tập giọng nào được xác lập để rèn sức bền hô hấp, và thời gian giữ âm tối đa chỉ là thước đo gián tiếp.</li>
+<h4>Nên biết thêm</h4><ul>
 <li><b>Bụng phình hay bụng thóp:</b> Sundberg (KTH 1992) thấy ca sĩ chuyên nghiệp dùng cả hai kiểu, không có một kiểu duy nhất đúng. Emmons, theo Miller, thì nhấn mạnh giữ ngực cao và thở ra hai bên.</li>
 <li><b>Mục tiêu 20–30 giây</b> là mục tiêu tập của app, không phải chuẩn y khoa. Để so sánh: người lớn thường giữ một nguyên âm nhỏ được 15–20 giây (Goy và cs. 2013). Đó là nguyên âm, không phải tiếng "s".</li></ul>
 </details>`; }
@@ -1388,15 +1387,15 @@ const MO_CAM = {
   xi: 'Mép lưỡi chạm răng hàm trên hai bên (xem đầu ở hình Nhìn thẳng); hơi mát ở đầu lưỡi, sau răng cửa. Cuối hơi bụng thóp vào.',
   br: 'Môi rung đều nhờ luồng hơi, má và cổ thả lỏng. Rung môi cũng là bài bán tắc như thổi ống hút: hơi dội lại giúp dây thanh rung nhẹ (Titze 2006).',
   thang: '',
-  haGiong: 'Môi rung nhẹ, tiếng nhỏ, cổ họng thả lỏng. Người hát thấy giọng dễ chịu hơn sau khi hạ giọng (Ragan 2016, nghiên cứu theo cảm nhận); chưa có số đo chắc chắn.',
-  hHum: 'Môi rung nhẹ khi ngân "m". Hạ giọng sau tập được người hát đánh giá là dễ chịu hơn (Ragan 2016), nhưng bằng chứng đo đạc còn ít.',
-  ong: 'Hơi dội lại, môi và má hơi căng nhẹ; cổ họng thả lỏng. Đây là bài khởi động nhẹ: cơ chế có cơ sở (Titze 2006), còn hiệu quả lâu dài thì nghiên cứu cho kết quả chưa thống nhất (Pozzali và cs. 2024).',
-  ha: 'Bụng trên (dưới xương ức) nảy vào nhẹ ở đầu mỗi tiếng rồi thả, không gồng cứng. Đây là cách dạy phổ biến; đo cơ cho thấy có đợt co theo từng nốt khi hát nhanh (Watson, Williams & James 2012), còn nghiên cứu riêng về staccato thì ít.',
+  haGiong: 'Môi rung nhẹ, tiếng nhỏ, cổ họng thả lỏng. Người hát thấy giọng dễ chịu hơn sau khi hạ giọng (Ragan 2016).',
+  hHum: 'Môi rung nhẹ khi ngân "m". Người hát thấy giọng dễ chịu hơn sau khi hạ giọng (Ragan 2016).',
+  ong: 'Môi và má hơi căng nhẹ; cổ họng thả lỏng. Đây là bài khởi động nhẹ: hơi dội lại giúp dây thanh rung nhẹ (Titze 2006).',
+  ha: 'Bụng trên (dưới xương ức) nảy vào nhẹ ở đầu mỗi tiếng rồi thả, không gồng cứng.',
   mmm: 'Rung nhẹ ở môi và quanh mũi. Khi đo, giọng nghe vang hơn thì sống mũi rung nhiều hơn (Yiu và cs. 2012).',
   nguyenAm: 'Môi chạm nhẹ ở âm "m", không bậm chặt.',
   messa: 'Rung ở ngực với nốt trầm; cuối hơi bụng thóp vào.',
   taiLay: 'Sườn và bụng nở khi hít.', taiHat: 'Nốt trầm thường thấy rung nhẹ ở ngực.',
-  ngan: 'Nốt dưới khoảng D4 (300 Hz) thường thấy rung ở ngực: rung do xương và mô truyền đi, tiếng vẫn do dây thanh tạo ra (Sundberg 1983). Rung ở mặt khi lên cao thì nhiều người kể nhưng đo đạc chưa chắc chắn, nên hình không tô. Cuối hơi bụng thóp vào.'
+  ngan: 'Nốt dưới khoảng D4 (300 Hz) thường thấy rung ở ngực: rung do xương và mô truyền đi, tiếng vẫn do dây thanh tạo ra (Sundberg 1983). Cuối hơi bụng thóp vào.'
 };
 for (const k in MO_VUNG) MO_CAM[k] = MO_VUNG[k].cam;
 // Nhóm Luyến láy & độ rung. Độ dài dây thanh trên hình phóng đại, vì đổi một hai nốt thì dây thanh thật chỉ dài ngắn đi rất ít.
