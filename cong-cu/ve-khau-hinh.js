@@ -20,9 +20,9 @@ const SAU_LOI = [[58, 134], [65, 117], [78, 115.8], [102, 118], [129, 127], [146
 const SAU_LOI_KHE = [[58, 135], [65, 119.6], [78, 118], [102, 119.5], [129, 127.5], [146, 155], [145, 188]];
 const MEM = [[60, 143], [72, 140], [96, 133], [121, 119], [139, 115.5], [150, 150], [146, 188]];
 const MEM_KHE = [[60, 143], [72, 140], [96, 133.5], [121, 121.5], [139, 118.6], [150, 151], [146, 188]];
-// Tiếng Hàn: lưỡi trước áp từ răng trên tới gờ lợi; ㅈ dùng mặt lưỡi trước ở gờ lợi và ngay sau; ㄹ vỗ thì thân lưỡi thấp theo nguyên âm.
+// Tiếng Hàn: lưỡi trước áp từ răng trên tới gờ lợi; ㅈ dùng mặt lưỡi trước ở gờ lợi; ㄹ vỗ thì thân lưỡi thấp theo nguyên âm.
 const RANG_KO = DAU([[55.2, 129], [58.4, 119.4], [71, 118.6]]), RANG_KHE_KO = DAU([[55, 131], [59.6, 123.4], [73, 121.2]]);
-const SAU_LOI_KO = [[56.5, 134], [62.5, 118.4], [73, 113.8], [98, 117], [128, 126.5], [146, 155], [145, 188]];
+const LOI_XAT_KO = [[56, 133], [59.8, 119.2], [66.5, 114.8], [92, 117.2], [127, 126.5], [146, 155], [145, 188]];
 const LOI_VO_KO = [[57.5, 129], [61.5, 118.7], [71, 126], [100, 134], [130, 138], [149, 161], [146, 188]];
 // Nguyên âm: chỗ cao nhất của lưỡi theo hình thang nguyên âm IPA (trước–sau, cao–thấp).
 const V = {
@@ -72,7 +72,7 @@ const AM = {
   i: am(V.i, 3.2), ih: am(V.ih, 4), y: am(V.i, 3.2, { tron: 1, moi: 0.6 }), ee: am(V.ee, 4.8), e: am(V.e, 7), ae: am(V.ae, 9.5), a: am(V.a, 11),
   aw: am(V.aw, 9.5, { tron: 0.6 }), ow: am(V.ow, 6), uh: am(V.uh, 8), o: am(V.o, 6, { tron: 0.85, moi: 0.35 }),
   // Tiếng Hàn (đuôi -ko), nguồn ghi ở lib/khau-hinh.js.
-  'rang-ko': am(RANG_KO, 2.6), 'rang-mui-ko': am(RANG_KO, 2.6, { vom: 0 }), 'rang-khe-ko': am(RANG_KHE_KO, 2.6), 'sau-loi-ko': am(SAU_LOI_KO, 2.8), 'loi-vo-ko': am(LOI_VO_KO, 6), 'uw-ko': am(V.uwko, 3.4),
+  'rang-ko': am(RANG_KO, 2.6), 'rang-mui-ko': am(RANG_KO, 2.6, { vom: 0 }), 'rang-khe-ko': am(RANG_KHE_KO, 2.6), 'loi-xat-ko': am(LOI_XAT_KO, 2.8), 'loi-vo-ko': am(LOI_VO_KO, 6), 'uw-ko': am(V.uwko, 3.4),
   uu: am(V.uu, 5, { tron: 0.6, moi: 0.35 }), u: am(V.u, 4.4, { tron: 1, moi: 0.6 }), uw: am(V.u, 3.6), uj: am(V.uj, 3.6, { tron: 0.2 }),
   // Tiếng Nhật (đuôi -ja). Nguồn: Okada 1999 (IPA): t d n sát răng và lợi, う môi không chu; Kochetov 2025 (EPG): t s ở lợi, ch chạm giống t;
   // Maekawa (rtMRI, Viện Quốc ngữ Nhật): わ chỉ hẹp ở môi, ら vỗ ở lợi cùng vùng s, ん cuối theo nguyên âm trước; JASA 149:2426 (MRI): し khác ひ;
@@ -120,7 +120,7 @@ const D = {
   'mem-tron': { v: 5, q: [138, 118], k: 'cham', mui: 1, m: [8, 0] },
   'mem-tron-tac': { v: 5, q: [139, 113.5], k: 'cham', m: [8, 0] },
   'rang-ko': { v: 1, q: [57.5, 120.5], k: 'cham', m: [14, 3] }, 'rang-mui-ko': { v: 1, q: [57.5, 120.5], k: 'cham', mui: 1, m: [14, 3] }, 'rang-khe-ko': { v: 1, q: [57.5, 121.5], k: 'khe', m: [14, 3] },
-  'sau-loi-ko': { v: 3, q: [67, 115], k: 'cham', m: [14, 3] }, 'loi-vo-ko': { v: 2, q: [61.3, 118.4], k: 'cham', m: [13, 6] }, 'uw-ko': { m: [15, 3.2] },
+  'loi-xat-ko': { v: 2, q: [61.5, 117.8], k: 'cham', m: [14, 3] }, 'loi-vo-ko': { v: 2, q: [61.3, 118.4], k: 'cham', m: [13, 6] }, 'uw-ko': { m: [15, 3.2] },
   h: { m: [13, 9] }, w: { m: [4, 3] }, r: { m: [9, 4.5] },
   i: { m: [16, 3] }, ih: { m: [14, 4] }, y: { m: [4.5, 3.5] }, ee: { m: [15, 5] }, e: { m: [14, 7.5] }, ae: { m: [15.5, 10] }, a: { m: [13, 12] }, aw: { m: [9.5, 9.5] }, ow: { m: [13, 6] },
   uh: { m: [13, 8] }, o: { m: [6.5, 6.5] }, uu: { m: [7.5, 5] }, u: { m: [4.5, 4] }, uw: { m: [15, 3.5] }, uj: { m: [11, 3.5] },
