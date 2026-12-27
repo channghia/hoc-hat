@@ -1,0 +1,134 @@
+// Xuất hình khẩu hình (mặt cắt dọc + ô môi nhìn thẳng) cho trang Phát âm: mỗi thế miệng một tệp media/khau-hinh/<mã>.webp.
+// Dựng trên hình đầu người của lib/mo-phong.js, cùng cách với "Bản đồ vị trí cấu âm" của app học tiếng Trung.
+// Không phải phụ thuộc của app. Cần Playwright, Chrome và ffmpeg. Chạy ở gốc repo:
+//   NODE_PATH=$(npm root -g) node cong-cu/ve-khau-hinh.js <thư mục tạm chứa png> [chỉ các mã, cách nhau dấu phẩy]
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { execFileSync } = require('child_process');
+const HH = path.join(__dirname, '..'), TAM = process.argv[2], CHI = process.argv[3] ? process.argv[3].split(',') : null;
+if (!TAM) { console.error('Thiếu thư mục tạm'); process.exit(1); }
+const KHOP = [140, 104], W_HAM = [1, 0.9, 0.7, 0.45, 0.2, 0.05, 0];
+const quay = (p, o, g) => { const c = Math.cos(g), s = Math.sin(g), x = p[0] - o[0], y = p[1] - o[1]; return [o[0] + x * c - y * s, o[1] + x * s + y * c]; };
+// luoi: vị trí THẬT trên hình (đã tính hàm mở), 7 điểm từ đầu lưỡi tới gốc lưỡi; đổi ngược về toạ độ gốc của mo-phong.
+const am = (luoi, ham, them = {}) => ({ luoi: luoi.map((p, i) => quay(p, KHOP, ham * Math.PI / 180 * W_HAM[i]).map(v => +v.toFixed(2))), ham, moi: 0, tron: 0, vom: 1, ...them });
+const THAP = [[55, 133], [64, 126], [88, 122], [114, 123], [137, 131], [148, 156], [145, 188]];
+const DAU = tip => [...tip, [104, 123.5], [133, 133.5], [147, 157], [146, 187.5]];
+const LOI = DAU([[57.5, 129], [61.5, 118.7], [72, 122]]), LOI_KHE = DAU([[57, 130], [61.5, 121.4], [74, 122]]);
+const RANG = DAU([[54.4, 130], [56.6, 122.6], [75, 121.5]]), RANG_KHE = DAU([[54.2, 131.5], [57, 125], [76, 121.5]]);
+const CONG = DAU([[63, 131], [68, 115.4], [77, 124]]), CONG_KHE = DAU([[63, 131.5], [68, 117.6], [77, 124.5]]);
+const VOM = [[57.5, 139], [63, 125], [78, 114.6], [100, 113.6], [128, 124], [146, 154], [145, 188]];
+const VOM_KHE = [[57.5, 139], [63, 125.5], [78, 116.4], [100, 115.4], [128, 124.5], [146, 154], [145, 188]];
+const SAU_LOI = [[58, 134], [65, 117], [78, 115.8], [102, 118], [129, 127], [146, 155], [145, 188]];
+const SAU_LOI_KHE = [[58, 135], [65, 119.6], [78, 118], [102, 119.5], [129, 127.5], [146, 155], [145, 188]];
+const MEM = [[60, 143], [72, 140], [96, 133], [121, 119], [139, 115.5], [150, 150], [146, 188]];
+const MEM_KHE = [[60, 143], [72, 140], [96, 133.5], [121, 121.5], [139, 118.6], [150, 151], [146, 188]];
+// Nguyên âm: chỗ cao nhất của lưỡi theo hình thang nguyên âm IPA (trước–sau, cao–thấp).
+const V = {
+  i: [[57, 137], [66, 124], [84, 116.5], [106, 116.5], [130, 127], [146, 156], [145, 188]],
+  ih: [[57.5, 139], [67, 127.5], [87, 120.5], [109, 120.5], [131, 129], [147, 157], [145, 188]],
+  ee: [[58, 141], [68, 130], [88, 122.5], [110, 122.5], [132, 130.5], [147, 158], [145, 188]],
+  e: [[58.5, 145], [69, 135], [89, 128], [112, 128], [134, 135], [149, 160], [146, 188]],
+  ae: [[59, 149], [70, 141], [90, 135], [113, 134.5], [135, 140], [150, 163], [147, 189]],
+  a: [[59.5, 152], [73, 148], [96, 142.5], [120, 140.5], [140, 146], [152, 168], [148, 190]],
+  aw: [[60, 150], [74, 147], [98, 138], [122, 131.5], [142, 137], [152, 162], [148, 189]],
+  ow: [[59, 146], [73, 139], [96, 130.5], [118, 128], [139, 134.5], [150, 160], [147, 188]],
+  uh: [[59.5, 148], [73, 143], [97, 135.5], [121, 131.5], [141, 137], [151, 162], [148, 189]],
+  o: [[60, 145], [74, 141], [98, 131.5], [123, 123.5], [142, 129.5], [152, 158], [148, 188]],
+  uu: [[60, 143], [74, 138.5], [98, 128.5], [123, 120.5], [142, 125.5], [152, 156], [147, 188]],
+  u: [[60, 142], [74, 138], [98, 126.5], [124, 117.2], [142, 121.5], [152, 155], [147, 188]],
+  uj: [[59, 141], [72, 135], [95, 123.5], [118, 117.5], [138, 123], [150, 155], [146, 188]],
+};
+const AM = {
+  nghi: am(THAP, 2, { moi: 1, vom: 0 }),
+  moi: am(THAP, 2, { moi: 1 }), 'moi-mui': am(THAP, 2, { moi: 1, vom: 0 }), 'moi-khe': am(THAP, 2.2, { moi: 0.72, tron: 0.2 }),
+  f: { luoi: [[57, 136], [68, 127], [92, 121], [118, 120], [140, 131], [150, 156], [146, 186]], ham: 2.6, moi: 0, tron: 0, vom: 1, f: 1 },
+  th: am([[42.5, 135.2], [51, 131.6], [72, 123.5], [104, 124], [133, 133.5], [147, 157], [146, 187.5]], 6.4),
+  rang: am(RANG, 2.6), 'rang-khe': am(RANG_KHE, 2.6),
+  loi: am(LOI, 3.6), 'loi-mui': am(LOI, 3.6, { vom: 0 }), 'loi-khe': am(LOI_KHE, 2.6),
+  cong: am(CONG, 3.8), 'cong-khe': am(CONG_KHE, 3.8),
+  'sau-loi': am(SAU_LOI, 2.8, { tron: 0.45 }), 'sau-loi-khe': am(SAU_LOI_KHE, 2.8, { tron: 0.45 }),
+  vom: am(VOM, 2.8), 'vom-khe': am(VOM_KHE, 2.8), 'vom-mui': am(VOM, 2.8, { vom: 0 }),
+  mem: am(MEM, 4.2), 'mem-khe': am(MEM_KHE, 4.2), 'mem-mui': am(MEM, 4.2, { vom: 0 }), 'mem-tron': am(MEM, 3, { moi: 1, tron: 0.6, vom: 0 }), 'mem-tron-tac': am(MEM, 3, { moi: 1, tron: 0.6 }),
+  h: am(V.a, 9), w: am(V.u, 3.6, { tron: 1, moi: 0.7 }),
+  r: am([[66, 135], [72, 123], [84, 124.5], [106, 122], [131, 130], [148, 158], [146, 188]], 3.8, { tron: 0.45 }),
+  i: am(V.i, 3.2), ih: am(V.ih, 4), y: am(V.i, 3.2, { tron: 1, moi: 0.6 }), ee: am(V.ee, 4.8), e: am(V.e, 7), ae: am(V.ae, 9.5), a: am(V.a, 11),
+  aw: am(V.aw, 9.5, { tron: 0.6 }), ow: am(V.ow, 6), uh: am(V.uh, 8), o: am(V.o, 6, { tron: 0.85, moi: 0.35 }),
+  uu: am(V.uu, 5, { tron: 0.6, moi: 0.35 }), u: am(V.u, 4.4, { tron: 1, moi: 0.6 }), uw: am(V.u, 3.6), uj: am(V.uj, 3.6, { tron: 0.2 }),
+};
+// Vùng, chỗ đánh dấu, kiểu (cham: chạm kín; khe: khe hẹp), mui: hơi ra mũi; moi: dáng môi nhìn thẳng [nửa rộng, nửa cao khe, độ chu].
+const D = {
+  nghi: { m: [13, 0] }, moi: { v: 0, q: [40.5, 131.6], k: 'cham', m: [13, 0] }, 'moi-mui': { v: 0, q: [40.5, 131.6], k: 'cham', mui: 1, m: [13, 0] },
+  'moi-khe': { v: 0, q: [39, 131.6], k: 'khe', m: [9, 1.2] }, f: { v: 0, q: [47, 131.4], k: 'khe', m: [13, 2.2], rm: 1 },
+  th: { v: 1, q: [51.5, 130.5], k: 'khe', m: [13, 4], luoi: 1 }, rang: { v: 1, q: [55.4, 123], k: 'cham', m: [14, 3] }, 'rang-khe': { v: 1, q: [55, 125.5], k: 'khe', m: [14, 3] },
+  loi: { v: 2, q: [61.3, 118.4], k: 'cham', m: [13, 4] }, 'loi-mui': { v: 2, q: [61.3, 118.4], k: 'cham', mui: 1, m: [13, 4] }, 'loi-khe': { v: 2, q: [61.3, 119.6], k: 'khe', m: [14, 3] },
+  cong: { v: 3, q: [68.2, 114.6], k: 'cham', m: [12, 4] }, 'cong-khe': { v: 3, q: [68.2, 115.4], k: 'khe', m: [12, 4] },
+  'sau-loi': { v: 3, q: [68.5, 115], k: 'cham', m: [8.5, 4.5] }, 'sau-loi-khe': { v: 3, q: [69.5, 116.2], k: 'khe', m: [8.5, 4.5] },
+  vom: { v: 4, q: [82, 113.2], k: 'cham', m: [14, 3] }, 'vom-khe': { v: 4, q: [82, 114], k: 'khe', m: [14, 3] }, 'vom-mui': { v: 4, q: [82, 113.2], k: 'cham', mui: 1, m: [14, 3] },
+  mem: { v: 5, q: [139, 113.5], k: 'cham', m: [13, 5] }, 'mem-khe': { v: 5, q: [139, 115], k: 'khe', m: [13, 5] }, 'mem-mui': { v: 5, q: [138, 118], k: 'cham', mui: 1, m: [13, 5] },
+  'mem-tron': { v: 5, q: [138, 118], k: 'cham', mui: 1, m: [8, 0] },
+  'mem-tron-tac': { v: 5, q: [139, 113.5], k: 'cham', m: [8, 0] },
+  h: { m: [13, 9] }, w: { m: [4, 3] }, r: { m: [9, 4.5] },
+  i: { m: [16, 3] }, ih: { m: [14, 4] }, y: { m: [4.5, 3.5] }, ee: { m: [15, 5] }, e: { m: [14, 7.5] }, ae: { m: [15.5, 10] }, a: { m: [13, 12] }, aw: { m: [9.5, 9.5] }, ow: { m: [13, 6] },
+  uh: { m: [13, 8] }, o: { m: [6.5, 6.5] }, uu: { m: [7.5, 5] }, u: { m: [4.5, 4] }, uw: { m: [15, 3.5] }, uj: { m: [11, 3.5] },
+};
+const MAU = ['#8e6bbf', '#2f7fd1', '#1f9d55', '#f08c00', '#d6336c', '#7048e8'], KHOA = ['moi', 'rang', 'loi', 'sauloi', 'cung', 'mem'];
+const mem = []; { const G = [131, 110], M = [152, 104], T = [165, 106]; for (let i = 0; i <= 8; i++) { const t = i / 10, a = 1 - t, p = [a * a * G[0] + 2 * a * t * M[0] + t * t * T[0], a * a * G[1] + 2 * a * t * M[1] + t * t * T[1]], tx = 2 * a * (M[0] - G[0]) + 2 * t * (T[0] - M[0]), ty = 2 * a * (M[1] - G[1]) + 2 * t * (T[1] - M[1]), L = Math.hypot(tx, ty), w = 1.6 + 3.6 * Math.sin(Math.PI * Math.min(1, t * 1.35) * 0.5); mem.push([p[0] - ty / L * w, p[1] + tx / L * w - 0.6]); } }
+const DAI = { rang: [[55.2, 111.5], [54.8, 120], [51.6, 129.5]], loi: [[56, 120.4], [60, 118.6], [64.4, 115.2]], sauloi: [[64.4, 115.2], [68, 113.9], [72.5, 113.1]], cung: [[72.5, 113.1], [80, 112.6], [104, 111.2], [131, 110.8]], mem: [[131, 110.8], ...mem.slice(1)] };
+const duong = p => p.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
+const CAT = [14, 84, 170, 196], RONG = 250, CAO = RONG * (CAT[3] - CAT[1]) * 4.3 / ((CAT[2] - CAT[0]) * 4.7);
+const toa = q => [(q[0] - CAT[0]) * RONG / (CAT[2] - CAT[0]), (q[1] - CAT[1]) * CAO / (CAT[3] - CAT[1])];
+
+// Ô môi nhìn thẳng ở góc dưới bên trái: khe miệng, hai môi, răng, lưỡi thò ra (âm th).
+function moiThang(d) {
+  const [w, h] = d.m, W = w + 5, H = h + (h ? 4.6 : 4.2);
+  let s = `<rect x="-24" y="-19" width="48" height="38" rx="7" fill="#FDE3CB" stroke="#C9A58A"/>
+    <path d="M${-W} 0 C${-W * .6} ${-H * .95} ${-W * .25} ${-H * 1.15} 0 ${-H * .9} C${W * .25} ${-H * 1.15} ${W * .6} ${-H * .95} ${W} 0 C${W * .6} ${H * 1.25} ${-W * .6} ${H * 1.25} ${-W} 0Z" fill="#E08A83" stroke="#4E2F20" stroke-width="1.1" stroke-linejoin="round"/>`;
+  if (!h) return s + `<path d="M${-w} 0 Q0 1.6 ${w} 0" fill="none" stroke="#4E2F20" stroke-width="1.3" stroke-linecap="round"/>`;
+  s += `<clipPath id="km"><ellipse rx="${w}" ry="${h}"/></clipPath><ellipse rx="${w}" ry="${h}" fill="#5A242D"/><g clip-path="url(#km)">`;
+  if (h > 5.5) s += `<ellipse cx="0" cy="${h}" rx="${w * .75}" ry="${h * .55}" fill="#E58490"/>`;
+  if (w > 7.5) s += `<rect x="${-w}" y="${-h}" width="${2 * w}" height="${Math.min(h * (h <= 3 ? 1 : .55), 4)}" fill="#fff"/>`;
+  if (h <= 3 && w > 9 && !d.rm) s += `<rect x="${-w}" y="${h * .15}" width="${2 * w}" height="${h}" fill="#F3EEE8"/>`;
+  s += '</g>';
+  if (d.luoi) s += `<ellipse cx="0" cy="1.6" rx="7.5" ry="2.8" fill="#E58490" stroke="#8E4A50" stroke-width=".8"/>`;
+  if (d.rm) s += `<path d="M-9 -1.4 H9 V2.2 Q4.5 3.4 0 2.2 Q-4.5 3.4 -9 2.2Z" fill="#fff" stroke="#8C7A6A" stroke-width=".7"/>`;
+  return s;
+}
+(async () => {
+  let ma = fs.readFileSync(path.join(HH, 'lib/mo-phong.js'), 'utf8');
+  const anh = 'data:image/jpeg;base64,' + fs.readFileSync(path.join(HH, 'media/nen-nghieng.jpg')).toString('base64'), n0 = ma.length;
+  ma = ma.replace('const AM = {', 'const AM = { ...' + JSON.stringify(Object.fromEntries(Object.entries(AM).map(([k, v]) => ['z_' + k, v]))) + ',')
+    .replace('const k = 1 - Math.exp(-dt * 16);', 'const k = 1;').replace("MEDIA + 'nen-nghieng.jpg'", 'window.__ANH');
+  if (ma.length === n0 || !ma.includes('window.__ANH') || !ma.includes('const k = 1;')) throw new Error('mo-phong.js đã đổi, không vá được');
+  const b = await chromium.launch({ executablePath: process.env.CHROME || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+  const p = await b.newPage({ viewport: { width: 960, height: 700 }, deviceScaleFactor: 2 });
+  await p.setContent('<body style="margin:0"><div id="tam" style="width:960px;height:600px"></div>');
+  await p.evaluate(a => { window.__ANH = a; }, anh); await p.addScriptTag({ content: ma });
+  const RA = path.join(HH, 'media/khau-hinh'); fs.mkdirSync(RA, { recursive: true }); fs.mkdirSync(TAM, { recursive: true });
+  const p2 = await b.newPage({ viewport: { width: RONG, height: Math.ceil(CAO) }, deviceScaleFactor: 2 });
+  for (const ten of Object.keys(AM)) {
+    if (CHI && !CHI.includes(ten)) continue;
+    const d = D[ten], sang = d.v == null ? null : KHOA[d.v];
+    const hinh = await p.evaluate(({ ten, sang, mau, DAI, duongs, haVom, CAT }) => {
+      const NS = 'http://www.w3.org/2000/svg', tam = document.getElementById('tam');
+      MoPhong.gan(tam); for (let i = 0; i < 2; i++) MoPhong.ve({ am: 'z_' + ten, khi: 0, thanh: 0, duong: 'mieng' });
+      const svg = tam.querySelector('svg');
+      [...svg.children].forEach(c => { if (!(c.tagName === 'defs' || (c.getAttribute('transform') || '').startsWith('translate(292.9'))) c.remove(); });
+      const gN = [...svg.querySelectorAll('g')].find(g => (g.getAttribute('transform') || '').startsWith('translate(131.2'));
+      [...gN.querySelectorAll('text')].find(t => t.textContent === 'khí quản').parentNode.innerHTML = '';
+      if (sang === 'moi') gN.querySelectorAll('path').forEach(q => { if (q.getAttribute('fill') === 'url(#mpMoi)') { q.setAttribute('stroke', mau); q.setAttribute('stroke-width', 1.8); } });
+      const g = document.createElementNS(NS, 'g'); gN.appendChild(g);
+      if (sang && sang !== 'moi' && ten !== 'th' && !(sang === 'mem' && haVom)) { const e = document.createElementNS(NS, 'path'); e.setAttribute('d', duongs[sang]); e.setAttribute('fill', 'none'); e.setAttribute('stroke', mau); e.setAttribute('stroke-width', sang === 'rang' ? 2.2 : 3.2); g.appendChild(e); }
+      if (ten === 'th') for (const [d, a] of [['M62 126.8 C54 128 47 130.4 42.6 131.8 C39.4 133 39.6 136 43 136.4 C49 137 55 138.4 61 141 Z', { fill: '#EE8E9A' }], ['M62 126.8 C54 128 47 130.4 42.6 131.8 C39.4 133 39.6 136 43 136.4 C47 136.7 50 137.2 53 138', { fill: 'none', stroke: '#8E4A50', 'stroke-width': 1.4, 'stroke-linecap': 'round' }]]) { const e = document.createElementNS(NS, 'path'); e.setAttribute('d', d); for (const k in a) e.setAttribute(k, a[k]); g.appendChild(e); }   // đầu lưỡi thè qua hai hàm răng (mo-phong cắt lưỡi trong khoang miệng)
+      const X = x => 309.37 + 0.58985 * x, Y = y => 64.48 + 0.53965 * y;
+      svg.setAttribute('viewBox', `${X(CAT[0])} ${Y(CAT[1])} ${0.58985 * (CAT[2] - CAT[0])} ${0.53965 * (CAT[3] - CAT[1])}`); svg.removeAttribute('style');
+      return svg.outerHTML;
+    }, { ten, sang, mau: sang && MAU[d.v], DAI, duongs: Object.fromEntries(Object.entries(DAI).map(([k, v]) => [k, duong(v)])), haVom: AM[ten].vom === 0, CAT });
+    let lop = '';
+    if (d.q) { const c = toa(d.q), r = RONG / 27; lop += `<circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="none" stroke="#fff" stroke-width="${r * .55}"/><circle cx="${c[0]}" cy="${c[1]}" r="${r}" fill="none" stroke="#111" stroke-width="${r * .28}"${d.k === 'khe' ? ` stroke-dasharray="${r * .55} ${r * .42}"` : ''}/>`; }
+    if (d.mui) { const A = toa([33, 108]), B = toa([19, 115]); lop += `<path d="M${A} L${B} M${B[0] + 8} ${B[1] - 7} L${B} L${B[0] + 11} ${B[1] + 2}" fill="none" stroke="#1E78C8" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>`; }
+    lop += `<g transform="translate(34,${CAO - 28}) scale(1.2)">${moiThang(d)}</g>`;
+    await p2.setContent(`<body style="margin:0;background:#FBF6EA">${hinh.replace('<svg', `<svg width="${RONG}" height="${CAO}" preserveAspectRatio="none" style="position:absolute;left:0;top:0"`)}<svg width="${RONG}" height="${CAO}" style="position:absolute;left:0;top:0">${lop}</svg>`);
+    await p2.waitForTimeout(60);
+    const png = path.join(TAM, ten + '.png'); await p2.screenshot({ path: png });
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', png, '-c:v', 'libwebp', '-quality', '80', '-compression_level', '6', path.join(RA, ten + '.webp')]);
+  }
+  await b.close(); console.log('xong');
+})();
