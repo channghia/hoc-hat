@@ -92,6 +92,13 @@
   .panel .menu small { display: block; font-weight: 400; font-size: 12px; color: var(--dim); }
   .ghost { background: transparent !important; color: var(--dim) !important; min-height: 40px !important; }
   /* Căn câu */
+  #syncBtn { flex: 0 0 auto; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); }
+  #sua { background: var(--card); border: 1px solid var(--acc); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+  #sua[hidden] { display: none; }
+  #suaTxt { font-size: 14px; text-align: center; } #suaTxt b { font-variant-numeric: tabular-nums; }
+  #sua .row button { flex: 1 1 0; min-height: 44px; border: 1px solid var(--line); font-size: 14px; padding: 4px 6px; }
+  #sua .row #suaDat { flex: 1.6 1 0; background: var(--acc); color: #fff; border-color: var(--acc); }
+  #suaDoi { background: transparent; color: var(--acc); font-size: 14px; min-height: 36px; } #suaDoi[hidden] { display: none; }
   #sync { position: fixed; inset: auto 0 0 0; background: var(--card); border-radius: 18px 18px 0 0; padding: 14px max(16px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); display: flex; flex-direction: column; gap: 10px; z-index: 9; box-shadow: 0 -8px 30px rgba(0,0,0,.5); }
   #sync[hidden] { display: none; }
   #syncTap { min-height: 120px; background: var(--acc); color: #0c1512; font-size: 18px; padding: 10px; }
@@ -181,15 +188,19 @@
     <button class="icon" id="songBack" aria-label="Về danh sách"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
     <b id="sTitle"></b>
     <button class="icon" id="menuBtn" aria-label="Thêm"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
-    <button class="icon" id="syncBtn" aria-label="Căn câu theo nhạc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></button>
+    <button id="syncBtn">Căn câu</button>
   </header>
   <div id="lines"></div>
   <div id="bar">
+    <div id="sua" hidden>
+      <div id="suaTxt"></div>
+      <div class="row"><button id="suaNghe">Nghe từ 3 giây trước</button><button id="suaDat">Ca sĩ vào câu: bấm!</button></div>
+      <div class="row"><button data-d="-0.5">−0,5 s</button><button data-d="-0.1">−0,1 s</button><button data-d="0.1">+0,1 s</button><button data-d="0.5">+0,5 s</button></div>
+      <button id="suaDoi" hidden></button>
+    </div>
     <div id="opts">
       <button id="srcBtn" hidden>Nghe: bài gốc</button>
       <button id="modeBtn" hidden>Thu: nghe xong rồi hát</button>
-      <button id="nudgeL" hidden>Đầu câu −0,2s</button>
-      <button id="nudgeR" hidden>+0,2s</button>
     </div>
     <div id="hint"></div>
     <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Vị trí">
@@ -627,7 +638,7 @@ async function openSong(id) {
   if (S.lang === 'ja' && !kuro) { renderLines(); hint('Đang tải từ điển tiếng Nhật (17 MB, chỉ lần đầu)…'); loadKuromoji().then(() => { renderLines(); hint(''); }).catch(() => hint('Không tải được từ điển tiếng Nhật.', 1)); }
   else renderLines();
   updateUI();
-  if (!S.times.some(t => t != null)) hint('Bấm nút đồng hồ ở góc trên để căn từng câu theo nhạc.', 1);
+  if (!S.times.some(t => t != null)) hint('Bài này chưa có mốc thời gian. Bấm "Căn câu" ở góc trên.', 1);
 }
 function renderLines() {
   $('lines').innerHTML = S.lines.map((l, i) => `<div class="ln${S.times[i] == null ? ' notime' : ''}${S.nghi && S.nghi[i] ? ' nghi' : ''}${i === sel ? ' sel' : ''} ${S.lang}" data-i="${i}">
@@ -642,11 +653,11 @@ function lineAt(t) { let c = -1; S.times.forEach((x, i) => { if (x != null && x 
 $('lines').onclick = e => {
   const el = e.target.closest('.ln'); if (!el) return;
   const i = +el.dataset.i;
-  if (S.times[i] == null) { hint('Câu này chưa có mốc thời gian. Bấm nút đồng hồ để căn câu.', 1); return; }
   if (recording) return;
-  sel = i; clearRec();
+  sel = i; doiSau = null; clearRec();
   document.querySelectorAll('.ln.sel').forEach(x => x.classList.remove('sel')); el.classList.add('sel');
-  updateUI(); playLine(i);
+  updateUI(); hint('');
+  if (S.times[i] == null) ngheTruoc(); else playLine(i);
 };
 function playLine(i) {
   segStart = lineStart(i); segEnd = lineEnd(i);
@@ -678,7 +689,7 @@ function updateUI() {
   $('srcBtn').classList.toggle('on', src === 'vocal');
   $('modeBtn').textContent = mode === 'cung' ? 'Thu: hát cùng nhạc (tai nghe)' : 'Thu: nghe xong rồi hát';
   $('modeBtn').classList.toggle('on', mode === 'cung');
-  $('nudgeL').hidden = $('nudgeR').hidden = sel < 0;
+  suaShow();
 }
 let lastNow = -2;
 function frame() {
@@ -704,13 +715,18 @@ let onSegDone = null;
 
 /* ---------- Căn câu bằng tay ---------- */
 let syncK = 0;
-$('syncBtn').onclick = () => {
+$('syncBtn').onclick = () => openSheet(`<div style="font-weight:700;font-size:17px">Căn câu</div><div class="menu">
+  <button data-a="tucan">Tự căn cả bài<small>Máy nghe ${S.vocal ? 'giọng ca sĩ đã tách' : 'bài gốc (tách giọng trước thì chính xác hơn)'} rồi tìm chỗ từng câu bắt đầu. Các mốc cũ sẽ bị thay.</small></button>
+  <button data-a="cantay">Căn tay cả bài<small>Nhạc chạy, ca sĩ vào câu nào thì bấm nút lớn đúng lúc đó. ${sel >= 0 ? `Bắt đầu từ câu ${sel + 1} đang chọn.` : 'Bắt đầu từ câu 1.'}</small></button>
+  </div><div class="note">Chỉ một câu bị lệch: đóng bảng này, chạm vào câu đó rồi sửa ngay bên dưới.</div><button class="ghost" data-a="close">Đóng</button>`);
+function canTay() {
+  $('sheet').hidden = true;
   syncK = sel >= 0 ? sel : 0;
   const from = syncK > 0 && S.times[syncK - 1] != null ? S.times[syncK - 1] : 0;
   loopOn = false; segEnd = null; updateUI();
   au.playbackRate = rate; au.currentTime = from; au.play();
   $('sync').hidden = false; syncShow();
-};
+}
 function syncShow() {
   $('syncInfo').textContent = `Câu ${syncK + 1}/${S.lines.length} · chạm đúng lúc ca sĩ bắt đầu hát câu này`;
   $('syncTap').innerHTML = syncK < S.lines.length ? `${esc(S.lines[syncK])}<small>${syncK + 1 < S.lines.length ? 'Câu sau: ' + esc(S.lines[syncK + 1]) : 'Câu cuối'}</small>` : 'Đã căn xong tất cả các câu';
@@ -724,7 +740,7 @@ $('syncTap').onclick = () => {
 };
 $('syncUndo').onclick = () => { if (syncK > 0) { syncK--; au.currentTime = Math.max(0, (S.times[syncK] ?? au.currentTime) - 2); syncShow(); } };
 $('syncDone').onclick = syncEnd;
-async function syncEnd() { $('sync').hidden = true; au.pause(); await dbPut(S); renderLines(); hint('Đã lưu mốc thời gian. Chạm vào một câu để luyện câu đó.'); }
+async function syncEnd() { $('sync').hidden = true; au.pause(); await dbPut(S); renderLines(); updateUI(); hint('Đã lưu mốc thời gian. Câu nào lệch thì chạm vào câu đó để sửa.'); }
 
 /* ---------- Hát theo: thu, chấm điểm, nghe lại, xen kẽ ---------- */
 let recording = false, mr = null, chunks = [], recURL = null, recBlob = null, recStream = null, recTimer = null, recT0 = 0, playT0 = null, lastRes = null;
@@ -866,6 +882,7 @@ $('panel').onclick = async e => {
   else if (a === 'export') { $('sheet').hidden = true; exportSong(S); }
   else if (a === 'sep') separateVocals();
   else if (a === 'tucan') tuCan();
+  else if (a === 'cantay') canTay();
   else if (a === 'themfile') { location.href = './tach-bai.html'; }
   else if (a === 'themyt') { location.href = './tach-bai.html?youtube=1'; }
   else if (a === 'themtay') { $('sheet').hidden = true; moThemTay(); }
@@ -875,7 +892,6 @@ $('panel').onclick = async e => {
 };
 $('menuBtn').onclick = () => openSheet(`<div class="menu">
   <button data-a="sep">Tách giọng ca sĩ và nhạc nền trên máy này<small>${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'Nên làm trên máy tính: điện thoại có thể rất chậm hoặc hết bộ nhớ. ' : ''}Lần đầu tải mô hình 172 MB, mỗi bài mất vài phút.</small></button>
-  <button data-a="tucan">Tự căn câu theo giọng ca sĩ<small>Whisper (chạy trên máy này) nghe ${S.vocal ? 'giọng ca sĩ đã tách' : 'bài gốc (chưa tách giọng nên kém chính xác hơn)'}, rồi khớp với lời bài để điền thời điểm từng câu. Câu đoán sẽ tô vàng để bạn kiểm.</small></button>
   <button data-a="voc">${S.vocal ? 'Thay' : 'Gắn'} giọng ca sĩ đã tách riêng<small>File chỉ có giọng hát, không có nhạc. App dò lại đường cao độ ca sĩ từ file này.</small></button>
   ${S.vocal ? '<button data-a="vocdel">Bỏ giọng ca sĩ tách riêng</button>' : ''}
   <button data-a="export">Xuất bài thành file<small>Để chuyển sang iPhone qua AirDrop, Zalo hoặc iCloud Drive, rồi mở bằng Nhập bài.</small></button>
@@ -895,33 +911,68 @@ function setSrc(s) {
   updateUI();
 }
 $('srcBtn').onclick = () => setSrc(src === 'audio' ? 'vocal' : 'audio');
-$('nudgeL').onclick = () => nudge(-0.2); $('nudgeR').onclick = () => nudge(0.2);
-async function nudge(d) { if (sel < 0) return; S.times[sel] = Math.max(0, +(S.times[sel] + d).toFixed(2)); if (S.nghi) S.nghi[sel] = false; await dbPut(S); renderLines(); playLine(sel); }
+/* ---------- Sửa mốc của riêng một câu ---------- */
+const giay = t => Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0').replace('.', ',');
+let doiSau = null;   // { i, d }: vừa dời câu i đi d giây, có thể dời cả các câu sau
+function suaShow() {
+  $('sua').hidden = !(S && sel >= 0); if ($('sua').hidden) return;
+  const t = S.times[sel];
+  $('suaTxt').innerHTML = `Câu ${sel + 1} bắt đầu lúc <b>${t == null ? 'chưa có' : giay(t)}</b>`;
+  document.querySelectorAll('#sua [data-d]').forEach(b => b.disabled = t == null);
+  const co = doiSau && doiSau.i === sel && Math.abs(doiSau.d) >= 0.3 && S.times.slice(sel + 1).some(x => x != null);
+  $('suaDoi').hidden = !co;
+  if (co) $('suaDoi').textContent = `Các câu sau cũng lệch? Dời hết theo ${doiSau.d > 0 ? '+' : '−'}${Math.abs(doiSau.d).toFixed(1).replace('.', ',')} s`;
+}
+// Nghe từ trước mốc 3 giây, không tự dừng ở cuối câu, để kịp bấm khi mốc cũ sai nhiều
+function ngheTruoc() {
+  let t = S.times[sel]; if (t == null) { for (let k = sel - 1; k >= 0 && t == null; k--) t = S.times[k]; t = t ?? 0; }
+  loopOn = false; segEnd = null; au.currentTime = Math.max(0, t - 3); au.playbackRate = rate; au.play();
+  hint('Đợi ca sĩ bắt đầu hát câu này thì bấm nút xanh.'); updateUI();
+}
+async function datMoc(t) {
+  const i = sel, cu = S.times[i]; t = Math.max(0, +t.toFixed(2));
+  S.times[i] = t; S.nghi = S.nghi || S.lines.map(() => false); S.nghi[i] = false;
+  if (cu != null) doiSau = { i, d: (doiSau && doiSau.i === i ? doiSau.d : 0) + t - cu };
+  // Mốc mới vượt qua câu bên cạnh thì đẩy câu đó theo và tô vàng, để các câu luôn đúng thứ tự
+  let m = t; for (let k = i + 1; k < S.times.length; k++) if (S.times[k] != null) { if (S.times[k] > m) break; m = S.times[k] = +(m + 0.1).toFixed(2); S.nghi[k] = true; }
+  m = t; for (let k = i - 1; k >= 0; k--) if (S.times[k] != null) { if (S.times[k] < m) break; m = S.times[k] = Math.max(0, +(m - 0.1).toFixed(2)); S.nghi[k] = true; }
+  await dbPut(S); renderLines(); updateUI(); playLine(i);
+}
+$('suaNghe').onclick = ngheTruoc;
+$('suaDat').onclick = () => {
+  if (au.paused) { ngheTruoc(); return; }
+  datMoc(au.currentTime - 0.25 * rate);   // bù thời gian phản xạ
+  hint('Đã đặt mốc, đang phát lại câu này để bạn kiểm. Còn lệch chút thì dùng ±0,1 s.');
+};
+$('sua').addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (b && S.times[sel] != null) datMoc(S.times[sel] + +b.dataset.d); });
+$('suaDoi').onclick = async () => {
+  if (!doiSau || doiSau.i !== sel) return;
+  const { i, d } = doiSau; doiSau = null;
+  for (let k = i + 1; k < S.times.length; k++) if (S.times[k] != null) S.times[k] = Math.max(S.times[i] + 0.1, +(S.times[k] + d).toFixed(2));
+  await dbPut(S); renderLines(); updateUI(); hint('Đã dời các câu sau. Chạm vài câu để nghe kiểm.');
+};
 
-/* ---------- Tự căn câu: Whisper chép lời giọng ca sĩ, rồi khớp âm với lời bài (lib/can-loi.js) ---------- */
+/* ---------- Tự căn câu: xếp lời đã biết vào giọng ca sĩ bằng mô hình MMS (lib/can-ctc.js) ---------- */
 let dangCan = false;
 async function tuCan() {
   if (dangCan) return; const song = S; if (!song || !(song.vocal || song.audio)) return;
   dangCan = true; au.pause();
   try {
     openSheet('<div style="font-weight:700;font-size:17px">Tự căn câu</div><div class="note" id="canTxt">Đang chuẩn bị…</div>');
-    const [cl, ca] = await Promise.all([import('./lib/chep-loi.js'), import('./lib/can-loi.js')]);
-    const size = 'small';
-    if (!(await cl.daCoMoHinh(size)) && !confirm(`Lần đầu cần tải mô hình chép lời Whisper khoảng ${cl.dungLuongMB(size)} MB (một lần, trình duyệt giữ lại cho các lần sau). Nên dùng Wi-Fi. Tải không?`)) { $('sheet').hidden = true; return; }
+    const ct = await import('./lib/can-ctc.js');
+    if (!(await ct.daCoMoHinh()) && !confirm(`Lần đầu cần tải mô hình căn lời khoảng ${ct.DUNG_LUONG_MB} MB (một lần, trình duyệt giữ lại cho các lần sau). Nên dùng Wi-Fi. Tải không?`)) { $('sheet').hidden = true; return; }
     const txt = t => { const el = $('canTxt'); if (el) el.textContent = t; };
     txt('Đang đọc ' + (song.vocal ? 'giọng ca sĩ' : 'bài gốc') + '…');
     const pcm = await ChamDiem.toMono16k(await ChamDiem.decodeBlob(song.vocal || song.audio));
-    const lang = ['vi', 'zh', 'ja', 'ko', 'en'].includes(song.lang) ? song.lang : '';
-    const asr = await cl.chepLoi(pcm, { size, lang, onStep: (ph, p) => txt(`Whisper đang nghe… ${Math.round((p || 0) * 100)} %`) });
-    txt('Đang khớp với lời bài…');
-    const r = ca.canLoi(song.lines, asr.lines || [], await ca.amDoc(song.lang || asr.lang || 'vi', './'));
-    song.times = r.lines.map(l => +l.t.toFixed(2)); song.nghi = r.lines.map(l => !!l.doan);
-    await dbPut(song); if (S === song) renderLines();
+    const r = await ct.canLoiCtc(pcm, song.lines, song.lang || 'vi', { onStep: (ph, p) => txt(`${ph === 'download' ? 'Đang tải mô hình' : 'Máy đang nghe'}… ${Math.round((p || 0) * 100)} %`) });
+    song.times = r.lines.map(l => +l.t.toFixed(2)); song.nghi = r.lines.map(l => l.nghi); doiSau = null;
+    await dbPut(song); if (S === song) { renderLines(); updateUI(); }
     const k = song.nghi.filter(Boolean).length;
     openSheet(`<div style="font-weight:700;font-size:17px">Đã căn ${song.lines.length} câu</div>
-      <div class="note">Khớp được ${Math.round(r.khop * 100)} % âm giữa lời bài và tiếng Whisper nghe được.${k ? ` <b>${k} câu</b> không nghe rõ nên app đoán theo câu trước và sau, đang tô vàng.` : ''}</div>
-      <div class="note">Chạm từng câu để nghe lại. Lệch thì chỉnh bằng nút Đầu câu −0,2s / +0,2s, hoặc căn tay (nút đồng hồ).</div><button class="ghost" data-a="close">Đóng</button>`);
+      <div class="note">${k ? `<b>${k} câu</b> máy nghe không chắc, đang tô vàng. Bạn nghe lại các câu đó trước.` : 'Máy không thấy câu nào đáng ngờ.'}</div>
+      <div class="note">Câu nào lệch thì chạm vào câu đó rồi sửa ngay bên dưới.</div><button class="ghost" data-a="close">Đóng</button>`);
   } catch (e) {
+    console.error(e);
     openSheet(`<div style="font-weight:700;font-size:17px">Không căn được</div><div class="note">${esc(e.message || String(e))}</div><div class="note">Nên dùng Chrome hoặc Edge bản mới trên máy tính.</div><button class="ghost" data-a="close">Đóng</button>`);
   } finally { dangCan = false; }
 }
