@@ -51,9 +51,10 @@ const NHAT_U = [[58.5, 141], [70, 132], [90, 122], [110, 118.5], [133, 126], [14
 const NHAT_E = [[58, 143], [68.5, 132.5], [88.5, 125.2], [111, 125.2], [133, 132.7], [148, 159], [145.5, 188]];
 const NHAT_O = [[62, 153], [76, 151], [99, 144.5], [121, 136.8], [135, 135], [152, 157], [150, 189]];   // MRI 24 người Nhật: đỉnh lưỡi chỉ cao hơn あ một phần tư khoảng あ–い, lùi sau, phía trước lưỡi thấp
 // Tiếng Việt (giọng Hà Nội), đối chiếu Kirby 2011 (JIPA 41:3) và số đo cộng hưởng 6 người nói của Emerich 2012 (luận án, bảng 4.2):
-// ư nằm giữa "i" và "u" chứ không lùi sau như u; ơ cao gần bằng ô; ch, nh đầu chữ chạm sau lợi; -ch, -nh cuối chữ chạm ở cuối ngạc cứng, không chạm lợi.
-const UW_VI = [[58.8, 140], [70.8, 132.4], [92.4, 122.5], [116.8, 116.9], [137.2, 123.7], [149.6, 155.4], [146.2, 188]];
-const OW_VI = [[59, 144], [72.5, 136.5], [95, 127], [117, 124.3], [138.5, 131], [150, 159], [147, 188]];
+// ư trước hơn u một chút; ơ thấp hơn ô một chút; ch, nh đầu chữ chạm sau lợi; -ch, -nh cuối chữ chạm ở cuối ngạc cứng, không chạm lợi.
+// 27/12: chỉnh ư, ơ theo số đo người nói thật (bộ ViMD, Hà Nội và 4 tỉnh sát bên): F2 ư/u ≈ 1,42; độ cao ơ ≈ 0,4 (0 = i, 1 = a). Vẽ theo chính số này nên chưa phải kiểm tra độc lập.
+const UW_VI = [[59.2, 140.8], [72, 134.5], [94.5, 124], [119.5, 117], [139, 122.9], [150.5, 155.2], [146.5, 188]];
+const OW_VI = [[59, 145.2], [72.8, 138], [95.6, 129.2], [117.6, 126.6], [138.8, 133.2], [150, 159.6], [147, 188]];
 const CH_VI = [[57.5, 138.5], [61.5, 123], [70, 115.2], [92, 114.6], [126, 125], [146, 154.5], [145, 188]];
 const NH_CUOI = [[58.5, 142], [69.5, 135], [93, 121.5], [118, 113.2], [138.5, 119.5], [149, 151], [146, 188]];
 const AM = {
@@ -81,7 +82,7 @@ const AM = {
   'ch-ja': am(NHAT_CH, 2.8), 'ni-ja': am(NHAT_CH, 2.8, { vom: 0 }), 'sh-ja': am(NHAT_SH, 2.6), 'hi-ja': am(NHAT_HI, 3),
   'w-ja': am(NHAT_W, 3.4, { moi: 0.6, tron: 0.1 }),
   'u-ja': am(NHAT_U, 3.6), 'e-ja': am(NHAT_E, 5.8), 'o-ja': am(NHAT_O, 5.4, { tron: 0.5, moi: 0.4 }),
-  'uw-vi': am(UW_VI, 3.6), 'ow-vi': am(OW_VI, 5.6), 'ch-vi': am(CH_VI, 2.8), 'nh-vi': am(CH_VI, 2.8, { vom: 0 }),
+  'uw-vi': am(UW_VI, 3.6), 'ow-vi': am(OW_VI, 5.8), 'ch-vi': am(CH_VI, 2.8), 'nh-vi': am(CH_VI, 2.8, { vom: 0 }),
   'nh-cuoi-vi': am(NH_CUOI, 3.6, { vom: 0 }), 'ch-cuoi-vi': am(NH_CUOI, 3.6),
   'moi-cuoi-vi': am(THAP, 2, { moi: 1 }), 'loi-cuoi-vi': am(LOI, 3.6), 'mem-cuoi-vi': am(MEM, 4.2),
 };
