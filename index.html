@@ -99,6 +99,8 @@
   #kSet { display: flex; flex-direction: column; gap: 4px; margin: 8px 0 4px; }
   #kSet .vol, #kSet #kVols { border: 0; padding: 0; background: none; }
   #kSet .tt { font-size: 13px; color: var(--dim); text-transform: uppercase; letter-spacing: .04em; margin: 10px 0 2px; }
+  #kNangCao .r[hidden] { display: none; }   /* .r có display riêng nên thuộc tính hidden không tự ẩn được */
+  #kNangCao > * { margin-bottom: 8px; }
   #kNangCao summary { cursor: pointer; color: var(--dim); font-size: 14px; padding: 8px 0; }
   #graphBox .kLeg { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--dim); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
   #graphBox .kLeg i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin: 0 3px 0 6px; }
@@ -112,7 +114,7 @@
   #kCau button.on { border: 2px solid var(--acc); background: var(--acc-soft, #E6F0F6); }
   #kCau button.no { opacity: .5; }
   #kVols { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; }
-  #kVols .vol span:first-child { flex: 0 0 96px; }
+  #kVols .vol span:first-child, #kTongRow span:first-child { flex: 0 0 96px; }
   #kTongRow button { min-width: 40px; min-height: 36px; font-size: 18px; background: #EDF1F5; color: var(--text); }
   #kTongRow b { min-width: 34px; text-align: center; color: var(--text); font-size: 16px; }
   #kVols select { font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
@@ -150,7 +152,7 @@
     <label><span>Thu</span><select id="devices" disabled aria-label="Nguồn thu"><option>Mặc định</option></select></label>
     <label><span>Phát</span><select id="outs" disabled aria-label="Nguồn phát"><option>Mặc định</option></select></label>
   </div>
-  <div id="songBar">Bài: <b id="songName">Thu tự do (không theo bài)</b><button id="kTongBtn" class="pick konly">Tông gốc</button><button id="songPick" class="pick">Chọn bài ▾</button></div>
+  <div id="songBar">Bài: <b id="songName">Thu tự do (không theo bài)</b><button id="songPick" class="pick">Chọn bài ▾</button></div>
   <div id="readout">
     <div id="note">–</div>
     <div id="side"><div id="cents">–</div><div id="hz">Hz</div></div>
@@ -1002,17 +1004,18 @@ function kGomCaiDat() {
   set.id = 'kSet';
   set.innerHTML = '<div class="tt">Nghe khi thu</div>';
   set.appendChild($('kVols')); set.appendChild($('volRow'));
-  set.insertAdjacentHTML('beforeend', '<div class="tt">Cách thu</div><div class="r"><span>Kiểu hát</span><select id="kKieu"><option value="0">Vừa nghe vừa hát</option><option value="1">Nghe xong rồi hát lại</option></select></div><div class="small" id="kKieuGhi" style="margin:-4px 0 8px"></div><label class="vol" style="gap:8px"><input type="checkbox" id="kLapChk"> Lặp câu<span class="small" style="flex:1">bấm Thu câu, hết câu app tự thu tiếp lần nữa cho tới khi bấm Dừng; mỗi lần giữ riêng</span></label><div class="tt">Mic và tai nghe</div>');
+  set.insertAdjacentHTML('beforeend', '<div class="tt">Cách thu</div><div class="r"><span>Kiểu hát</span><select id="kKieu"><option value="0">Vừa nghe vừa hát</option><option value="1">Nghe xong rồi hát lại</option></select></div><div class="small" id="kKieuGhi"></div><label class="vol" style="gap:8px"><input type="checkbox" id="kLapChk"> Lặp câu<span class="small" style="flex:1">bấm Thu câu, hết câu app tự thu tiếp lần nữa cho tới khi bấm Dừng; mỗi lần giữ riêng</span></label><div class="tt">Mic và tai nghe</div>');
   set.appendChild($('io'));
   set.insertAdjacentHTML('beforeend', '<div class="tt">Đồ thị</div>'); set.appendChild($('trucRow'));
   set.querySelector('#kLapChk').onchange = e => { kLap = e.target.checked; kNutCau(); };
-  const kieuGhi = () => { set.querySelector('#kKieuGhi').textContent = kNgheTruoc ? 'Mỗi câu: app phát câu ca sĩ hát trước, hết câu tua lại, tắt giọng ca sĩ và tới lượt bạn hát kèm nhạc nền; chỉ thu phần bạn hát. Thu liền thì đi lần lượt từng câu tới hết bài.' : 'Nhạc và giọng ca sĩ (nếu bật) phát cùng lúc bạn hát.'; };
+  const oGhi = set.querySelector('#kKieuGhi'), kieuGhi = () => { oGhi.textContent = kNgheTruoc ? 'Mỗi câu: app phát câu ca sĩ hát trước, hết câu tua lại, tắt giọng ca sĩ và tới lượt bạn hát kèm nhạc nền; chỉ thu phần bạn hát. Thu liền thì đi lần lượt từng câu tới hết bài.' : 'Nhạc và giọng ca sĩ (nếu bật) phát cùng lúc bạn hát.'; };
   set.querySelector('#kKieu').value = kNgheTruoc ? '1' : '0'; kieuGhi();
   set.querySelector('#kKieu').onchange = e => { kNgheTruoc = e.target.value === '1'; try { Kho.ls.set('hh.k.ngheTruoc', kNgheTruoc); } catch (_) {} kieuGhi(); kNutCau(); log('Kiểu hát: ' + (kNgheTruoc ? 'nghe xong rồi hát' : 'vừa nghe vừa hát')); };
   h.firstChild.textContent = 'Tùy chỉnh ';
   h.after(set);
   // phần kỹ thuật ít dùng gập lại; 2 dòng nhạc nền của chế độ thu tự do thì ẩn (bài đã có nhạc nền)
   const nc = document.createElement('details'); nc.id = 'kNangCao'; nc.innerHTML = '<summary>Nâng cao</summary>';
+  nc.append($('kTongRow'), set.querySelector('#kKieu').closest('.r'), set.querySelector('#kKieuGhi'));   // hạ tông, kiểu hát: user xếp vào nâng cao
   [...P.children].filter(e => e !== h && e !== set).forEach(e => nc.appendChild(e));
   P.appendChild(nc);
   [$('musicFile'), $('musicVol')].forEach(e => { const r = e.closest('.r'); if (r) r.hidden = true; });
@@ -1023,8 +1026,8 @@ function kGomCaiDat() {
 let kTong = 0, kTongMuon = 0, kTongLuot = 0, kTongHen = 0, kTongDang = false;   // kTong: tông đang phát, kTongMuon: tông vừa chọn
 function kTongCho() { if (kS && kTongDang) { say('Đang đổi tông, chờ vài giây rồi bấm lại.', 'warn'); return true; } return false; }
 function kVeTong() {
-  const n = kTongMuon, so = (n > 0 ? '+' : '−') + Math.abs(n), ten = Kho.tenTong(n);
-  $('kTongVal').textContent = n ? so : 'gốc'; $('kTongBtn').textContent = ten[0].toUpperCase() + ten.slice(1);
+  const n = kTongMuon, so = (n > 0 ? '+' : '−') + Math.abs(n);
+  $('kTongVal').textContent = n ? so : 'gốc'; kVeSo();
   $('kTongXuong').disabled = n <= -DoiTong.TOI_DA; $('kTongLen').disabled = n >= DoiTong.TOI_DA;
   // Nốt cao nhất của bài: lấy mốc 98 % để vài điểm dò sai không làm lệch
   const v = BAI.caoDoGoc.map(p => p[1]).sort((a, b) => a - b), c = v.length > 50 ? v[Math.floor(v.length * 0.98)] : null;
@@ -1068,7 +1071,6 @@ async function kApTong() {
 }
 $('kTongXuong').onclick = () => kChonTong(kTongMuon - 1);
 $('kTongLen').onclick = () => kChonTong(kTongMuon + 1);
-$('kTongBtn').onclick = () => $('gear').onclick();
 async function kBat(s) {
   kS = s;
   if (!(s.times || []).some(t => t != null)) { say('Bài này chưa căn câu theo nhạc nên chưa thu từng câu được. Vào Kho bài › Lời bài › Căn câu.', 'warn'); kS = null; return; }
@@ -1103,13 +1105,15 @@ function kVeCau() {
   kNutCau();
 }
 function kNutCau() { if (!kS || (rec && rec.state === 'recording')) return; $('kCauBtn').querySelector('span').textContent = kSel < 0 ? 'Thu câu' : (kBy[kSel] ? 'Thu lại câu ' : 'Thu câu ') + (kSel + 1) + (kLap ? ' ↻' : ''); if (kS) $('recBtn').querySelector('span').textContent = kNgheTruoc ? 'Nghe rồi hát liền' : 'Thu liền'; }
+// Dòng nhỏ trên lời bài. Đang khác tông gốc thì ghi thêm tông, để không thu nhầm (chỗ chỉnh nằm trong ⚙ › Nâng cao).
+function kVeSo() { $('kSo').textContent = [kSel >= 0 ? `Câu ${kSel + 1} / ${kS.lines.length}` : '', kTongMuon ? Kho.tenTong(kTongMuon) : ''].filter(Boolean).join(' · '); }
 function kChon(i, moBang) {
   if (!kS || kS.times[i] == null) { say('Câu này chưa có mốc thời gian, vào Kho bài để căn câu.', 'warn'); return; }
   kSel = i;
   document.querySelectorAll('#kCau button').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
   const b = document.querySelector(`#kCau button[data-i="${i}"]`); if (b && b.scrollIntoView) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   if (mu.paused && !(rec && rec.state === 'recording')) { mu.currentTime = kS.times[i]; lyrK = -2; }
-  $('kSo').textContent = `Câu ${i + 1} / ${kS.lines.length}`;
+  kVeSo();
   const st = kBy[i] && kBy[i].sao; $('kCent').textContent = st && st.kq ? `Câu ${i + 1}: lệch TB ${st.kq.cent} cent` : '';
   kNutCau();
   if (moBang && kBy[i]) kBang(i);
