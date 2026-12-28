@@ -1208,7 +1208,7 @@ async function kSauThu(r, ph) {
 // Chạy mỗi khung hình: dừng Thu câu khi hết câu, giữ giọng ca sĩ đi cùng nhạc nền, dừng đoạn đang nghe.
 function kTick() {
   if (!kS) return;
-  if (kNghe && !mu.paused && mu.currentTime >= kNghe.het) {
+  if (kNghe && (mu.ended || (!mu.paused && mu.currentTime >= kNghe.het))) {   // câu cuối: bài hết trước mốc thì mu.ended
     const n = kNghe; kNghe = null; mu.pause(); if (!kV.paused) kV.pause(); kVocOn(!$('kVocOn').classList.contains('off'));
     say(`Tới lượt bạn hát câu ${n.cau + 1}.`);
     setTimeout(() => { if (!kDung && !(rec && rec.state === 'recording')) kThu(n.cau, n.lap, true, n.tiep); }, 400);
