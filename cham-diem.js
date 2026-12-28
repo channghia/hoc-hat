@@ -247,7 +247,7 @@
     const diction = allHigh ? null : pd.length ? Math.round(Math.min(globalDiction, pd.reduce((s, p) => s + p.diction, 0) / pd.length)) : globalDiction;
     const parts = [[pitch, 0.45], [rhythm, 0.25], [diction, 0.30]].filter(p => p[0] != null);
     const total = Math.round(parts.reduce((s, p) => s + p[0] * p[1], 0) / parts.reduce((s, p) => s + p[1], 0));
-    return { total, pitch, rhythm, diction, warp, highCount: per.filter(p => p.high).length, devMs: Math.round(dev), startLag, per, curve: { ref: R.st, from: R.first, to: R.last, pairs: pitchPairs } };
+    return { total, pitch, rhythm, diction, warp, highCount: per.filter(p => p.high).length, devMs: Math.round(dev), startLag, per, user: U.st, curve: { ref: R.st, from: R.first, to: R.last, pairs: pitchPairs } };
   }
 
   // Nốt của ca sĩ cho từng chữ trong câu: chia đoạn có tiếng đều theo số chữ, lấy trung vị cao độ
