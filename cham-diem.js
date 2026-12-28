@@ -192,6 +192,7 @@
   // user, ref: Float32Array 16 kHz. opts.offset: giây mà bản thu đi trước câu hát (chế độ hát cùng). opts.units: số chữ/từ.
   function compare(user, ref, opts = {}) {
     const U = features(user), R = features(ref);
+    if (opts.tong) R.st = R.st.map(v => v + opts.tong);   // hát theo nhạc đã đổi tông (số nửa cung): dời nốt mẫu theo
     if (U.nVoiced < 15) return { error: 'Không nghe rõ giọng bạn. Hát to hơn hoặc gần micro hơn.' };
     if (R.nVoiced < 15) return { error: 'Đoạn nhạc mẫu của câu này gần như không có tiếng.' };
     const pad = 5, a0 = Math.max(0, U.first - pad), a1 = Math.min(U.n - 1, U.last + pad), b0 = Math.max(0, R.first - pad), b1 = Math.min(R.n - 1, R.last + pad);

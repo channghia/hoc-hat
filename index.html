@@ -87,6 +87,7 @@
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
 <script src="lib/kho.js"></script>
+<script src="lib/doi-tong.js"></script>
 <script src="cham-diem.js"></script>
 <style>
   /* Chế độ karaoke: mở Thu âm kèm một bài trong Kho bài (?bai=…) */
@@ -112,6 +113,8 @@
   #kCau button.no { opacity: .5; }
   #kVols { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 10px; }
   #kVols .vol span:first-child { flex: 0 0 96px; }
+  #kTongRow button { min-width: 40px; min-height: 36px; font-size: 18px; background: #EDF1F5; color: var(--text); }
+  #kTongRow b { min-width: 34px; text-align: center; color: var(--text); font-size: 16px; }
   #kVols select { font: inherit; font-size: 14px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
   #kVocOn { flex: 0 0 auto; min-height: 30px; padding: 0 10px; font-size: 12px; border-radius: 14px; background: var(--acc-soft, #E6F0F6); color: var(--acc); }
   #kVocOn.off { background: #EDF1F5; color: var(--dim); }
@@ -147,7 +150,7 @@
     <label><span>Thu</span><select id="devices" disabled aria-label="Nguồn thu"><option>Mặc định</option></select></label>
     <label><span>Phát</span><select id="outs" disabled aria-label="Nguồn phát"><option>Mặc định</option></select></label>
   </div>
-  <div id="songBar">Bài: <b id="songName">Thu tự do (không theo bài)</b><button id="songPick" class="pick">Chọn bài ▾</button></div>
+  <div id="songBar">Bài: <b id="songName">Thu tự do (không theo bài)</b><button id="kTongBtn" class="pick konly">Tông gốc</button><button id="songPick" class="pick">Chọn bài ▾</button></div>
   <div id="readout">
     <div id="note">–</div>
     <div id="side"><div id="cents">–</div><div id="hz">Hz</div></div>
@@ -173,6 +176,7 @@
     <div class="vol"><span>Nhạc nền</span><input id="kNhacVol" type="range" min="0" max="1" step="0.01" value="0.6" aria-label="Âm lượng nhạc nền"><b id="kNhacVal" style="min-width:46px;text-align:right;color:var(--text)">60%</b></div>
     <div class="vol" id="kVocRow"><span>Giọng ca sĩ</span><input id="kVocVol" type="range" min="0" max="1" step="0.01" value="0.3" aria-label="Âm lượng giọng ca sĩ"><button id="kVocOn">bật</button></div>
     <div class="vol"><span>Tốc độ</span><select id="kRate" aria-label="Tốc độ"><option value="1">1× (bình thường)</option><option value="0.9">0,9×</option><option value="0.75">0,75×</option><option value="0.5">0,5×</option></select><span class="small" style="flex:1">chậm lại thì không ghép kèm nhạc nền được</span></div>
+    <div class="vol" id="kTongRow"><span>Tông</span><button id="kTongXuong" aria-label="Hạ nửa cung">−</button><b id="kTongVal">gốc</b><button id="kTongLen" aria-label="Nâng nửa cung">+</button><span class="small" id="kTongMo" style="flex:1"></span></div>
   </div>
   <div class="vol" id="volRow">Nghe giọng<input id="monVol" type="range" min="0" max="4" step="0.05" value="1.5" aria-label="Âm lượng giọng"><b id="volVal" style="min-width:46px;text-align:right;color:var(--text)">150%</b></div>
 </div>
@@ -708,7 +712,7 @@ function napBai(b) {
   b = b || {};
   BAI.id = b.id || null; BAI.ten = b.ten || '';
   BAI.loi = (b.loi || []).filter(x => x && x.t != null).sort((a, c) => a.t - c.t);
-  BAI.caoDo = (b.caoDo || []).map(p => Array.isArray(p) ? p : [p.t, p.midi]).sort((a, c) => a[0] - c[0]);
+  BAI.caoDoGoc = BAI.caoDo = (b.caoDo || []).map(p => Array.isArray(p) ? p : [p.t, p.midi]).sort((a, c) => a[0] - c[0]);
   { let d = null; try { d = BAI.id ? Kho.ls.get('hh.k.dich.' + BAI.id, null) : null; } catch (_) {} csDichCo = d != null; doiDich(d || 0); }
   if (b.nhacNen) {
     mu.src = typeof b.nhacNen === 'string' ? b.nhacNen : URL.createObjectURL(b.nhacNen);
@@ -789,6 +793,7 @@ $('recBtn').onclick = () => {
   if (kS) { kThu(null); return; }
   batThu();
 };
+let recTong = 0;
 function batThu() {
   if (!window.MediaRecorder) { say('Máy chưa hỗ trợ thu âm, cần iOS 14.5 trở lên.', 'bad'); return; }
   if (!stream) { unlock(); start($('devices').value || undefined); say('Micro chưa mở, đang mở lại. Bấm Thu âm lần nữa.', 'warn'); return; }
@@ -810,14 +815,14 @@ function batThu() {
     lastTrace = trace;
     const recId = Date.now(), ph = kPhien; kPhien = null;
     const extra = { id: recId, loai: 'thu', bai: BAI.id, nhacTu: recMusicAt, caoDo: trace };
-    if (BAI.id) { extra.tocDo = recRate; if (ph && ph.cau != null) extra.cau = ph.cau; }
+    if (BAI.id) { extra.tocDo = recRate; if (recTong) extra.tong = recTong; if (ph && ph.cau != null) extra.cau = ph.cau; }
     saveRec(blob, +sec, extra).then(r => { if (kS && r) kSauThu(r, ph); });
     ghiLichSu(recId, trace, BAI, recMusicAt);
   };
   if (BAI.id && mu.src && mu.paused) { tuPhatNhac = true; $('musicBtn').onclick(); }
   const nhacTat = BAI.id && +$('musicVol').value < 0.02;
   rec.start(1000); recT0 = performance.now();
-  recMusicAt = mu.src && !mu.paused ? +mu.currentTime.toFixed(3) : null; recRate = mu.playbackRate || 1;
+  recMusicAt = mu.src && !mu.paused ? +mu.currentTime.toFixed(3) : null; recRate = mu.playbackRate || 1; recTong = kS ? kTong : 0;
   if (kPhien && kPhien.cau != null && !kPhien.tiep) $('kCauBtn').classList.add('rec'), $('kCauBtn').querySelector('span').textContent = 'Dừng';
   else $('recBtn').classList.add('rec'), $('recBtn').querySelector('span').textContent = 'Dừng';
   say((kPhien && kPhien.cau != null ? `${kPhien.tiep || kNgheTruoc ? 'Tới lượt bạn: ' : ''}Đang thu câu ${kPhien.cau + 1}…${kPhien.lap ? ' Hết câu app tự thu lần tiếp theo, bấm Dừng để thôi.' : ''}` : 'Đang thu…')
@@ -941,6 +946,7 @@ unlock(); start(savedMic());
 // Nhạc nền
 $('musicFile').onchange = e => { const f = e.target.files[0]; if (!f) return; napBai({ nhacNen: f }); $('songName').textContent = f.name; say('Đã chọn nhạc: ' + f.name); };
 $('musicBtn').onclick = () => {
+  if (kTongCho()) return;
   unlock(); build();
   if (!musicSrc && musicGain) { try { musicSrc = ctx.createMediaElementSource(mu); musicSrc.connect(musicGain); } catch (e) { log('Nối nhạc lỗi: ' + e.message); } }
   if (mu.paused) {
@@ -1011,6 +1017,58 @@ function kGomCaiDat() {
   P.appendChild(nc);
   [$('musicFile'), $('musicVol')].forEach(e => { const r = e.closest('.r'); if (r) r.hidden = true; });
 }
+// ---------- Hạ / nâng tông ----------
+// Đổi sẵn cả nhạc nền và giọng ca sĩ (lib/doi-tong.js), dời đường cao độ ca sĩ theo. Mỗi bản thu nhớ tông lúc thu (r.tong)
+// nên đổi tông sau này không làm sai số đo của các lần cũ.
+let kTong = 0, kTongMuon = 0, kTongLuot = 0, kTongHen = 0, kTongDang = false;   // kTong: tông đang phát, kTongMuon: tông vừa chọn
+function kTongCho() { if (kS && kTongDang) { say('Đang đổi tông, chờ vài giây rồi bấm lại.', 'warn'); return true; } return false; }
+function kVeTong() {
+  const n = kTongMuon, so = (n > 0 ? '+' : '−') + Math.abs(n), ten = Kho.tenTong(n);
+  $('kTongVal').textContent = n ? so : 'gốc'; $('kTongBtn').textContent = ten[0].toUpperCase() + ten.slice(1);
+  $('kTongXuong').disabled = n <= -DoiTong.TOI_DA; $('kTongLen').disabled = n >= DoiTong.TOI_DA;
+  // Nốt cao nhất của bài: lấy mốc 98 % để vài điểm dò sai không làm lệch
+  const v = BAI.caoDoGoc.map(p => p[1]).sort((a, b) => a - b), c = v.length > 50 ? v[Math.floor(v.length * 0.98)] : null;
+  $('kTongMo').textContent = c == null ? 'mỗi nấc là nửa cung' : `nốt cao nhất của ca sĩ ${Kho.tenNot(c)}` + (n ? ` → ${Kho.tenNot(c + n)}` : '');
+}
+function kChonTong(n) {
+  if (!kS) return;
+  if (rec && rec.state === 'recording') return say('Đang thu, dừng thu rồi hãy đổi tông.', 'warn');
+  if (kNghe) kThoiNghe(); kDung = true;   // đang nghe trước / chờ tới lượt thì thôi, đổi tông xong bấm thu lại
+  DoiTong.dat(kS.id, n); kTongMuon = DoiTong.cua(kS.id); kVeTong();
+  mu.pause(); kG.pause(); kTongDang = true; kTongLuot++;
+  clearTimeout(kTongHen); kTongHen = setTimeout(kApTong, 600);   // bấm liền mấy nấc thì chỉ làm nấc cuối
+}
+async function kApTong() {
+  const n = kTongMuon, luot = ++kTongLuot, s = kS, cu = () => luot !== kTongLuot;
+  kTongDang = true;
+  try {
+    const coV = !!(s.vocal && s.nhacNen);
+    const bao = (tu, den) => p => { if (cu()) return; const c = `Đang đổi sang ${Kho.tenTong(n)}… ${Math.round((tu + p * (den - tu)) * 100)} %`; say(c); $('kTongMo').textContent = c; };
+    if (n) bao(0, 1)(0);
+    const nhac = await DoiTong.lay(s, 'nhac', n, bao(0, coV ? 0.5 : 1)); if (cu()) return;
+    const giong = s.vocal ? await DoiTong.lay(s, 'giong', n, bao(coV ? 0.5 : 1, 1)) : null; if (cu()) return;
+    const luc = mu.currentTime, tocDo = mu.playbackRate || 1;
+    const dat = (el, b) => { const c = el.src; el.src = URL.createObjectURL(b); el.playbackRate = tocDo; if (/^blob:/.test(c)) URL.revokeObjectURL(c); };
+    dat(mu, nhac); mu.currentTime = luc;
+    if (coV) dat(kV, giong);
+    // Nghe ca sĩ: tông gốc thì phát bài gốc; đổi tông thì phát riêng giọng ca sĩ đã đổi (bài chưa tách thì cả bài đã đổi)
+    dat(kG, n ? (coV ? giong : nhac) : s.audio); kG.playbackRate = 1;
+    if (n !== kTong) { csDichCo = false; try { Kho.ls.set('hh.k.dich.' + s.id, null); } catch (_) {} }   // tông khác thì có thể hát ở quãng tám khác
+    BAI.caoDo = n ? BAI.caoDoGoc.map(([t, m]) => [t, m + n]) : BAI.caoDoGoc;
+    kTong = n; kTongDang = false; kVeTong();
+    kBy = Kho.lanThu(kFiles, s); kVeCau(); if (kSel >= 0) kChon(kSel, false);
+    log('Đổi tông: ' + Kho.tenTong(n));
+    say(n ? `Đã đổi sang ${Kho.tenTong(n)} (${n < 0 ? 'thấp' : 'cao'} hơn ${Math.abs(n)} nửa cung), tốc độ giữ nguyên. Các lần thu ở tông khác vẫn còn.` : 'Đã về tông gốc.');
+  } catch (e) {
+    if (cu()) return;
+    log('Đổi tông lỗi: ' + (e.message || e));
+    DoiTong.dat(s.id, kTong); kTongMuon = kTong; kTongDang = false; kVeTong();
+    say('Không đổi được tông: ' + (e.message || e) + '. Vẫn giữ ' + Kho.tenTong(kTong) + '.', 'bad');
+  }
+}
+$('kTongXuong').onclick = () => kChonTong(kTongMuon - 1);
+$('kTongLen').onclick = () => kChonTong(kTongMuon + 1);
+$('kTongBtn').onclick = () => $('gear').onclick();
 async function kBat(s) {
   kS = s;
   if (!(s.times || []).some(t => t != null)) { say('Bài này chưa căn câu theo nhạc nên chưa thu từng câu được. Vào Kho bài › Lời bài › Căn câu.', 'warn'); kS = null; return; }
@@ -1026,9 +1084,11 @@ async function kBat(s) {
   // dòng này (lúc 0,6 mặc định, lúc theo số đã lưu) → thanh ghi 0 % mà vẫn có nhạc, tải lại trang thì mất nhạc.
   $('kNhacVol').value = nv; $('musicVol').value = nv; if (musicGain) musicGain.gain.value = nv; showVolK(); $('kVocVol').value = vv; kVocOn(Kho.ls.get('hh.k.vocOn', true));
   showVolK();
+  kTongMuon = DoiTong.cua(s.id); kTongDang = !!kTongMuon; kVeTong();
   await kNap();
   kChon(0, false);
   say(`Đã mở bài "${s.title}". Thu liền: hát từ câu đang chọn tới hết bài. Thu câu: chỉ thu câu đang chọn. Chạm một ô câu để xem các lần đã thu.`);
+  if (kTongMuon) kApTong();
 }
 async function kNap() { try { kFiles = await Kho.files(); } catch (e) { kFiles = []; log('Đọc Kho lỗi: ' + e.message); } kBy = Kho.lanThu(kFiles, kS); kVeCau(); }
 function kVeCau() {
@@ -1060,6 +1120,7 @@ $('kCau').onclick = e => { const b = e.target.closest('button'); if (!b || (rec 
 // tiep=true: đang Thu liền theo kiểu này, thu xong câu thì sang câu sau.
 function kThu(cau, lap, daNghe, tiep) {
   if (rec && rec.state === 'recording') return;
+  if (kTongCho()) return;
   if (kNgheTruoc && !daNghe) {
     let j = cau != null ? cau : Math.max(0, kSel);
     while (j < kS.lines.length && kS.times[j] == null) j++;
@@ -1121,7 +1182,7 @@ async function kDoCau(r, i) {
   const k = r.tocDo || 1, vao = (m[0] - r.nhacTu) / k, ra = (m[1] - r.nhacTu) / k, le = 0.4, t0 = Math.max(0, vao - le);
   const user = await ChamDiem.toMono16k(await ChamDiem.decodeBlob(Kho.blob(r)), t0, ra + le);
   const SR = ChamDiem.SR, ref = kRef.pcm.subarray(Math.floor(m[0] * SR), Math.min(kRef.pcm.length, Math.ceil(m[1] * SR)));
-  const kq = ChamDiem.compare(user, ref, { units: kSoChu(kS.lines[i]), offset: vao - t0, rate: k });
+  const kq = ChamDiem.compare(user, ref, { units: kSoChu(kS.lines[i]), offset: vao - t0, rate: k, tong: r.tong || 0 });
   const d = { v: 2 };
   if (kq.error) d.loi = kq.error;
   else {
@@ -1206,7 +1267,7 @@ function kPhat(el, a, b, xong) {
   if (el.readyState >= 1) go(); else el.addEventListener('loadedmetadata', go, { once: true });
 }
 function kNgheLan(x, xong) { releaseMicForPlayback(); pb.src = URL.createObjectURL(Kho.blob(x.r)); kPhat(pb, x.a, x.b, xong); }
-function kNgheCS(i, xong) { if (!kGocSrc) kGocSrc = kNoi(kG, 0.5); const m = Kho.mocCau(kS, i, kG.duration); kPhat(kG, m[0], m[1], xong); }
+function kNgheCS(i, xong) { if (kTongCho()) return; if (!kGocSrc) kGocSrc = kNoi(kG, 0.5); const m = Kho.mocCau(kS, i, kG.duration); kPhat(kG, m[0], m[1], xong); }
 // Bảng các lần thu của một câu
 let kBangI = -1, kXoa = null;   // kXoa: Set id các lần đang chọn để xoá (null = không ở chế độ xoá)
 function kBang(i) {
@@ -1225,7 +1286,7 @@ function kBang(i) {
       st.onclick = () => { kXoa.has(x.r.id) ? kXoa.delete(x.r.id) : kXoa.add(x.r.id); kBang(i); };
     }
     const nm = document.createElement('div'); nm.className = 'nm';
-    nm.textContent = `Lần ${k} · ${x.r.cau != null ? 'thu câu' : 'từ lần thu liền'} ${gio}${(x.r.tocDo || 1) !== 1 ? ' · ' + String(x.r.tocDo).replace('.', ',') + '×' : ''}`;
+    nm.textContent = `Lần ${k} · ${x.r.cau != null ? 'thu câu' : 'từ lần thu liền'} ${gio}${(x.r.tocDo || 1) !== 1 ? ' · ' + String(x.r.tocDo).replace('.', ',') + '×' : ''}${(x.r.tong || 0) !== kTong ? ' · ' + Kho.tenTong(x.r.tong) : ''}`;
     const sm = document.createElement('small'), q = x.kq;
     sm.textContent = q ? [`lệch TB ${q.cent} cent`, `${q.dung} % trong ±50 cent`, q.te && Math.abs(q.te.cent) > 25 ? `nốt ${q.te.not} ${q.te.cent > 0 ? 'cao' : 'thấp'} ${Math.abs(q.te.cent)} cent` : ''].filter(Boolean).join(' · ')
       : (kS.caoDo && kS.caoDo.length ? 'chưa đo được cao độ' : 'bài chưa có cao độ ca sĩ');
@@ -1246,7 +1307,7 @@ function kVeMini(i, x) {
   const cv2 = $('kMini'), W2 = cv2.clientWidth, H2 = cv2.clientHeight, dpr = devicePixelRatio || 1; if (!W2) return;
   cv2.width = W2 * dpr; cv2.height = H2 * dpr; const c = cv2.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W2, H2);
   const m = Kho.mocCau(kS, i, mu.duration); if (!m) return;
-  const ref = (kS.caoDo || []).filter(([t]) => t >= m[0] && t <= m[1]);
+  const tg = x ? x.r.tong || 0 : kTong, ref = (kS.caoDo || []).filter(([t]) => t >= m[0] && t <= m[1]).map(([t, v]) => [t, v + tg]);
   const us = x && x.r.caoDo ? x.r.caoDo.map(([t, v]) => [Kho.giayNhac(x.r, t) + (x.kq ? -x.kq.lechMs / 1000 : 0), v]).filter(([t]) => t >= m[0] && t <= m[1]) : [];
   // quy bạn về cùng quãng tám với ca sĩ để dễ nhìn
   const refAt = t => { let b = null; for (const p of ref) if (!b || Math.abs(p[0] - t) < Math.abs(b[0] - t)) b = p; return b; };
