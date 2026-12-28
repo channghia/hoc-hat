@@ -55,6 +55,7 @@
 </style>
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/ghep-am.js"></script>
+<script src="lib/lam-dep.js"></script>
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/kho.js"></script>
 <script src="lib/doi-tong.js"></script>
@@ -74,6 +75,9 @@
     <div id="strip"></div>
     <div class="opt">Kèm: <button id="oNhac" class="on">Nhạc nền của từng đoạn</button><button id="oGiong">Chỉ giọng</button>
       <span id="oLechW">· Bù trễ giọng <select id="oLech"></select></span></div>
+    <div class="opt"><button id="oDep">Làm đẹp giọng</button><button id="oDepMo" aria-label="Chỉnh chi tiết Làm đẹp giọng" aria-expanded="false" aria-controls="depP">⚙</button>
+      <span id="depP" class="opt" hidden>Chỉnh cao độ <select id="depCao"><option value="khong">Không</option><option value="nhe">Nhẹ</option><option value="vua">Vừa</option><option value="ro">Rõ (kiểu Auto-Tune)</option></select>
+      · Vang <select id="depVang"><option value="khong">Không</option><option value="nhe">Nhẹ</option><option value="nhieu">Nhiều</option></select></span></div>
     <div id="lechTong" class="hint" style="color:var(--warn)" hidden></div>
     <div id="msg"></div>
     <div class="acts"><button id="xoaHet">Xoá hết</button><button id="ngheThu">▶ Nghe thử</button><button class="p" id="xuat">Lưu & tải xuống</button></div>
@@ -117,6 +121,7 @@ async function nap() {
       seq.push(it.key);
     }
     kemNhac = !!suaRec.ghep.kemNhac;
+    dep.bat = !!suaRec.ghep.dep; Object.assign(dep, suaRec.ghep.dep || {}); veDep();
   } else {
     let ids = []; try { ids = JSON.parse(sessionStorage.getItem('hh.ghep.chon') || '[]'); } catch (_) {}
     for (const id of ids) { const r = files.find(x => x.id === id); if (r) items.push(...tachFile(r)); }
@@ -209,6 +214,41 @@ $('oLech').onchange = () => Kho.ls.set('hh.ghep.lech', +$('oLech').value);
 $('oLech').title = 'Tai nghe và mic làm giọng trong bản thu trễ hơn nhạc một chút. Nghe thử thấy giọng chậm hơn nhạc thì chọn số âm (kéo giọng lên sớm hơn).';
 function veOpt() { $('oNhac').classList.toggle('on', kemNhac); $('oGiong').classList.toggle('on', !kemNhac); $('oLechW').hidden = !kemNhac; }
 $('oNhac').onclick = () => { kemNhac = true; veOpt(); }; $('oGiong').onclick = () => { kemNhac = false; veOpt(); };
+// Làm đẹp giọng: chỉ áp vào bản ghép lúc trộn, bản thu gốc giữ nguyên
+const dep = Object.assign({ bat: false, cao: 'vua', vang: 'nhe' }, Kho.ls.get('hh.ghep.dep', {}));
+function veDep() { $('oDep').classList.toggle('on', dep.bat); $('oDep').setAttribute('aria-pressed', dep.bat); $('depCao').value = dep.cao; $('depVang').value = dep.vang; }
+const doiDep = o => { Object.assign(dep, o); Kho.ls.set('hh.ghep.dep', dep); veDep(); };
+$('oDep').onclick = () => { doiDep({ bat: !dep.bat }); say(dep.bat ? 'Đã bật Làm đẹp giọng. Bản thu gốc vẫn giữ nguyên.' : ''); };
+$('oDepMo').onclick = () => { const mo = $('depP').hidden; $('depP').hidden = !mo; $('oDepMo').setAttribute('aria-expanded', mo); };
+$('depCao').onchange = () => doiDep({ cao: $('depCao').value, bat: true }); $('depVang').onchange = () => doiDep({ vang: $('depVang').value, bat: true });
+veDep();
+// Trả về các đoạn giọng đã làm đẹp (cùng độ dài đoạn gốc) và số đo cao độ trước khi chỉnh
+const caoCache = new Map();
+async function lamDep(ds, gs) {
+  const thang = new Map(), lech = []; let thieu = 0, ra = [];
+  for (let i = 0; i < ds.length; i++) {
+    const it = ds[i], sr = gs[i].vb.sampleRate; let x = gs[i].lay(0, it.b - it.a);
+    say(`Đang làm đẹp giọng… ${i + 1}/${ds.length}`); await new Promise(r => setTimeout(r, 0));
+    if (dep.cao !== 'khong') {
+      const co = it.song && it.song.caoDo && it.song.caoDo.length && it.f.nhacTu != null;
+      if (!co) thieu++;
+      else {
+        const k = [it.key, it.a, it.b, gs[i].va, dep.cao].join('|');
+        if (!caoCache.has(k)) {
+          if (!thang.has(it.song.id)) thang.set(it.song.id, LamDep.thang(it.song.caoDo.map(p => Array.isArray(p) ? p : [p.t, p.midi])));
+          const u = await LamDep.caoDo(x, sr), q = LamDep.dich(u, thang.get(it.song.id), j => Kho.giayNhac(it.f, it.a + j * 0.01), it.f.tong || 0, dep.cao);
+          caoCache.set(k, q ? { y: LamDep.doi(x, sr, u, q.dich), lech: q.not.map(n => Math.abs(n.dich - n.tam) * 100) } : { y: x, lech: [] });
+        }
+        const c = caoCache.get(k); x = c.y; lech.push(...c.lech);
+      }
+    }
+    ra.push(x);
+  }
+  const g = LamDep.chinhDai(ra.map((x, i) => LamDep.doDai(x, gs[i].vb.sampleRate)));
+  ra = ra.map((x, i) => { const sr = gs[i].vb.sampleRate; return LamDep.nen(LamDep.amSac(x, sr, g[i]), sr); });
+  lech.sort((a, b) => a - b);
+  return { ra, thieu, not: lech.length, giua: lech.length ? Math.round(lech[lech.length >> 1]) : null };
+}
 // Giải mã và trộn
 let ac = null; const AC = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
 const giaiCache = new Map();
@@ -218,15 +258,24 @@ async function tron() {
   const ds = seq.map(k => items.find(x => x.key === k)).filter(Boolean); if (!ds.length) return null;
   say('Đang đọc các file…');
   const SR = 44100, tong = tongDai(ds), lech = +$('oLech').value / 1000;
-  const off = new OfflineAudioContext(2, Math.ceil(tong * SR) + SR / 10, SR);
+  const off = new OfflineAudioContext(2, Math.ceil(tong * SR) + (dep.bat && dep.vang !== 'khong' ? 1.2 * SR : SR / 10), SR);
   // Giọng từng đoạn: bù trễ (lấy sớm hơn/muộn hơn trong bản thu cho khớp nhạc) rồi đo độ to để cân cho đều nhau
   const gs = [];
   for (const it of ds) {
     const vb = await giaiMa(it.f), va = Math.max(0, it.a - (kemNhac ? lech : 0));
     // lay(t, dai): các mẫu giọng (trộn về một kênh) từ giây t của đoạn; thiếu thì là im lặng
     const lay = (t, dai) => { const x = new Float32Array(Math.round(dai * vb.sampleRate)), i0 = Math.round((va + t) * vb.sampleRate); for (let c = 0; c < vb.numberOfChannels; c++) { const y = vb.getChannelData(c); for (let i = 0; i < x.length && i0 + i < y.length; i++) x[i] += y[i0 + i] / vb.numberOfChannels; } return x; };
-    gs.push({ vb, va, lay, to: GhepAm.doTo(lay(0, it.b - it.a), vb.sampleRate) });
+    gs.push({ vb, va, lay });
   }
+  const lamDepRoi = dep.bat ? await lamDep(ds, gs) : null;
+  if (lamDepRoi) gs.forEach((g, i) => {
+    const x = lamDepRoi.ra[i], sr = g.vb.sampleRate, vb = off.createBuffer(1, x.length, sr); vb.copyToChannel(x, 0);
+    gs[i] = { vb, va: 0, lay: (t, dai) => { const y = new Float32Array(Math.round(dai * sr)), i0 = Math.round(t * sr); y.set(x.subarray(i0, i0 + y.length)); return y; } };
+  });
+  gs.forEach((g, i) => { g.to = GhepAm.doTo(g.lay(0, ds[i].b - ds[i].a), g.vb.sampleRate); });
+  // Đường ra của giọng: thêm một nhánh vang chung cho mọi đoạn
+  const raGiong = off.createGain(); raGiong.connect(off.destination);
+  if (lamDepRoi && dep.vang !== 'khong') { const ph = LamDep.phong(SR, dep.vang), ir = off.createBuffer(2, ph[0].length, SR); ph.forEach((y, c) => ir.copyToChannel(y, c)); const cv = off.createConvolver(); cv.normalize = false; cv.buffer = ir; raGiong.connect(cv); cv.connect(off.destination); }
   const can = GhepAm.canDoTo(gs.map(g => g.to));
   // Chỗ nối thứ i (giữa đoạn i-1 và i): o = số giây chồng nhau, cat = chỗ chuyển giọng trong khoảng đó
   const noi = ds.map((it, i) => {
@@ -238,24 +287,30 @@ async function tron() {
   });
   let T = 0, boNhac = 0;
   for (let i = 0; i < ds.length; i++) {
-    const it = ds[i], d = it.b - it.a, vao = noi[i], ra = noi[i + 1] || { o: 0, cat: 0 }, { vb, va } = gs[i];
+    const it = ds[i], d = it.b - it.a, vao = noi[i], sau = noi[i + 1] || { o: 0, cat: 0 }, { vb, va } = gs[i];
     T -= vao.o;
     // Mờ vào quanh giây m0, mờ ra quanh giây m1 của đoạn. Ở chỗ chồng nhau, đoạn trước mờ ra đúng lúc đoạn sau mờ vào nên tổng luôn bằng 1.
-    const mo = (gain, m0, m1) => { const g = off.createGain(), h = FADE / 2; m0 = Math.max(h, m0); m1 = Math.min(d - h, m1); g.gain.setValueAtTime(0, T); g.gain.setValueAtTime(0, T + m0 - h); g.gain.linearRampToValueAtTime(gain, T + m0 + h); g.gain.setValueAtTime(gain, Math.max(T + m0 + h, T + m1 - h)); g.gain.linearRampToValueAtTime(0, T + m1 + h); g.connect(off.destination); return g; };
-    const env = gain => mo(gain, vao.o / 2, d - ra.o / 2);
-    const v = off.createBufferSource(); v.buffer = vb; v.connect(mo(can[i], vao.cat, d - ra.o + ra.cat));
+    const mo = (gain, m0, m1, ra = off.destination) => { const g = off.createGain(), h = FADE / 2; m0 = Math.max(h, m0); m1 = Math.min(d - h, m1); g.gain.setValueAtTime(0, T); g.gain.setValueAtTime(0, T + m0 - h); g.gain.linearRampToValueAtTime(gain, T + m0 + h); g.gain.setValueAtTime(gain, Math.max(T + m0 + h, T + m1 - h)); g.gain.linearRampToValueAtTime(0, T + m1 + h); g.connect(ra); return g; };
+    const env = gain => mo(gain, vao.o / 2, d - sau.o / 2);
+    const v = off.createBufferSource(); v.buffer = vb; v.connect(mo(can[i], vao.cat, d - sau.o + sau.cat, raGiong));
     v.start(T, va, Math.min(d, vb.duration - va));
     if (kemNhac && it.song && it.f.nhacTu != null) {
       if ((it.f.tocDo || 1) !== 1) boNhac++;
-      else { const mb = await giaiNhac(it.song, it.f.tong || 0), s0 = Kho.giayNhac(it.f, it.a); if (s0 < mb.duration) { const m = off.createBufferSource(); m.buffer = mb; m.connect(env(0.6)); m.start(T, Math.max(0, s0), d); } }
+      else { const mb = await giaiNhac(it.song, it.f.tong || 0), s0 = Kho.giayNhac(it.f, it.a); if (s0 < mb.duration) { const m = off.createBufferSource(); m.buffer = mb; m.connect(env(lamDepRoi ? 0.5 : 0.6)); m.start(T, Math.max(0, s0), d); } }
     }
     T += d;
   }
   say('Đang trộn…');
   const buf = await off.startRendering();
+  if (lamDepRoi) {   // nén và thêm vang làm cả bản nhỏ đi: đưa về độ to thường gặp của nhạc nghe trên mạng (khoảng -14 LUFS)
+    const [l, r] = [buf.getChannelData(0), buf.getChannelData(1)], to = GhepAm.doTo(l.map((v, i) => (v + r[i]) / 2), SR), g = to == null ? 1 : 10 ** (Math.max(-6, Math.min(6, -18 - to)) / 20);
+    for (const k of [l, r]) for (let i = 0; i < k.length; i++) k[i] *= g;
+  }
   GhepAm.chanDinh([buf.getChannelData(0), buf.getChannelData(1)], SR);
-  say(boNhac ? `${boNhac} đoạn thu ở tốc độ chậm nên không kèm nhạc nền (nhạc sẽ lệch nhịp).` : '', boNhac ? 'warn' : '');
-  return { buf, ds, tong };
+  const ghiDep = !lamDepRoi ? '' : lamDepRoi.giua != null ? `Bạn hát lệch ${lamDepRoi.giua} cent (mức ở giữa của ${lamDepRoi.not} nốt), máy đã chỉnh lại trong bản ghép này.` : '';
+  const ghiThieu = lamDepRoi && lamDepRoi.thieu ? ` ${lamDepRoi.thieu} đoạn không có đường cao độ ca sĩ nên không chỉnh cao độ.` : '';
+  say(boNhac ? `${boNhac} đoạn thu ở tốc độ chậm nên không kèm nhạc nền (nhạc sẽ lệch nhịp).` : (ghiDep + ghiThieu).trim(), boNhac ? 'warn' : '');
+  return { buf, ds, tong, dep: lamDepRoi ? { cao: dep.cao, vang: dep.vang } : null, ghiDep };
 }
 let phat = null, dangTron = false;
 $('ngheThu').onclick = async () => {
@@ -275,15 +330,16 @@ $('xuat').onclick = async () => {
     const r = await tron(); if (!r) return;
     const blob = Kho.wav(r.buf), bais = [...new Set(r.ds.map(it => it.f.bai).filter(Boolean))], motBai = bais.length === 1 && r.ds.every(it => it.f.bai === bais[0]) ? bais[0] : null;
     const s = motBai ? songOf(motBai) : null, d = new Date();
+    if (suaRec && !!(suaRec.ghep && suaRec.ghep.dep) !== !!r.dep) suaRec = null;   // bản làm đẹp và bản thường là hai file riêng, không ghi đè nhau
     const rec = Object.assign(suaRec || { id: Date.now() }, {
       loai: 'ghep', type: 'audio/wav', data: await blob.arrayBuffer(), dur: +r.tong.toFixed(1), bai: motBai || undefined,
-      ten: (suaRec && suaRec.ten) || `${s ? s.title.replace(/[\\/:*?"<>|]+/g, '_') + ' - ' : ''}ghep ${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}.wav`,
-      ghep: { doan: r.ds.map(it => ({ f: it.f.id, a: +it.a.toFixed(3), b: +it.b.toFixed(3), cau: it.cau })), kemNhac, lech: +$('oLech').value }
+      ten: (suaRec && suaRec.ten) || `${s ? s.title.replace(/[\\/:*?"<>|]+/g, '_') + ' - ' : ''}ghep ${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}${r.dep ? ' - lam dep' : ''}.wav`,
+      ghep: { doan: r.ds.map(it => ({ f: it.f.id, a: +it.a.toFixed(3), b: +it.b.toFixed(3), cau: it.cau })), kemNhac, lech: +$('oLech').value, dep: r.dep || undefined }
     });
     if (!suaRec) delete rec.thuMuc;   // tự vào <bài>/Bản ghép hoặc Ghép chung
     await Kho.luu(rec); suaRec = rec; Kho.xinGiuLau();
     await Kho.taiXuong(rec.ten, blob); await Kho.daTai([rec]);
-    say(`Đã lưu vào Kho bài › ${Kho.tenThuMuc(Kho.thuMuc(rec), songs)} và tải xuống (${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB, WAV).`);
+    say(`Đã lưu vào Kho bài › ${Kho.tenThuMuc(Kho.thuMuc(rec), songs)} và tải xuống (${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB, WAV). ${r.ghiDep}`.trim());
     log(`Ghép ${r.ds.length} đoạn, ${r.tong.toFixed(1)} s, kèm nhạc: ${kemNhac}`);
   } catch (e) { say('Không lưu được: ' + (e.message || e), 'bad'); }
   finally { $('xuat').disabled = !seq.length; }
