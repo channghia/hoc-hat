@@ -180,6 +180,7 @@
 <div id="sheet" hidden>
   <div id="panel">
     <h3>Cài đặt <button id="close">Xong</button></h3>
+    <div class="r" id="trucRow"><span>Trục thời gian</span><select id="trucSel"><option value="6">6 giây (trôi nhanh)</option><option value="9">9 giây</option><option value="12">12 giây</option><option value="16">16 giây</option><option value="20">20 giây (trôi chậm)</option></select></div>
     <div class="r" id="sessRow" hidden><span>Kiểu âm thanh iPhone</span><select id="sess"><option value="auto">Tự động (mặc định)</option><option value="play-and-record">Kiểu cuộc gọi</option></select></div>
     <div class="r"><span>Lọc tiếng vọng</span><label><input type="checkbox" id="aec">Bật</label><span class="small">Bớt tiếng loa lọt vào mic, nhưng có thể làm giọng trong tai nghe và bản thu bị ngắt quãng.</span></div>
     <div class="r"><span>Bộ đệm</span><select id="bufSel"><option value="bal">Cân bằng (mặc định, không ngắt)</option><option value="min">Thấp nhất (nhanh hơn, có thể ngắt quãng)</option></select></div>
@@ -611,10 +612,12 @@ function tick() {
     if (rec && rec.state === 'recording') trace.push([+(now - recT0 / 1000).toFixed(3), +midi.toFixed(2)]);
     if (playing && pbRef) pbTrace.push([$('playback').currentTime, midi]);
   }
-  while (hist.length && hist[0].t < now - 6) hist.shift();
+  while (hist.length && hist[0].t < now - TRUC) hist.shift();
   showLyric(); kTick();
   draw(now);
 }
+// Bề ngang đồ thị chứa bao nhiêu giây (trước đây cố định 6 giây: trôi nhanh). Chỉnh trong ⚙.
+let TRUC = (() => { try { return Kho.ls.get('hh.truc', 12); } catch (_) { return 12; } })();
 let csDich = 0;   // số nửa cung dời đường ca sĩ (bội của 12)
 let csDichCo = false;   // đã biết mình hát lệch ca sĩ mấy quãng tám (nhớ theo bài)
 function datDich(midi) {
@@ -677,8 +680,8 @@ function draw(now) {
     // vẽ thành đường liền như đường của mình, nối qua chỗ hụt dưới 0,15 giây
     g.strokeStyle = 'rgba(154,91,11,.5)'; g.lineWidth = 4; g.lineJoin = g.lineCap = 'round'; g.beginPath();
     let lt = -9, lm = 0;
-    const r = mu.playbackRate || 1, tTruoc = (W - X0) / W * 6 * r;
-    for (const [t, m0] of BAI.caoDo) { const m = m0 + csDich; if (t < mt - X0 / W * 6 * r) continue; if (t > mt + tTruoc) break; const x = X0 - (mt - t) / r / 6 * W; if (t - lt < 0.15 && Math.abs(m - lm) < 2) g.lineTo(x, y(m)); else { g.moveTo(x, y(m)); g.lineTo(x + 0.1, y(m)); } lt = t; lm = m; }
+    const r = mu.playbackRate || 1, tTruoc = (W - X0) / W * TRUC * r;
+    for (const [t, m0] of BAI.caoDo) { const m = m0 + csDich; if (t < mt - X0 / W * TRUC * r) continue; if (t > mt + tTruoc) break; const x = X0 - (mt - t) / r / TRUC * W; if (t - lt < 0.15 && Math.abs(m - lm) < 2) g.lineTo(x, y(m)); else { g.moveTo(x, y(m)); g.lineTo(x + 0.1, y(m)); } lt = t; lm = m; }
     g.stroke();
   }
   g.fillStyle = '#075784';
@@ -686,7 +689,7 @@ function draw(now) {
   g.strokeStyle = '#075784'; g.lineWidth = 3; g.lineJoin = g.lineCap = 'round';
   g.beginPath(); let pp = null;
   for (const p of hist) {
-    const x = X0 - (now - p.t) / 6 * W, yy = y(p.midi);
+    const x = X0 - (now - p.t) / TRUC * W, yy = y(p.midi);
     if (pp && p.t - pp.t < 0.15 && Math.abs(p.midi - pp.midi) < 2) g.lineTo(x, yy); else { g.moveTo(x, yy); g.lineTo(x + 0.1, yy); }
     pp = p;
   }
@@ -959,6 +962,8 @@ $('sess').onchange = e => {
   log('Kiểu âm thanh iOS: ' + e.target.value); setSession();
   if (stream) { unlock(); start($('devices').value || undefined); }
 };
+$('trucSel').value = String(TRUC);
+$('trucSel').onchange = e => { TRUC = +e.target.value; try { Kho.ls.set('hh.truc', TRUC); } catch (_) {} log('Trục thời gian: ' + TRUC + ' s'); };
 $('aec').checked = aecOn();
 $('aec').onchange = e => { try { localStorage.setItem('hh.aec', e.target.checked ? '1' : '0'); } catch (_) {} log('Lọc tiếng vọng: ' + (e.target.checked ? 'bật' : 'tắt')); unlock(); start($('devices').value || savedMic()); };
 $('bufSel').value = bufMode();
@@ -991,6 +996,7 @@ function kGomCaiDat() {
   set.appendChild($('kVols')); set.appendChild($('volRow'));
   set.insertAdjacentHTML('beforeend', '<div class="tt">Cách thu</div><label class="vol" style="gap:8px"><input type="checkbox" id="kLapChk"> Lặp câu<span class="small" style="flex:1">bấm Thu câu, hết câu app tự thu tiếp lần nữa cho tới khi bấm Dừng; mỗi lần giữ riêng</span></label><div class="tt">Mic và tai nghe</div>');
   set.appendChild($('io'));
+  set.insertAdjacentHTML('beforeend', '<div class="tt">Đồ thị</div>'); set.appendChild($('trucRow'));
   set.querySelector('#kLapChk').onchange = e => { kLap = e.target.checked; kNutCau(); };
   h.firstChild.textContent = 'Tùy chỉnh ';
   h.after(set);
