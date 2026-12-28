@@ -445,6 +445,7 @@ function rowFile(r, s, by) {
     if (r.cau != null) { const k = Kho.cham(r, song, r.cau); ten = `Câu ${r.cau + 1} · ${ngay(r.id)}${sao.length ? ' ⭐' : ''}`; sub.push('“' + song.lines[r.cau] + '”', k ? `lệch TB ${k.cent} cent` : ''); }
     else { ten = `Thu liền · ${ngay(r.id)}`; sub.push(cs.length ? `câu ${cs[0].i + 1}–${cs[cs.length - 1].i + 1}` : 'chưa phủ trọn câu nào', dai(r.dur), sao.length ? '⭐ ở câu ' + sao.join(', ') : ''); }
   } else { ten = ten || 'Bản thu ' + ngay(r.id); sub.push(dai(r.dur)); }
+  if (r.tong) sub.push(Kho.tenTong(r.tong));
   if (r.thuMuc && r.thuMuc.startsWith('tm:') && song) sub.push('bài: ' + song.title);
   if (r.taiXuong) sub.push('đã tải xuống');
   return `<div class="krow${chon.has(r.id) ? ' on' : ''}" data-f="${r.id}"><button class="cb" data-cb="${r.id}" aria-label="Chọn">${chon.has(r.id) ? '✓' : ''}</button><div class="ic ${cls}">${ic}</div><div class="nm">${esc(ten)}<small>${esc(sub.filter(Boolean).join(' · '))}</small></div>${r.loai === 'ghep' ? `<button class="pl" data-sua="${r.id}">Sửa</button>` : ''}<button class="pl${ngheId === r.id ? ' on' : ''}" data-nghe="${r.id}">${ngheId === r.id ? 'Dừng' : 'Nghe'}</button><button class="dl" data-tai="${r.id}" aria-label="Tải xuống">⬇</button></div>`;

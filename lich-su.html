@@ -303,7 +303,7 @@ async function boSungBanThuCu() {
   for (const r of [...RECS.values()].sort((a, b) => a.id - b.id)) {
     if (co.has(r.id) || !r.caoDo || r.caoDo.length < 20) continue;
     const m = LichSu.phanTichVet(r.caoDo); if (!m) continue;
-    const s = await baiHat(r.bai), g = s ? LichSu.soGiaiDieu(r.caoDo, s.caoDo, r.nhacTu) : null;
+    const s = await baiHat(r.bai), g = s ? LichSu.soGiaiDieu(r.caoDo, s.caoDo, r.nhacTu, r.tong) : null;
     LichSu.ghi({ id: r.id, t: r.id, loai: 'thu', nhom: r.bai ? 'bai:' + r.bai : 'tu-do', ten: r.bai ? (s && s.title || 'Bài hát') : 'Thu tự do', recId: r.id, ...m, ...(g || {}) }); n++;
   }
   if (n) { ALL = LichSu.tatCa(); window.NhatKy && NhatKy.ghi('đo', `Lịch sử: thêm số đo cho ${n} bản thu cũ`); }
