@@ -54,6 +54,7 @@
   .empty2 a { color: var(--acc); font-weight: 600; }
 </style>
 <link rel="stylesheet" href="giao-dien.css">
+<script src="lib/ghep-am.js"></script>
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/kho.js"></script>
 <script src="lib/doi-tong.js"></script>
@@ -170,12 +171,14 @@ $('grid').onclick = e => {
   if (seq.includes(k)) seq = seq.filter(x => x !== k); else seq.push(k);
   veGrid(); veSeq();
 };
+// Độ dài bản ghép: hai câu liền nhau trong bài thì phần chồng chỉ tính một lần
+const tongDai = ds => ds.reduce((a, it, i) => a + (it.b - it.a) - GhepAm.chong(ds[i - 1], it), 0);
 // Hàng thứ tự: giữ và kéo để đổi chỗ, × để bỏ
 function veSeq() {
   const S = $('strip');
   S.innerHTML = seq.length ? seq.map((k, j) => { const it = items.find(x => x.key === k); return `<span class="chip" data-j="${j}">${j + 1} · ${it.cau != null ? 'câu ' + (it.cau + 1) : esc((it.f.ten || 'file').slice(0, 16))} <em>${esc(it.cau != null ? tenO(it).split(' · ')[1] : '')}</em><button data-x="${j}" aria-label="Bỏ">×</button></span>`; }).join('')
     : '<span class="empty">Chưa chọn đoạn nào.</span>';
-  const tong = seq.reduce((a, k) => { const it = items.find(x => x.key === k); return a + (it ? it.b - it.a : 0); }, 0);
+  const tong = tongDai(seq.map(k => items.find(x => x.key === k)).filter(Boolean));
   $('seqH').textContent = `Bản ghép · ${seq.length} đoạn`; $('seqLen').textContent = seq.length ? 'dài ' + dai(tong) : '';
   $('ngheThu').disabled = $('xuat').disabled = !seq.length;
   // Cùng một bài mà lẫn nhiều tông thì nghe như đổi giọng giữa chừng: báo rõ câu nào ở tông nào
@@ -214,15 +217,34 @@ function giaiNhac(s, tong) { const k = 's' + s.id + '|' + tong; if (!giaiCache.h
 async function tron() {
   const ds = seq.map(k => items.find(x => x.key === k)).filter(Boolean); if (!ds.length) return null;
   say('Đang đọc các file…');
-  const SR = 44100, tong = ds.reduce((a, it) => a + (it.b - it.a), 0), lech = +$('oLech').value / 1000;
+  const SR = 44100, tong = tongDai(ds), lech = +$('oLech').value / 1000;
   const off = new OfflineAudioContext(2, Math.ceil(tong * SR) + SR / 10, SR);
-  let T = 0, boNhac = 0;
+  // Giọng từng đoạn: bù trễ (lấy sớm hơn/muộn hơn trong bản thu cho khớp nhạc) rồi đo độ to để cân cho đều nhau
+  const gs = [];
   for (const it of ds) {
-    const d = it.b - it.a, vb = await giaiMa(it.f);
-    const env = (gain) => { const g = off.createGain(); g.gain.setValueAtTime(0, T); g.gain.linearRampToValueAtTime(gain, T + FADE); g.gain.setValueAtTime(gain, Math.max(T + FADE, T + d - FADE)); g.gain.linearRampToValueAtTime(0, T + d); g.connect(off.destination); return g; };
-    const v = off.createBufferSource(); v.buffer = vb; v.connect(env(1));
-    // bù trễ: lấy giọng sớm hơn/muộn hơn trong bản thu cho khớp nhạc
-    const va = Math.max(0, it.a - (kemNhac ? lech : 0)); v.start(T, va, Math.min(d, vb.duration - va));
+    const vb = await giaiMa(it.f), va = Math.max(0, it.a - (kemNhac ? lech : 0));
+    // lay(t, dai): các mẫu giọng (trộn về một kênh) từ giây t của đoạn; thiếu thì là im lặng
+    const lay = (t, dai) => { const x = new Float32Array(Math.round(dai * vb.sampleRate)), i0 = Math.round((va + t) * vb.sampleRate); for (let c = 0; c < vb.numberOfChannels; c++) { const y = vb.getChannelData(c); for (let i = 0; i < x.length && i0 + i < y.length; i++) x[i] += y[i0 + i] / vb.numberOfChannels; } return x; };
+    gs.push({ vb, va, lay, to: GhepAm.doTo(lay(0, it.b - it.a), vb.sampleRate) });
+  }
+  const can = GhepAm.canDoTo(gs.map(g => g.to));
+  // Chỗ nối thứ i (giữa đoạn i-1 và i): o = số giây chồng nhau, cat = chỗ chuyển giọng trong khoảng đó
+  const noi = ds.map((it, i) => {
+    const o = GhepAm.chong(ds[i - 1], it); if (!o) return { o: 0, cat: 0 };
+    const t = ds[i - 1]; if (t.f === it.f) return { o, cat: o / 2 };   // cùng một lần thu: hai bên giống hệt nhau
+    const sr = gs[i].vb.sampleRate, nhan = (x, g) => x.map(v => v * g);
+    const cat = GhepAm.choCat(nhan(gs[i - 1].lay(t.b - t.a - o, o), can[i - 1]), nhan(gs[i].lay(0, o), can[i]), sr);
+    return { o, cat: Math.max(FADE / 2, Math.min(o - FADE / 2, cat)) };   // chừa chỗ cho đoạn mờ
+  });
+  let T = 0, boNhac = 0;
+  for (let i = 0; i < ds.length; i++) {
+    const it = ds[i], d = it.b - it.a, vao = noi[i], ra = noi[i + 1] || { o: 0, cat: 0 }, { vb, va } = gs[i];
+    T -= vao.o;
+    // Mờ vào quanh giây m0, mờ ra quanh giây m1 của đoạn. Ở chỗ chồng nhau, đoạn trước mờ ra đúng lúc đoạn sau mờ vào nên tổng luôn bằng 1.
+    const mo = (gain, m0, m1) => { const g = off.createGain(), h = FADE / 2; m0 = Math.max(h, m0); m1 = Math.min(d - h, m1); g.gain.setValueAtTime(0, T); g.gain.setValueAtTime(0, T + m0 - h); g.gain.linearRampToValueAtTime(gain, T + m0 + h); g.gain.setValueAtTime(gain, Math.max(T + m0 + h, T + m1 - h)); g.gain.linearRampToValueAtTime(0, T + m1 + h); g.connect(off.destination); return g; };
+    const env = gain => mo(gain, vao.o / 2, d - ra.o / 2);
+    const v = off.createBufferSource(); v.buffer = vb; v.connect(mo(can[i], vao.cat, d - ra.o + ra.cat));
+    v.start(T, va, Math.min(d, vb.duration - va));
     if (kemNhac && it.song && it.f.nhacTu != null) {
       if ((it.f.tocDo || 1) !== 1) boNhac++;
       else { const mb = await giaiNhac(it.song, it.f.tong || 0), s0 = Kho.giayNhac(it.f, it.a); if (s0 < mb.duration) { const m = off.createBufferSource(); m.buffer = mb; m.connect(env(0.6)); m.start(T, Math.max(0, s0), d); } }
@@ -231,6 +253,7 @@ async function tron() {
   }
   say('Đang trộn…');
   const buf = await off.startRendering();
+  GhepAm.chanDinh([buf.getChannelData(0), buf.getChannelData(1)], SR);
   say(boNhac ? `${boNhac} đoạn thu ở tốc độ chậm nên không kèm nhạc nền (nhạc sẽ lệch nhịp).` : '', boNhac ? 'warn' : '');
   return { buf, ds, tong };
 }
