@@ -62,7 +62,7 @@
   <header>
     <div class="brand"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></i><b>Thu âm</b></div>
   </header>
-  <nav id="khung"></nav><script src="lib/khung.js"></script>
+  <nav id="khung"></nav><script src="lib/mot-tieng.js"></script><script src="lib/khung.js"></script>
   <div class="top"><a id="back" href="./luyen-bai.html">‹ Kho bài</a><h2 id="title">Ghép bài</h2></div>
   <div class="loc" id="loc"></div>
   <div class="grid" id="grid"></div>
@@ -227,14 +227,17 @@ async function tron() {
   say(boNhac ? `${boNhac} đoạn thu ở tốc độ chậm nên không kèm nhạc nền (nhạc sẽ lệch nhịp).` : '', boNhac ? 'warn' : '');
   return { buf, ds, tong };
 }
-let phat = null;
+let phat = null, dangTron = false;
 $('ngheThu').onclick = async () => {
   if (phat) { phat.stop(); phat = null; $('ngheThu').textContent = '▶ Nghe thử'; return; }
+  if (dangTron) return; dangTron = true;   // bấm nhiều lần trong lúc trộn thì chỉ phát một bản
   try {
     const r = await tron(); if (!r) return;
-    const c = AC(); await c.resume(); phat = c.createBufferSource(); phat.buffer = r.buf; phat.connect(c.destination);
-    phat.onended = () => { phat = null; $('ngheThu').textContent = '▶ Nghe thử'; }; phat.start(); $('ngheThu').textContent = '■ Dừng';
+    const c = AC(); await c.resume(); const n = phat = c.createBufferSource(); n.buffer = r.buf; n.connect(c.destination);
+    MotTieng.phat('ghep', () => phat && phat.stop());
+    n.onended = () => { if (phat !== n) return; phat = null; MotTieng.xong('ghep'); $('ngheThu').textContent = '▶ Nghe thử'; }; phat.start(); $('ngheThu').textContent = '■ Dừng';
   } catch (e) { say('Không trộn được: ' + (e.message || e), 'bad'); log('Lỗi trộn: ' + e.message); }
+  finally { dangTron = false; }
 };
 $('xuat').onclick = async () => {
   $('xuat').disabled = true;
@@ -259,8 +262,8 @@ $('xuat').onclick = async () => {
 let oEl = null, oT = 0;
 function ngheO(it) {
   if (!it) return; if (oEl) { oEl.pause(); clearInterval(oT); }
-  oEl = new Audio(URL.createObjectURL(Kho.blob(it.f)));
-  oEl.onloadedmetadata = () => { oEl.currentTime = it.a; oEl.play(); oT = setInterval(() => { if (oEl.currentTime >= it.b) { oEl.pause(); clearInterval(oT); } }, 40); };
+  const el = oEl = new Audio(URL.createObjectURL(Kho.blob(it.f)));
+  oEl.onloadedmetadata = () => { if (oEl !== el) return; oEl.currentTime = it.a; oEl.play(); oT = setInterval(() => { if (oEl.currentTime >= it.b) { oEl.pause(); clearInterval(oT); } }, 40); };
 }
 nap().catch(e => say('Không đọc được Kho: ' + (e.message || e), 'bad'));
 }

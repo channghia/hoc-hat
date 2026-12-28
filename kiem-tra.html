@@ -55,7 +55,7 @@ td small { display: block; color: var(--dim); font-size: 12px; }
 <body>
 <div id="app">
   <header><b>Kiểm tra máy đo</b></header>
-  <nav id="khung"></nav><script src="lib/khung.js"></script>
+  <nav id="khung"></nav><script src="lib/mot-tieng.js"></script><script src="lib/khung.js"></script>
 
   <section class="the">
     <h2>Máy đo cao độ của app có đo đúng không?</h2>
@@ -424,6 +424,7 @@ function phat(onXong) {
   const s = c.createBufferSource(); s.buffer = b; s.connect(c.destination);
   const bd = c.currentTime + 0.1; s.start(bd);
   dangPhat = { s, bd, nots };
+  MotTieng.phat('kiem-tra', dungPhat);
   const veNotDang = () => {
     if (!dangPhat) { $('notDang').textContent = ''; return; }
     const t = c.currentTime - bd, n = nots.find(q => t >= q.t && t < q.t + DUR);
@@ -431,7 +432,7 @@ function phat(onXong) {
     requestAnimationFrame(veNotDang);
   };
   veNotDang();
-  s.onended = () => { dangPhat = null; $('notDang').textContent = ''; onXong && onXong(); };
+  s.onended = () => { dangPhat = null; MotTieng.xong('kiem-tra'); $('notDang').textContent = ''; onXong && onXong(); };
   return tongDai(nots);
 }
 function dungPhat() { if (dangPhat) { try { dangPhat.s.stop(); } catch (_) {} dangPhat = null; } }

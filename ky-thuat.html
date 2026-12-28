@@ -8,7 +8,7 @@
 <title>Kỹ thuật thanh nhạc</title>
 <script>/* Cả app dùng một giao diện sáng (cùng bảng màu giao-dien.css). Đặt lớp sớm để không chớp nền tối. */
 document.documentElement.classList.add('sang');</script>
-<script src="lib/khung.js"></script>
+<script src="lib/mot-tieng.js"></script><script src="lib/khung.js"></script>
 <style>
   :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; --head:#7aa7ff; color-scheme: dark; }
   * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
@@ -908,6 +908,7 @@ $('pGo').onclick = async () => {
   } finally { dangMo = false; }
   if ($('prac').hidden) return;   // đã bấm Đóng trong lúc chờ
   phien++; moBus();
+  MotTieng.phat('bai-tap', () => stopRun(true));
   $('pGo').textContent = 'Dừng'; $('pGo').className = 'stop'; $('pRes').innerHTML = '';
   if (cur.t === 'pat') startPat(); else if (cur.t === 'hold') startHold(); else if (cur.t === 'ear') startEar(); else if (cur.t === 'hiss') startHiss(); else startBreath();
 };
@@ -916,7 +917,7 @@ function stopRun(user) {
   phien++; if (raf) cancelAnimationFrame(raf); raf = 0; if (ctx) tatBus();
   if (run && run.stopped) run.stopped();
   if (run && run.summary && user) run.summary();
-  run = null;
+  run = null; MotTieng.xong('bai-tap');
   if (ctx && master) { /* tiếng mẫu đã lên lịch sẽ tự tắt; tắt gấp bằng cách giảm master */ }
   $('pGo').textContent = 'Bắt đầu'; $('pGo').className = '';
   if (user) phase('');

@@ -159,7 +159,7 @@
   <header>
     <b>Kho bài</b>
   </header>
-  <nav id="khung"></nav><script src="lib/khung.js"></script>
+  <nav id="khung"></nav><script src="lib/mot-tieng.js"></script><script src="lib/khung.js"></script>
   <div id="khoBao" hidden></div>
   <div id="khoNoi"></div>
   <input type="file" id="mp3File" accept="audio/*,video/*,.mp3,.mp4,.m4a,.wav,.flac,.ogg,.webm,.mov" hidden>
@@ -404,7 +404,7 @@ function tomTatBai(s) {
 }
 function veBai(s) {
   if (!s) return `<div class="kpath"><a data-mo="">‹ Kho bài</a></div><div class="kempty">Bài này không còn trong máy.</div>`;
-  const dl = (k, ic, ten, sub, ok) => `<div class="krow" ${ok ? `data-nl="${k}"` : ''}><div class="ic">${ic}</div><div class="nm">${ten}<small>${sub}</small></div>${ok ? '<button class="pl" data-nghe-nl="' + k + '">Nghe</button><button class="dl" data-tai-nl="' + k + '" aria-label="Tải xuống">⬇</button>' : ''}</div>`;
+  const dl = (k, ic, ten, sub, ok) => `<div class="krow" ${ok ? `data-nl="${k}"` : ''}><div class="ic">${ic}</div><div class="nm">${ten}<small>${sub}</small></div>${ok ? `<button class="pl${ngheId === 'nl:' + k ? ' on' : ''}" data-nghe-nl="${k}">${ngheId === 'nl:' + k ? 'Dừng' : 'Nghe'}</button>` + '<button class="dl" data-tai-nl="' + k + '" aria-label="Tải xuống">⬇</button>' : ''}</div>`;
   const dc = (s.times || []).filter(t => t != null).length;
   return `<div class="kpath"><a data-mo="">‹ Kho bài</a> / <b>${esc(s.title)}</b></div>
     <div class="ksec">Nguyên liệu</div>
@@ -454,9 +454,9 @@ function veChon() { $('khoSel').hidden = !chon.size; $('khoSelN').textContent = 
 function nghe(key, blob) {
   if (ngheEl) { ngheEl.pause(); URL.revokeObjectURL(ngheEl.src); }
   if (ngheId === key) { ngheEl = null; ngheId = null; veKho(); return; }
-  ngheEl = new Audio(URL.createObjectURL(blob)); ngheId = key;
-  ngheEl.onended = () => { ngheId = null; veKho(); };
-  ngheEl.play().catch(e => alert('Không phát được: ' + e.message)); veKho();
+  const el = ngheEl = new Audio(URL.createObjectURL(blob)); ngheId = key;
+  el.onended = el.onpause = () => { if (ngheEl === el && ngheId != null) { ngheId = null; veKho(); } };   // hết bài, hoặc nhường cho bản khác
+  el.play().catch(e => { if (ngheEl === el && e.name !== 'AbortError') alert('Không phát được: ' + e.message); }); veKho();
 }
 $('khoNoi').onclick = async e => {
   const t = e.target, g = sel => t.closest(sel);
