@@ -48,6 +48,9 @@
   .acts button { min-height: 44px; background: #EDF1F5; color: var(--text); font-size: 14px; }
   .acts button.p { background: var(--acc); color: #fff; }
   .acts button:disabled { opacity: .45; }
+  #depB { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+  #depB[hidden], #depP[hidden] { display: none; }
+  #depB b { color: var(--text); font-size: 14px; } #depB .acts { grid-template-columns: 1fr 1fr; }
   #msg { font-size: 13px; color: var(--dim); min-height: 18px; }
   #msg.bad { color: var(--bad); } #msg.warn { color: var(--warn); }
   .empty2 { padding: 24px 10px; text-align: center; color: var(--dim); font-size: 14px; background: #fff; border: 1px dashed var(--line); border-radius: 6px; }
@@ -75,12 +78,15 @@
     <div id="strip"></div>
     <div class="opt">Kèm: <button id="oNhac" class="on">Nhạc nền của từng đoạn</button><button id="oGiong">Chỉ giọng</button>
       <span id="oLechW">· Bù trễ giọng <select id="oLech"></select></span></div>
-    <div class="opt"><button id="oDep">Làm đẹp giọng</button><button id="oDepMo" aria-label="Chỉnh chi tiết Làm đẹp giọng" aria-expanded="false" aria-controls="depP">⚙</button>
-      <span id="depP" class="opt" hidden>Chỉnh cao độ <select id="depCao"><option value="khong">Không</option><option value="nhe">Nhẹ</option><option value="vua">Vừa</option><option value="ro">Rõ (kiểu Auto-Tune)</option></select>
-      · Vang <select id="depVang"><option value="khong">Không</option><option value="nhe">Nhẹ</option><option value="nhieu">Nhiều</option></select></span></div>
     <div id="lechTong" class="hint" style="color:var(--warn)" hidden></div>
     <div id="msg"></div>
     <div class="acts"><button id="xoaHet">Xoá hết</button><button id="ngheThu">▶ Nghe thử</button><button class="p" id="xuat">Lưu & tải xuống</button></div>
+    <div id="depB" hidden>
+      <div class="opt"><b>Bước tiếp: Làm đẹp giọng</b><button id="oDepMo" aria-label="Chỉnh chi tiết Làm đẹp giọng" aria-expanded="false" aria-controls="depP">⚙</button>
+        <span id="depP" class="opt" hidden>Chỉnh cao độ <select id="depCao"><option value="khong">Không</option><option value="nhe">Nhẹ</option><option value="vua">Vừa</option><option value="ro">Rõ (kiểu Auto-Tune)</option></select>
+        · Vang <select id="depVang"><option value="khong">Không</option><option value="nhe">Nhẹ</option><option value="nhieu">Nhiều</option></select></span></div>
+      <div class="acts"><button id="ngheDep">▶ Nghe bản làm đẹp</button><button class="p" id="xuatDep">Lưu bản làm đẹp</button></div>
+    </div>
   </div>
 </div>
 <script>
@@ -93,6 +99,7 @@ const q = new URLSearchParams(location.search);
 const dai = s => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
 const FADE = 0.05;   // mờ dần 50 ms ở mỗi chỗ nối để không nghe tiếng "tách"
 let files = [], songs = [], items = [], seq = [], loc = 'all', kemNhac = true, suaRec = null;
+const daLuu = {};   // bản ghép đã lưu ở lần mở trang này: thuong (bản thường), dep (bản làm đẹp)
 const songOf = id => songs.find(s => s.id === id);
 // Một ô = một đoạn của một file: { key, f (bản ghi), a, b (giây trong file), cau, kq, song }
 function tachFile(r) {
@@ -121,7 +128,7 @@ async function nap() {
       seq.push(it.key);
     }
     kemNhac = !!suaRec.ghep.kemNhac;
-    dep.bat = !!suaRec.ghep.dep; Object.assign(dep, suaRec.ghep.dep || {}); veDep();
+    daLuu[suaRec.ghep.dep ? 'dep' : 'thuong'] = suaRec; Object.assign(dep, suaRec.ghep.dep || {}); veDep();
   } else {
     let ids = []; try { ids = JSON.parse(sessionStorage.getItem('hh.ghep.chon') || '[]'); } catch (_) {}
     for (const id of ids) { const r = files.find(x => x.id === id); if (r) items.push(...tachFile(r)); }
@@ -130,7 +137,7 @@ async function nap() {
   }
   // file tải lên chưa biết độ dài: đọc từ file
   for (const it of items) if (!it.b) { try { const b = await giaiMa(it.f); it.b = b.duration; } catch (_) {} }
-  veLoc(); veGrid(); veSeq(); veOpt();
+  veLoc(); veGrid(); veSeq(); veOpt(); hienDep(!!suaRec);
   if (!items.length) $('grid').innerHTML = `<div class="empty2" style="grid-column:1/-1">Kho chưa có bản thu hay file ghi âm nào để ghép.<br>Vào <a href="./">Thu âm</a> để thu, hoặc tải file ghi âm lên <a href="./luyen-bai.html">Kho bài</a>.</div>`;
 }
 function veLoc() {
@@ -185,7 +192,7 @@ function veSeq() {
     : '<span class="empty">Chưa chọn đoạn nào.</span>';
   const tong = tongDai(seq.map(k => items.find(x => x.key === k)).filter(Boolean));
   $('seqH').textContent = `Bản ghép · ${seq.length} đoạn`; $('seqLen').textContent = seq.length ? 'dài ' + dai(tong) : '';
-  $('ngheThu').disabled = $('xuat').disabled = !seq.length;
+  $('ngheThu').disabled = $('xuat').disabled = !seq.length; hienDep(false);
   // Cùng một bài mà lẫn nhiều tông thì nghe như đổi giọng giữa chừng: báo rõ câu nào ở tông nào
   const theo = new Map();   // bài -> tông -> các câu
   for (const k of seq) { const it = items.find(x => x.key === k); if (!it || !it.song || it.f.nhacTu == null) continue; const m = theo.get(it.song.id) || new Map(); theo.set(it.song.id, m); const n = it.f.tong || 0; if (!m.has(n)) m.set(n, new Set()); m.get(n).add(it.cau != null ? it.cau + 1 : 'cả file'); }
@@ -214,13 +221,13 @@ $('oLech').onchange = () => Kho.ls.set('hh.ghep.lech', +$('oLech').value);
 $('oLech').title = 'Tai nghe và mic làm giọng trong bản thu trễ hơn nhạc một chút. Nghe thử thấy giọng chậm hơn nhạc thì chọn số âm (kéo giọng lên sớm hơn).';
 function veOpt() { $('oNhac').classList.toggle('on', kemNhac); $('oGiong').classList.toggle('on', !kemNhac); $('oLechW').hidden = !kemNhac; }
 $('oNhac').onclick = () => { kemNhac = true; veOpt(); }; $('oGiong').onclick = () => { kemNhac = false; veOpt(); };
-// Làm đẹp giọng: chỉ áp vào bản ghép lúc trộn, bản thu gốc giữ nguyên
-const dep = Object.assign({ bat: false, cao: 'vua', vang: 'nhe' }, Kho.ls.get('hh.ghep.dep', {}));
-function veDep() { $('oDep').classList.toggle('on', dep.bat); $('oDep').setAttribute('aria-pressed', dep.bat); $('depCao').value = dep.cao; $('depVang').value = dep.vang; }
-const doiDep = o => { Object.assign(dep, o); Kho.ls.set('hh.ghep.dep', dep); veDep(); };
-$('oDep').onclick = () => { doiDep({ bat: !dep.bat }); say(dep.bat ? 'Đã bật Làm đẹp giọng. Bản thu gốc vẫn giữ nguyên.' : ''); };
+// Làm đẹp giọng: bước sau khi đã ghép xong (nghe thử hoặc lưu), bản thu gốc giữ nguyên. Đổi các đoạn thì phải ghép lại mới hiện.
+const dep = Object.assign({ cao: 'vua', vang: 'nhe' }, Kho.ls.get('hh.ghep.dep', {}));
+function hienDep(co) { $('depB').hidden = !co || !seq.length; }
+function veDep() { $('depCao').value = dep.cao; $('depVang').value = dep.vang; }
+const doiDep = o => { Object.assign(dep, o); Kho.ls.set('hh.ghep.dep', dep); };
 $('oDepMo').onclick = () => { const mo = $('depP').hidden; $('depP').hidden = !mo; $('oDepMo').setAttribute('aria-expanded', mo); };
-$('depCao').onchange = () => doiDep({ cao: $('depCao').value, bat: true }); $('depVang').onchange = () => doiDep({ vang: $('depVang').value, bat: true });
+$('depCao').onchange = () => doiDep({ cao: $('depCao').value }); $('depVang').onchange = () => doiDep({ vang: $('depVang').value });
 veDep();
 // Trả về các đoạn giọng đã làm đẹp (cùng độ dài đoạn gốc) và số đo cao độ trước khi chỉnh
 const caoCache = new Map();
@@ -254,11 +261,11 @@ let ac = null; const AC = () => ac || (ac = new (window.AudioContext || window.w
 const giaiCache = new Map();
 function giaiMa(r) { const k = 'f' + r.id; if (!giaiCache.has(k)) giaiCache.set(k, r.data.slice(0).byteLength ? AC().decodeAudioData(r.data.slice(0)) : Promise.reject(new Error('file rỗng'))); return giaiCache.get(k); }
 function giaiNhac(s, tong) { const k = 's' + s.id + '|' + tong; if (!giaiCache.has(k)) giaiCache.set(k, DoiTong.lay(s, 'nhac', tong, p => say(`Đang đổi nhạc nền sang ${Kho.tenTong(tong)}… ${Math.round(p * 100)} %`)).then(b => b.arrayBuffer()).then(b => AC().decodeAudioData(b))); return giaiCache.get(k); }
-async function tron() {
+async function tron(lam) {   // lam: có làm đẹp giọng không
   const ds = seq.map(k => items.find(x => x.key === k)).filter(Boolean); if (!ds.length) return null;
   say('Đang đọc các file…');
   const SR = 44100, tong = tongDai(ds), lech = +$('oLech').value / 1000;
-  const off = new OfflineAudioContext(2, Math.ceil(tong * SR) + (dep.bat && dep.vang !== 'khong' ? 1.2 * SR : SR / 10), SR);
+  const off = new OfflineAudioContext(2, Math.ceil(tong * SR) + (lam && dep.vang !== 'khong' ? 1.2 * SR : SR / 10), SR);
   // Giọng từng đoạn: bù trễ (lấy sớm hơn/muộn hơn trong bản thu cho khớp nhạc) rồi đo độ to để cân cho đều nhau
   const gs = [];
   for (const it of ds) {
@@ -267,7 +274,7 @@ async function tron() {
     const lay = (t, dai) => { const x = new Float32Array(Math.round(dai * vb.sampleRate)), i0 = Math.round((va + t) * vb.sampleRate); for (let c = 0; c < vb.numberOfChannels; c++) { const y = vb.getChannelData(c); for (let i = 0; i < x.length && i0 + i < y.length; i++) x[i] += y[i0 + i] / vb.numberOfChannels; } return x; };
     gs.push({ vb, va, lay });
   }
-  const lamDepRoi = dep.bat ? await lamDep(ds, gs) : null;
+  const lamDepRoi = lam ? await lamDep(ds, gs) : null;
   if (lamDepRoi) gs.forEach((g, i) => {
     const x = lamDepRoi.ra[i], sr = g.vb.sampleRate, vb = off.createBuffer(1, x.length, sr); vb.copyToChannel(x, 0);
     gs[i] = { vb, va: 0, lay: (t, dai) => { const y = new Float32Array(Math.round(dai * sr)), i0 = Math.round(t * sr); y.set(x.subarray(i0, i0 + y.length)); return y; } };
@@ -313,37 +320,44 @@ async function tron() {
   return { buf, ds, tong, dep: lamDepRoi ? { cao: dep.cao, vang: dep.vang } : null, ghiDep };
 }
 let phat = null, dangTron = false;
-$('ngheThu').onclick = async () => {
-  if (phat) { phat.stop(); phat = null; $('ngheThu').textContent = '▶ Nghe thử'; return; }
+const NUT = { ngheThu: '▶ Nghe thử', ngheDep: '▶ Nghe bản làm đẹp' };
+const veNut = () => { for (const id in NUT) $(id).textContent = phat && phat.nut === id ? '■ Dừng' : NUT[id]; };
+async function nghe(nut) {
+  if (phat) { const cu = phat; phat = null; cu.stop(); MotTieng.xong('ghep'); veNut(); if (cu.nut === nut) return; }
   if (dangTron) return; dangTron = true;   // bấm nhiều lần trong lúc trộn thì chỉ phát một bản
   try {
-    const r = await tron(); if (!r) return;
-    const c = AC(); await c.resume(); const n = phat = c.createBufferSource(); n.buffer = r.buf; n.connect(c.destination);
+    const doan = seq.join(), r = await tron(nut === 'ngheDep'); if (!r) return;
+    const c = AC(); await c.resume(); const n = phat = c.createBufferSource(); n.nut = nut; n.buffer = r.buf; n.connect(c.destination);
     MotTieng.phat('ghep', () => phat && phat.stop());
-    n.onended = () => { if (phat !== n) return; phat = null; MotTieng.xong('ghep'); $('ngheThu').textContent = '▶ Nghe thử'; }; phat.start(); $('ngheThu').textContent = '■ Dừng';
+    n.onended = () => { if (phat !== n) return; phat = null; MotTieng.xong('ghep'); veNut(); }; n.start(); veNut();
+    if (doan === seq.join()) hienDep(true);
   } catch (e) { say('Không trộn được: ' + (e.message || e), 'bad'); log('Lỗi trộn: ' + e.message); }
   finally { dangTron = false; }
-};
-$('xuat').onclick = async () => {
-  $('xuat').disabled = true;
+}
+$('ngheThu').onclick = () => nghe('ngheThu'); $('ngheDep').onclick = () => nghe('ngheDep');
+async function luu(lam) {
+  $('xuat').disabled = $('xuatDep').disabled = true;
   try {
-    const r = await tron(); if (!r) return;
+    const doan = seq.join(), r = await tron(lam); if (!r) return;
     const blob = Kho.wav(r.buf), bais = [...new Set(r.ds.map(it => it.f.bai).filter(Boolean))], motBai = bais.length === 1 && r.ds.every(it => it.f.bai === bais[0]) ? bais[0] : null;
     const s = motBai ? songOf(motBai) : null, d = new Date();
-    if (suaRec && !!(suaRec.ghep && suaRec.ghep.dep) !== !!r.dep) suaRec = null;   // bản làm đẹp và bản thường là hai file riêng, không ghi đè nhau
-    const rec = Object.assign(suaRec || { id: Date.now() }, {
+    // Bản thường và bản làm đẹp là hai file riêng, không ghi đè nhau
+    const loai = lam ? 'dep' : 'thuong', cu = daLuu[loai], goc = lam && daLuu.thuong && daLuu.thuong.ten;
+    const rec = Object.assign(cu || { id: Date.now() }, {
       loai: 'ghep', type: 'audio/wav', data: await blob.arrayBuffer(), dur: +r.tong.toFixed(1), bai: motBai || undefined,
-      ten: (suaRec && suaRec.ten) || `${s ? s.title.replace(/[\\/:*?"<>|]+/g, '_') + ' - ' : ''}ghep ${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}${r.dep ? ' - lam dep' : ''}.wav`,
+      ten: (cu && cu.ten) || (goc ? goc.replace(/\.wav$/i, '') + ' - lam dep.wav' : '') || `${s ? s.title.replace(/[\\/:*?"<>|]+/g, '_') + ' - ' : ''}ghep ${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}h${String(d.getMinutes()).padStart(2, '0')}${r.dep ? ' - lam dep' : ''}.wav`,
       ghep: { doan: r.ds.map(it => ({ f: it.f.id, a: +it.a.toFixed(3), b: +it.b.toFixed(3), cau: it.cau })), kemNhac, lech: +$('oLech').value, dep: r.dep || undefined }
     });
-    if (!suaRec) delete rec.thuMuc;   // tự vào <bài>/Bản ghép hoặc Ghép chung
-    await Kho.luu(rec); suaRec = rec; Kho.xinGiuLau();
+    if (!cu) delete rec.thuMuc;   // tự vào <bài>/Bản ghép hoặc Ghép chung
+    await Kho.luu(rec); daLuu[loai] = rec; Kho.xinGiuLau();
     await Kho.taiXuong(rec.ten, blob); await Kho.daTai([rec]);
     say(`Đã lưu vào Kho bài › ${Kho.tenThuMuc(Kho.thuMuc(rec), songs)} và tải xuống (${(blob.size / 1048576).toFixed(1).replace('.', ',')} MB, WAV). ${r.ghiDep}`.trim());
-    log(`Ghép ${r.ds.length} đoạn, ${r.tong.toFixed(1)} s, kèm nhạc: ${kemNhac}`);
+    if (doan === seq.join()) hienDep(true);
+    log(`Ghép ${r.ds.length} đoạn, ${r.tong.toFixed(1)} s, kèm nhạc: ${kemNhac}, làm đẹp: ${lam ? dep.cao + '/' + dep.vang : 'không'}`);
   } catch (e) { say('Không lưu được: ' + (e.message || e), 'bad'); }
-  finally { $('xuat').disabled = !seq.length; }
-};
+  finally { $('xuat').disabled = !seq.length; $('xuatDep').disabled = false; }
+}
+$('xuat').onclick = () => luu(false); $('xuatDep').onclick = () => luu(true);
 // Nghe một ô
 let oEl = null, oT = 0;
 function ngheO(it) {
