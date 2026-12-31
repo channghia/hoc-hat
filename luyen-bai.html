@@ -410,7 +410,7 @@ function veGoc() {
     .concat(tm.map(x => ({ key: 'tm:' + x.id, ten: x.ten, t: Kho.lanDung('tm:' + x.id) || x.t, sub: `thư mục của bạn · ${dem('tm:' + x.id)} file` })));
   const az = Kho.ls.get('hh.kho.az', false);
   ds.sort((a, c) => az ? a.ten.localeCompare(c.ten, 'vi') : c.t - a.t);
-  return `<div class="kbar"><button class="p" data-k="them">+ Thêm bài</button><button data-k="up">⬆ Tải file lên</button><button data-k="tm">+ Thư mục</button></div>
+  return `<div class="kbar">${DT && 'webkitdirectory' in $('impDir') ? '<button class="p" data-k="laydir" style="flex-basis:100%">Lấy bài từ thư mục đã liên kết trên Mac</button>' : ''}<button class="p" data-k="them">+ Thêm bài</button><button data-k="up">⬆ Tải file lên</button><button data-k="tm">+ Thư mục</button></div>
     <div class="ksec">Kho bài · ${khoSongs.length} bài, ${khoFiles.length} file <button data-k="az">${az ? 'Xếp: A → Z' : 'Xếp: mới dùng gần nhất'}</button></div>
     <div class="klist">${Kho.CO_DINH.map(([k, t, sub]) => rowDir(k, 'f', t, `${sub} · ${dem(k)} file`)).join('')}${ds.map(d => rowDir(d.key, 'f', d.ten, d.sub)).join('')}</div>
     ${!khoSongs.length ? `<div class="knote">Chưa có bài nào. Bấm <b>+ Thêm bài</b>: ${DT ? 'chọn file nhạc rồi dán lời, hoặc nhập bài xuất từ máy tính.' : 'chọn file nhạc hoặc dán link YouTube, app tự tách giọng ca sĩ, chép lời, dò cao độ và tạo thư mục cho bài.'}</div>` : ''}
@@ -495,9 +495,9 @@ $('khoNoi').onclick = async e => {
   if (k === 'them') openSheet(`<div style="font-weight:700;font-size:17px">Thêm bài vào Kho</div><div class="menu">
       ${DT ? '<button data-a="themtay">Thêm nhạc và lời<small>Chọn file nhạc trong điện thoại rồi dán lời. Lời có sẵn mốc thời gian (LRC) thì không cần căn câu.</small></button>' : `<button data-a="themfile">Chọn file nhạc (dán lời trước nếu có)<small>Mở màn Thêm bài: dán lời để app tự căn thời điểm từng câu, rồi chọn file mp3, m4a, video… App tự tách giọng ca sĩ, dò cao độ và tạo thư mục cho bài.</small></button>
       <button data-a="themyt">Tìm trên YouTube hoặc dán link<small>Cần trình trợ giúp chạy trên máy tính (cài một lần). Chọn bài là app tải và tách luôn.</small></button>`}
-      ${DT && 'webkitdirectory' in $('impDir') ? '<button data-a="nhapdir">Lấy bài từ thư mục iCloud Drive<small>Chọn thư mục “Cho iPhone” trong thư mục đã liên kết với Kho trên Mac. App lấy các bài mới hoặc đã đổi.</small></button>' : ''}
       <button data-a="nhap">Nhập bài từ file .hochat<small>File xuất từ máy khác (ví dụ chuyển từ máy tính sang iPhone).${DT ? ' Bài tách trên máy tính có đủ nhạc nền và đường cao độ ca sĩ.' : ''}</small></button>
     </div><button class="ghost" data-a="close">Đóng</button>`);
+  else if (k === 'laydir') $('impDir').click();
   else if (k === 'up') { $('upFile').value = ''; $('upFile').click(); }
   else if (k === 'tm') { const t2 = prompt('Tên thư mục mới:'); if (t2 && Kho.taoThuMuc(t2)) showLib(); }
   else if (k === 'az') { Kho.ls.set('hh.kho.az', !Kho.ls.get('hh.kho.az', false)); veKho(); }
@@ -584,7 +584,7 @@ async function tamPut(k, v) { const d = await tamDb(); return new Promise((ok, n
 function veNoiMay() {
   if (!CO_MAY) return '<div class="knote">Muốn Kho tự sao ra một thư mục trên máy tính: mở app bằng Chrome hoặc Edge trên máy tính (Safari, Firefox và điện thoại chưa hỗ trợ). Ở đây hãy dùng nút ⬇ hoặc “Tải cả thư mục (.zip)”.</div>';
   const lan = Kho.ls.get('hh.may.lan', 0);
-  return `<div class="ksec">Thư mục trên máy</div><div class="klist"><div class="krow" style="cursor:default"><div class="ic">💻</div><div class="nm">${mayTen ? 'Đã liên kết: ' + esc(mayTen) : 'Chưa liên kết'}<small>${mayTen ? (lan ? 'Đồng bộ lần cuối ' + ngay(lan) : 'Chưa đồng bộ') + '. Bản thu mới được chép ra máy mỗi lần mở Kho; file bạn bỏ vào thư mục “Tải lên” trên máy sẽ được nhập vào Kho.' : 'Chọn một thư mục trên máy: app chép toàn bộ Kho ra đó (giữ đúng cây thư mục) và đọc file bạn bỏ vào thư mục “Tải lên”. Dữ liệu an toàn hơn vì không chỉ nằm trong trình duyệt. Chọn thư mục trong iCloud Drive thì iPhone lấy được bài từ thư mục con “Cho iPhone”.'}</small></div></div>
+  return `<div class="ksec">Thư mục trên máy</div><div class="klist"><div class="krow" style="cursor:default"><div class="ic">💻</div><div class="nm">${mayTen ? 'Đã liên kết: ' + esc(mayTen) : 'Chưa liên kết'}<small>${mayTen ? (lan ? 'Đồng bộ lần cuối ' + ngay(lan) : 'Chưa đồng bộ') + '. Bản thu mới được chép ra máy mỗi lần mở Kho; file bạn bỏ vào thư mục “Tải lên” trên máy sẽ được nhập vào Kho.' : 'Chọn một thư mục trên máy: app chép toàn bộ Kho ra đó (giữ đúng cây thư mục) và đọc file bạn bỏ vào thư mục “Tải lên”. Dữ liệu an toàn hơn vì không chỉ nằm trong trình duyệt. Chọn thư mục trong iCloud Drive thì trên iPhone chỉ cần chọn đúng thư mục đó là lấy được bài.'}</small></div></div>
     <div class="kmore" style="padding:0 10px 10px">${mayTen ? '<button data-may="dongbo">Đồng bộ ngay</button><button data-may="doi">Đổi thư mục</button><button class="del" data-may="bo">Bỏ liên kết</button>' : '<button data-may="chon">🔗 Liên kết thư mục trên máy</button>'}</div></div><div class="knote" id="mayMsg"></div>`;
 }
 async function quyen(dir, hoi) {
@@ -914,7 +914,6 @@ $('panel').onclick = async e => {
   else if (a === 'themfile') { location.href = './tach-bai.html'; }
   else if (a === 'themyt') { location.href = './tach-bai.html?youtube=1'; }
   else if (a === 'themtay') { $('sheet').hidden = true; moThemTay(); }
-  else if (a === 'nhapdir') { $('sheet').hidden = true; $('impDir').click(); }
   else if (a === 'nhap') { $('sheet').hidden = true; $('impFile').click(); }
   else if (a === 'chuyen') chuyen(b.dataset.tm);
   else if (a === 'chuyenmoi') { const t = prompt('Tên thư mục mới:'); const tm = t && Kho.taoThuMuc(t); if (tm) chuyen('tm:' + tm.id); }
@@ -1095,7 +1094,7 @@ async function nhapNhieu(fs) {
 $('impFile').onchange = () => { const fs = [...$('impFile').files]; $('impFile').value = ''; if (fs.length) nhapNhieu(fs); };
 $('impDir').onchange = () => {
   const fs = [...$('impDir').files].filter(f => /\.hochat$/i.test(f.name)); $('impDir').value = '';
-  if (fs.length) nhapNhieu(fs); else openSheet('<div style="font-weight:700;font-size:17px">Không thấy bài nào</div><div class="note">Thư mục này không có file .hochat. Hãy chọn thư mục “Cho iPhone” nằm trong thư mục đã liên kết trên Mac.</div><button class="ghost" data-a="close">Đóng</button>');
+  if (fs.length) nhapNhieu(fs); else openSheet('<div style="font-weight:700;font-size:17px">Không thấy bài nào</div><div class="note">Thư mục này không có file .hochat. Hãy chọn đúng thư mục đã liên kết với Kho trên Mac. Nếu vừa liên kết, mở Kho trên Mac một lần để app ghi bài ra.</div><button class="ghost" data-a="close">Đóng</button>');
 };
 // Thêm bài từ file nhạc: chọn file là sang trang Tách bài và tự chạy hết (tách giọng, dò cao độ, chép lời, lưu vào Kho, mở Thu âm).
 // File được gửi qua kho tạm 'hochat-tam' vì không truyền File qua link được.
