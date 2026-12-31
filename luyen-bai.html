@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#FFFFFF">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Kho bài · Học hát</title>
-<script src="lib/khoa-dien-thoai.js"></script><!-- khóa tạm trên điện thoại, xoá dòng này để gỡ -->
+<script src="lib/khoa-dien-thoai.js"></script><!-- đặt window.laDienThoai: trên điện thoại ẩn tách giọng, tự căn câu -->
 <style>
   :root { --bg:#14161a; --card:#1e2228; --line:#2e343d; --text:#e8eaed; --dim:#9aa3ad; --acc:#4fc3a1; --warn:#f0b354; --bad:#ef6b6b; color-scheme: dark; }
   * { box-sizing: border-box; min-width: 0; -webkit-tap-highlight-color: transparent; }
@@ -232,6 +232,10 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = t => t == null ? '' : Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
 const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>';
+const DT = !!window.laDienThoai;
+// iPhone/iPad: accept có audio/* có thể làm mờ file mp3, m4a, wav trong hộp chọn (bugs.webkit.org/show_bug.cgi?id=242110) nên bỏ lọc.
+const IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (IS_IOS) for (const id of ['mp3File', 'upFile', 'fFile', 'fVoc', 'vFile']) $(id).removeAttribute('accept');
 const VOICE = { vi: 'vi', zh: 'zh-CN', ja: 'ja', ko: 'ko', en: 'en' };
 
 /* ---------- Lưu trữ (IndexedDB) ---------- */
@@ -324,16 +328,30 @@ function moThemTay() { $('fFile').value = ''; $('fVoc').value = ''; $('fTitle').
 function show(id) { for (const v of document.querySelectorAll('.view')) v.hidden = v.id !== id; }
 $('addBack').onclick = () => showLib();
 $('fFile').onchange = () => { const f = $('fFile').files[0]; if (f && !$('fTitle').value) $('fTitle').value = f.name.replace(/\.[^.]+$/, ''); };
+// Chép hẳn file vào bộ nhớ (không giữ tham chiếu tới file gốc) và kiểm trình duyệt có đọc được không.
+const LOAI = { mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', wav: 'audio/wav', flac: 'audio/flac', ogg: 'audio/ogg', webm: 'audio/webm', mp4: 'video/mp4', mov: 'video/quicktime' };
+async function docNhac(f) {
+  const b = new File([await f.arrayBuffer()], f.name, { type: f.type || LOAI[(/\.([^.]+)$/.exec(f.name) || [])[1]?.toLowerCase()] || '' });
+  const u = URL.createObjectURL(b), a = new Audio();
+  const ok = await new Promise(xong => { a.onloadedmetadata = () => xong(true); a.onerror = () => xong(false); setTimeout(() => xong(true), 4000); a.preload = 'metadata'; a.src = u; a.load(); });
+  a.onerror = null; a.removeAttribute('src'); URL.revokeObjectURL(u);
+  if (!ok) throw new Error(`Không mở được "${f.name}". Hãy thử file mp3, m4a hoặc wav.`);
+  return b;
+}
 $('addSave').onclick = async () => {
   const f = $('fFile').files[0], { lines, times, pa } = parseLyrics($('fLyr').value);
   if (!f) return alertIn('add', 'Chọn file nhạc trước đã.');
   if (!lines.length) return alertIn('add', 'Dán lời bài hát vào ô Lời.');
   const tr = $('fTr').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
-  const song = { id: 's' + Date.now(), title: $('fTitle').value.trim() || f.name, lang: detectLang(lines.join('')), lines, times, pa, tr, audio: f, type: f.type, vocal: $('fVoc').files[0] || null, created: Date.now() };
   $('addSave').disabled = true; $('addSave').textContent = 'Đang lưu…';
-  try { await dbPut(song); openSong(song.id); }
-  catch (e) { alertIn('add', 'Không lưu được: ' + e.message); }
-  finally { $('addSave').disabled = false; $('addSave').textContent = 'Lưu bài'; }
+  let loi = null;
+  try {
+    const audio = await docNhac(f), fv = $('fVoc').files[0], vocal = fv ? await docNhac(fv) : null;
+    const song = { id: 's' + Date.now(), title: $('fTitle').value.trim() || f.name, lang: detectLang(lines.join('')), lines, times, pa, tr, audio, type: audio.type, vocal, created: Date.now() };
+    await dbPut(song); Kho.xinGiuLau(); openSong(song.id);
+  } catch (e) { loi = e; }
+  $('addSave').disabled = false; $('addSave').textContent = 'Lưu bài';
+  if (loi) alertIn('add', loi.message || 'Không lưu được, thử lại.');
 };
 function alertIn(view, msg) { const b = $('addSave'); const t = b.textContent; b.textContent = msg; b.style.background = 'var(--warn)'; setTimeout(() => { b.textContent = t; b.style.background = ''; }, 2200); }
 
@@ -394,7 +412,7 @@ function veGoc() {
   return `<div class="kbar"><button class="p" data-k="them">+ Thêm bài</button><button data-k="up">⬆ Tải file lên</button><button data-k="tm">+ Thư mục</button></div>
     <div class="ksec">Kho bài · ${khoSongs.length} bài, ${khoFiles.length} file <button data-k="az">${az ? 'Xếp: A → Z' : 'Xếp: mới dùng gần nhất'}</button></div>
     <div class="klist">${Kho.CO_DINH.map(([k, t, sub]) => rowDir(k, 'f', t, `${sub} · ${dem(k)} file`)).join('')}${ds.map(d => rowDir(d.key, 'f', d.ten, d.sub)).join('')}</div>
-    ${!khoSongs.length ? '<div class="knote">Chưa có bài nào. Bấm <b>+ Thêm bài</b>: chọn file nhạc hoặc dán link YouTube, app tự tách giọng ca sĩ, chép lời, dò cao độ và tạo thư mục cho bài.</div>' : ''}
+    ${!khoSongs.length ? `<div class="knote">Chưa có bài nào. Bấm <b>+ Thêm bài</b>: ${DT ? 'chọn file nhạc rồi dán lời, hoặc nhập bài xuất từ máy tính.' : 'chọn file nhạc hoặc dán link YouTube, app tự tách giọng ca sĩ, chép lời, dò cao độ và tạo thư mục cho bài.'}</div>` : ''}
     ${veNoiMay()}`;
 }
 function tomTatBai(s) {
@@ -410,13 +428,13 @@ function veBai(s) {
     <div class="ksec">Nguyên liệu</div>
     <div class="klist">
       ${dl('audio', '🎵', 'Bài gốc', 'file đã nạp', !!s.audio)}
-      ${s.nhacNen ? dl('nhacNen', '🎹', 'Nhạc nền (đã tách giọng)', 'dùng khi thu âm', true) : `<div class="krow"><div class="ic">🎹</div><div class="nm">Nhạc nền<small>chưa có: Thu âm đang phát bài gốc còn tiếng ca sĩ</small></div><button class="pl" data-k="tachgiong">Tách</button></div>`}
+      ${s.nhacNen ? dl('nhacNen', '🎹', 'Nhạc nền (đã tách giọng)', 'dùng khi thu âm', true) : `<div class="krow"><div class="ic">🎹</div><div class="nm">Nhạc nền<small>chưa có: Thu âm đang phát bài gốc còn tiếng ca sĩ</small></div>${DT ? '' : '<button class="pl" data-k="tachgiong">Tách</button>'}</div>`}
       ${dl('vocal', '🎤', 'Giọng ca sĩ (đã tách)', s.vocal ? (s.caoDo && s.caoDo.length ? 'có đường cao độ để so khi thu' : `<span id="cdSub">${cdTrangThai[s.id] || 'đang dò đường cao độ…'}</span>`) : 'chưa có', !!s.vocal)}
       <div class="krow" data-k="loi"><div class="ic">📝</div><div class="nm">Lời bài<small>${s.lines.length} câu · ${dc === s.lines.length ? 'đã căn theo nhạc' : `đã căn ${dc}/${s.lines.length} câu`}${(s.nghi || []).some(Boolean) ? ` · <b style="color:var(--warn)">${s.nghi.filter(Boolean).length} câu cần kiểm mốc</b>` : ''} · chạm để xem, sửa, căn câu</small></div><span class="gt">›</span></div>
     </div>
     <div class="ksec">Thư mục của bài</div>
     <div class="klist">${Kho.CON_BAI.map(([k, t]) => rowDir(`bai:${s.id}/${k}`, 'f', t, `${trongThuMuc(`bai:${s.id}/${k}`).length} file`)).join('')}</div>
-    <div class="kmore"><button data-k="tachgiong">Tách lại giọng ca sĩ và nhạc nền</button><button data-k="ganvoc">Gắn giọng ca sĩ tách sẵn</button><button data-k="xuat">Xuất bài (.hochat)</button><button data-k="doiten">Đổi tên</button><button class="del" data-k="xoabai">Xoá bài</button></div>`;
+    <div class="kmore">${DT ? '' : '<button data-k="tachgiong">Tách lại giọng ca sĩ và nhạc nền</button>'}<button data-k="ganvoc">Gắn giọng ca sĩ tách sẵn</button><button data-k="xuat">Xuất bài (.hochat)</button><button data-k="doiten">Đổi tên</button><button class="del" data-k="xoabai">Xoá bài</button></div>`;
 }
 function veFiles(tm, s) {
   const b = Kho.baiCuaThuMuc(tm), cd = Kho.CO_DINH.find(x => x[0] === tm), rieng = Kho.thuMucRieng().find(x => 'tm:' + x.id === tm);
@@ -474,9 +492,9 @@ $('khoNoi').onclick = async e => {
   if (g('[data-f]') && !g('button')) { const id = +g('[data-f]').dataset.f; chon.has(id) ? chon.delete(id) : chon.add(id); veKho(); return; }
   const k = g('[data-k]') && g('[data-k]').dataset.k; if (!k) return;
   if (k === 'them') openSheet(`<div style="font-weight:700;font-size:17px">Thêm bài vào Kho</div><div class="menu">
-      <button data-a="themfile">Chọn file nhạc (dán lời trước nếu có)<small>Mở màn Thêm bài: dán lời để app tự căn thời điểm từng câu, rồi chọn file mp3, m4a, video… App tự tách giọng ca sĩ, dò cao độ và tạo thư mục cho bài.</small></button>
-      <button data-a="themyt">Tìm trên YouTube hoặc dán link<small>Cần trình trợ giúp chạy trên máy tính (cài một lần). Chọn bài là app tải và tách luôn.</small></button>
-      <button data-a="nhap">Nhập bài từ file .hochat<small>File xuất từ máy khác (ví dụ chuyển từ máy tính sang iPhone).</small></button>
+      ${DT ? '<button data-a="themtay">Thêm nhạc và lời<small>Chọn file nhạc trong điện thoại rồi dán lời. Lời có sẵn mốc thời gian (LRC) thì không cần căn câu.</small></button>' : `<button data-a="themfile">Chọn file nhạc (dán lời trước nếu có)<small>Mở màn Thêm bài: dán lời để app tự căn thời điểm từng câu, rồi chọn file mp3, m4a, video… App tự tách giọng ca sĩ, dò cao độ và tạo thư mục cho bài.</small></button>
+      <button data-a="themyt">Tìm trên YouTube hoặc dán link<small>Cần trình trợ giúp chạy trên máy tính (cài một lần). Chọn bài là app tải và tách luôn.</small></button>`}
+      <button data-a="nhap">Nhập bài từ file .hochat<small>File xuất từ máy khác (ví dụ chuyển từ máy tính sang iPhone).${DT ? ' Bài tách trên máy tính có đủ nhạc nền và đường cao độ ca sĩ.' : ''}</small></button>
     </div><button class="ghost" data-a="close">Đóng</button>`);
   else if (k === 'up') { $('upFile').value = ''; $('upFile').click(); }
   else if (k === 'tm') { const t2 = prompt('Tên thư mục mới:'); if (t2 && Kho.taoThuMuc(t2)) showLib(); }
@@ -717,7 +735,7 @@ let onSegDone = null;
 /* ---------- Căn câu bằng tay ---------- */
 let syncK = 0;
 $('syncBtn').onclick = () => openSheet(`<div style="font-weight:700;font-size:17px">Căn câu</div><div class="menu">
-  <button data-a="tucan">Tự căn cả bài<small>Máy nghe ${S.vocal ? 'giọng ca sĩ đã tách' : 'bài gốc (tách giọng trước thì chính xác hơn)'} rồi tìm chỗ từng câu bắt đầu. Các mốc cũ sẽ bị thay.</small></button>
+  ${DT ? '' : `<button data-a="tucan">Tự căn cả bài<small>Máy nghe ${S.vocal ? 'giọng ca sĩ đã tách' : 'bài gốc (tách giọng trước thì chính xác hơn)'} rồi tìm chỗ từng câu bắt đầu. Các mốc cũ sẽ bị thay.</small></button>`}
   <button data-a="cantay">Căn tay cả bài<small>Nhạc chạy, ca sĩ vào câu nào thì bấm nút lớn đúng lúc đó. ${sel >= 0 ? `Bắt đầu từ câu ${sel + 1} đang chọn.` : 'Bắt đầu từ câu 1.'}</small></button>
   </div><div class="note">Chỉ một câu bị lệch: đóng bảng này, chạm vào câu đó rồi sửa ngay bên dưới.</div><button class="ghost" data-a="close">Đóng</button>`);
 function canTay() {
@@ -892,7 +910,7 @@ $('panel').onclick = async e => {
   else if (a === 'chuyenmoi') { const t = prompt('Tên thư mục mới:'); const tm = t && Kho.taoThuMuc(t); if (tm) chuyen('tm:' + tm.id); }
 };
 $('menuBtn').onclick = () => openSheet(`<div class="menu">
-  <button data-a="sep">Tách giọng ca sĩ và nhạc nền trên máy này<small>${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'Nên làm trên máy tính: điện thoại có thể rất chậm hoặc hết bộ nhớ. ' : ''}Lần đầu tải mô hình 172 MB, mỗi bài mất vài phút.</small></button>
+  ${DT ? '' : `<button data-a="sep">Tách giọng ca sĩ và nhạc nền trên máy này<small>${/iPhone|iPad|Android/.test(navigator.userAgent) ? 'Nên làm trên máy tính: điện thoại có thể rất chậm hoặc hết bộ nhớ. ' : ''}Lần đầu tải mô hình 172 MB, mỗi bài mất vài phút.</small></button>`}
   <button data-a="voc">${S.vocal ? 'Thay' : 'Gắn'} giọng ca sĩ đã tách riêng<small>File chỉ có giọng hát, không có nhạc. App dò lại đường cao độ ca sĩ từ file này.</small></button>
   ${S.vocal ? '<button data-a="vocdel">Bỏ giọng ca sĩ tách riêng</button>' : ''}
   <button data-a="export">Xuất bài thành file<small>Để chuyển sang iPhone qua AirDrop, Zalo hoặc iCloud Drive, rồi mở bằng Nhập bài.</small></button>
@@ -1039,7 +1057,7 @@ async function importSong(f) {
 }
 $('impFile').onchange = async () => {
   const f = $('impFile').files[0]; $('impFile').value = ''; if (!f) return;
-  try { const s = await importSong(f); showLib('bai:' + s.id); } catch (e) { alert(e.message); }
+  try { const s = await importSong(f); Kho.xinGiuLau(); showLib('bai:' + s.id); } catch (e) { alert(e.message); }
 };
 // Thêm bài từ file nhạc: chọn file là sang trang Tách bài và tự chạy hết (tách giọng, dò cao độ, chép lời, lưu vào Kho, mở Thu âm).
 // File được gửi qua kho tạm 'hochat-tam' vì không truyền File qua link được.
