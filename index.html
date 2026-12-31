@@ -191,7 +191,8 @@
     <div class="r" id="sessRow" hidden><span>Kiểu âm thanh iPhone</span><select id="sess"><option value="auto">Tự động (mặc định)</option><option value="play-and-record">Kiểu cuộc gọi</option></select></div>
     <div class="r"><span>Lọc tiếng vọng</span><label><input type="checkbox" id="aec">Bật</label><span class="small">Bớt tiếng loa lọt vào mic, nhưng có thể làm giọng trong tai nghe và bản thu bị ngắt quãng.</span></div>
     <div class="r"><span>Bộ đệm</span><select id="bufSel"><option value="bal">Cân bằng (mặc định, không ngắt)</option><option value="min">Thấp nhất (nhanh hơn, có thể ngắt quãng)</option></select></div>
-    <div class="r"><span>Nhạc nền</span><input id="musicFile" type="file" accept="audio/*"></div>
+    <div class="r"><span>Nhạc nền</span><input id="musicFile" type="file" accept="audio/*,video/*,.m4a,.mp3,.wav,.webm,.ogg,.flac,.aac,.mp4,.mov"></div>
+    <div class="small" id="musicInfo" role="status" hidden></div>
     <div class="r"><span>Mức nhạc</span><input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.6"></div>
     <div class="r"><span>Gửi kết quả</span><button class="b" id="copyBtn">Sao chép nhật ký</button><span id="copyInfo" class="small"></span></div>
     <p class="small" style="margin:2px 0 0">Phòng thu ghi đúng tiếng mic, không lọc gì. Nên dùng tai nghe có mic (USB hoặc có dây); tai nghe Bluetooth trễ nhiều. Có tai nghe hoặc mic rời là luôn nghe được giọng mình như phòng thu thật; chỉ có loa và mic của máy thì không phát giọng ra để tránh hú. Nếu máy không nhận ra tai nghe của bạn, bấm "Tôi đang đeo tai nghe". Trên iPhone: mở bằng Safari, gạt tắt nút im lặng.</p>
@@ -947,7 +948,19 @@ loadRecs();
 unlock(); start(savedMic());
 
 // Nhạc nền
-$('musicFile').onchange = e => { const f = e.target.files[0]; if (!f) return; napBai({ nhacNen: f }); $('songName').textContent = f.name; say('Đã chọn nhạc: ' + f.name); };
+// iPhone/iPad: accept="audio/*" bị WebKit hiểu thành video nên file mp3, m4a, wav bị mờ, không chọn được
+// (bugs.webkit.org/show_bug.cgi?id=242110). Bỏ lọc để chọn được mọi file; file không phải nhạc thì báo ở sự kiện error bên dưới.
+if (IS_IOS) $('musicFile').removeAttribute('accept');
+let nhacChon = null;   // file nhạc nền vừa chọn tay: { ten, url }
+function baoNhac(t, loi) { const o = $('musicInfo'); o.hidden = false; o.textContent = t; o.style.color = loi ? 'var(--bad, #c0392b)' : ''; say(t, loi ? 'bad' : undefined); }
+$('musicFile').onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  mu.pause(); napBai({ nhacNen: f });
+  nhacChon = { ten: f.name, url: mu.src };
+  $('songName').textContent = f.name;
+  log('Chọn nhạc nền: ' + f.name + ' (' + (f.type || 'không rõ loại') + ', ' + (f.size / 1024).toFixed(0) + ' KB)');
+  baoNhac('Đã nhận: ' + f.name + '. Bấm Xong rồi bấm nút Nhạc để nghe.');
+};
 $('musicBtn').onclick = () => {
   if (kTongCho()) return;
   unlock(); build();
@@ -960,6 +973,12 @@ $('musicBtn').onclick = () => {
 };
 mu.onplay = () => $('musicBtn').classList.add('on');
 mu.addEventListener('error', () => log('Nhạc: file lỗi ' + (mu.error ? mu.error.code + ' ' + (mu.error.message || '') : '')));
+mu.addEventListener('error', () => {
+  if (!nhacChon || mu.src !== nhacChon.url) return;
+  $('musicBtn').disabled = true; $('musicFile').value = ''; $('songName').textContent = 'Thu tự do (không theo bài)';
+  baoNhac('Không mở được "' + nhacChon.ten + '": file không phải nhạc hoặc trình duyệt không đọc được loại này. Hãy thử file mp3, m4a hoặc wav.', true);
+  nhacChon = null;
+});
 mu.addEventListener('stalled', () => log('Nhạc: đứng chờ dữ liệu ở ' + mu.currentTime.toFixed(2) + ' s'));
 mu.onpause = mu.onended = () => $('musicBtn').classList.remove('on');
 $('musicVol').oninput = e => { if (musicGain) musicGain.gain.value = +e.target.value; };
