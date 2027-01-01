@@ -31,6 +31,7 @@
   .row.phu { justify-content: center; gap: 4px 14px; flex-wrap: wrap; }
   .row.phu a, .row.phu button { background: transparent; color: var(--dim); font-size: 13px; font-weight: 500; min-height: 34px; padding: 0 4px; text-decoration: underline; border: 0; }
   /* Thêm bài */
+  #danLoi { font: inherit; font-size: 16px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
   #add .f { display: flex; flex-direction: column; gap: 4px; }
   #add label { font-size: 14px; color: var(--dim); }
   #add input, #add textarea { font: inherit; font-size: 16px; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px; width: 100%; }
@@ -110,6 +111,7 @@
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
 <script src="lib/kho.js"></script>
+<script src="lib/nhom-file.js"></script>
 <style>
   /* Kho bài dạng thư mục */
   #lib { overflow-y: auto; }
@@ -418,7 +420,7 @@ function veGoc() {
 }
 function tomTatBai(s) {
   const n = khoFiles.filter(r => r.bai === s.id), thu = n.filter(r => r.loai !== 'tai' && r.loai !== 'ghep').length, gh = n.filter(r => r.loai === 'ghep').length;
-  const thieu = [!(s.times || []).some(t => t != null) && 'lời chưa căn câu', s.nghi && s.nghi.some(Boolean) && s.nghi.filter(Boolean).length + ' câu cần kiểm mốc', !s.nhacNen && 'chưa tách nhạc nền', !(s.caoDo && s.caoDo.length) && 'chưa có cao độ ca sĩ'].filter(Boolean);
+  const thieu = [!s.lines.length ? 'chưa có lời' : !(s.times || []).some(t => t != null) && 'lời chưa căn câu', s.nghi && s.nghi.some(Boolean) && s.nghi.filter(Boolean).length + ' câu cần kiểm mốc', !s.nhacNen && 'chưa tách nhạc nền', !(s.caoDo && s.caoDo.length) && 'chưa có cao độ ca sĩ'].filter(Boolean);
   return (thieu.length ? 'thiếu: ' + thieu.join(', ') : 'nguyên liệu đủ') + ` · ${thu} bản thu${gh ? ' · ' + gh + ' bản ghép' : ''}`;
 }
 function veBai(s) {
@@ -431,7 +433,7 @@ function veBai(s) {
       ${dl('audio', '🎵', 'Bài gốc', 'file đã nạp', !!s.audio)}
       ${s.nhacNen ? dl('nhacNen', '🎹', 'Nhạc nền (đã tách giọng)', 'dùng khi thu âm', true) : `<div class="krow"><div class="ic">🎹</div><div class="nm">Nhạc nền<small>chưa có: Thu âm đang phát bài gốc còn tiếng ca sĩ</small></div>${DT ? '' : '<button class="pl" data-k="tachgiong">Tách</button>'}</div>`}
       ${dl('vocal', '🎤', 'Giọng ca sĩ (đã tách)', s.vocal ? (s.caoDo && s.caoDo.length ? 'có đường cao độ để so khi thu' : `<span id="cdSub">${cdTrangThai[s.id] || 'đang dò đường cao độ…'}</span>`) : 'chưa có', !!s.vocal)}
-      <div class="krow" data-k="loi"><div class="ic">📝</div><div class="nm">Lời bài<small>${s.lines.length} câu · ${dc === s.lines.length ? 'đã căn theo nhạc' : `đã căn ${dc}/${s.lines.length} câu`}${(s.nghi || []).some(Boolean) ? ` · <b style="color:var(--warn)">${s.nghi.filter(Boolean).length} câu cần kiểm mốc</b>` : ''} · chạm để xem, sửa, căn câu</small></div><span class="gt">›</span></div>
+      <div class="krow" data-k="loi"><div class="ic">📝</div><div class="nm">Lời bài<small>${!s.lines.length ? 'chưa có lời · chạm để dán lời' : `${s.lines.length} câu · ${dc === s.lines.length ? 'đã căn theo nhạc' : `đã căn ${dc}/${s.lines.length} câu`}${(s.nghi || []).some(Boolean) ? ` · <b style="color:var(--warn)">${s.nghi.filter(Boolean).length} câu cần kiểm mốc</b>` : ''} · chạm để xem, sửa, căn câu`}</small></div><span class="gt">›</span></div>
     </div>
     <div class="ksec">Thư mục của bài</div>
     <div class="klist">${Kho.CON_BAI.map(([k, t]) => rowDir(`bai:${s.id}/${k}`, 'f', t, `${trongThuMuc(`bai:${s.id}/${k}`).length} file`)).join('')}</div>
@@ -495,7 +497,7 @@ $('khoNoi').onclick = async e => {
   if (k === 'them') openSheet(`<div style="font-weight:700;font-size:17px">Thêm bài vào Kho</div><div class="menu">
       ${DT ? '<button data-a="themtay">Thêm nhạc và lời<small>Chọn file nhạc trong điện thoại rồi dán lời. Lời có sẵn mốc thời gian (LRC) thì không cần căn câu.</small></button>' : `<button data-a="themfile">Chọn file nhạc (dán lời trước nếu có)<small>Mở màn Thêm bài: dán lời để app tự căn thời điểm từng câu, rồi chọn file mp3, m4a, video… App tự tách giọng ca sĩ, dò cao độ và tạo thư mục cho bài.</small></button>
       <button data-a="themyt">Tìm trên YouTube hoặc dán link<small>Cần trình trợ giúp chạy trên máy tính (cài một lần). Chọn bài là app tải và tách luôn.</small></button>`}
-      <button data-a="nhap">Nhập bài từ file .hochat<small>File xuất từ máy khác (ví dụ chuyển từ máy tính sang iPhone).${DT ? ' Bài tách trên máy tính có đủ nhạc nền và đường cao độ ca sĩ.' : ''}</small></button>
+      <button data-a="nhap">Nhập nhiều file cùng lúc<small>Chọn file nhạc kèm file lời (.lrc, .txt) cùng tên, hoặc file .hochat xuất từ máy khác.</small></button>
     </div><button class="ghost" data-a="close">Đóng</button>`);
   else if (k === 'up') { $('upFile').value = ''; $('upFile').click(); }
   else if (k === 'tm') { const t2 = prompt('Tên thư mục mới:'); if (t2 && Kho.taoThuMuc(t2)) showLib(); }
@@ -585,7 +587,7 @@ async function tamPut(k, v) { const d = await tamDb(); return new Promise((ok, n
 function veNoiMay() {
   if (!CO_MAY && !CHON_LAI) return '<div class="knote">Muốn Kho tự sao ra một thư mục trên máy tính: mở app bằng Chrome hoặc Edge trên máy tính (Safari, Firefox và điện thoại chưa hỗ trợ). Ở đây hãy dùng nút ⬇ hoặc “Tải cả thư mục (.zip)”.</div>';
   const lan = Kho.ls.get('hh.may.lan', 0);
-  return `<div class="ksec">Thư mục trên máy</div><div class="klist"><div class="krow" style="cursor:default"><div class="ic">💻</div><div class="nm">${mayTen ? 'Đã liên kết: ' + esc(mayTen) : 'Chưa liên kết'}<small>${CHON_LAI ? (mayTen ? (lan ? 'Đồng bộ lần cuối ' + ngay(lan) + '. ' : '') + 'Có bài mới thì bấm “Đồng bộ ngay” rồi chọn lại thư mục này.' : 'Chọn đúng thư mục đã liên kết với Kho trên máy tính (ví dụ trong iCloud Drive): app lấy hết bài trong đó vào Kho.') : mayTen ? (lan ? 'Đồng bộ lần cuối ' + ngay(lan) : 'Chưa đồng bộ') + '. Bản thu mới được chép ra máy mỗi lần mở Kho; file bạn bỏ vào thư mục “Tải lên” trên máy sẽ được nhập vào Kho.' : 'Chọn một thư mục trên máy: app chép toàn bộ Kho ra đó (giữ đúng cây thư mục) và đọc file bạn bỏ vào thư mục “Tải lên”. Dữ liệu an toàn hơn vì không chỉ nằm trong trình duyệt. Chọn thư mục trong iCloud Drive thì trên iPhone chỉ cần chọn đúng thư mục đó là lấy được bài.'}</small></div></div>
+  return `<div class="ksec">Thư mục trên máy</div><div class="klist"><div class="krow" style="cursor:default"><div class="ic">💻</div><div class="nm">${mayTen ? 'Đã liên kết: ' + esc(mayTen) : 'Chưa liên kết'}<small>${CHON_LAI ? (mayTen ? (lan ? 'Đồng bộ lần cuối ' + ngay(lan) + '. ' : '') + 'Có bài mới thì bấm “Đồng bộ ngay” rồi chọn lại thư mục này.' : 'Chọn thư mục có nhạc và lời (ví dụ trong iCloud Drive): app tự ghép thành bài và đưa vào Kho. Đặt tên file lời (.lrc, .txt) trùng tên file nhạc.') : mayTen ? (lan ? 'Đồng bộ lần cuối ' + ngay(lan) : 'Chưa đồng bộ') + '. Bản thu mới được chép ra máy mỗi lần mở Kho; file bạn bỏ vào thư mục “Tải lên” trên máy sẽ được nhập vào Kho.' : 'Chọn một thư mục trên máy: app chép toàn bộ Kho ra đó (giữ đúng cây thư mục) và đọc file bạn bỏ vào thư mục “Tải lên”. Dữ liệu an toàn hơn vì không chỉ nằm trong trình duyệt. Chọn thư mục trong iCloud Drive thì trên iPhone chỉ cần chọn đúng thư mục đó là lấy được bài.'}</small></div></div>
     <div class="kmore" style="padding:0 10px 10px">${mayTen ? '<button data-may="dongbo">Đồng bộ ngay</button><button data-may="doi">Đổi thư mục</button><button class="del" data-may="bo">Bỏ liên kết</button>' : '<button data-may="chon">🔗 Liên kết thư mục trên máy</button>'}</div></div><div class="knote" id="mayMsg"></div>`;
 }
 async function quyen(dir, hoi) {
@@ -668,9 +670,18 @@ async function openSong(id) {
   if (S.lang === 'ja' && !kuro) { renderLines(); hint('Đang tải từ điển tiếng Nhật (17 MB, chỉ lần đầu)…'); loadKuromoji().then(() => { renderLines(); hint(''); }).catch(() => hint('Không tải được từ điển tiếng Nhật.', 1)); }
   else renderLines();
   updateUI();
-  if (!S.times.some(t => t != null)) hint('Bài này chưa có mốc thời gian. Bấm "Căn câu" ở góc trên.', 1);
+  if (S.lines.length && !S.times.some(t => t != null)) hint('Bài này chưa có mốc thời gian. Bấm "Căn câu" ở góc trên.', 1);
 }
 function renderLines() {
+  $('syncBtn').hidden = !S.lines.length;
+  if (!S.lines.length) {
+    $('lines').innerHTML = '<div style="display:flex;flex-direction:column;gap:6px"><label class="dim">Bài này chưa có lời. Dán lời vào đây, mỗi câu một dòng (lời có mốc thời gian dạng LRC cũng được).</label><textarea id="danLoi" rows="10"></textarea></div><button class="primary" id="luuLoi" style="width:100%;margin-top:10px">Lưu lời</button>';
+    $('luuLoi').onclick = async () => {
+      const { lines, times, pa } = parseLyrics($('danLoi').value); if (!lines.length) return hint('Dán lời vào ô trên trước đã.', 1);
+      Object.assign(S, { lines, times, pa, tr: [], nghi: null, lang: detectLang(lines.join('')) }); await dbPut(S); openSong(S.id);
+    };
+    return;
+  }
   $('lines').innerHTML = S.lines.map((l, i) => `<div class="ln${S.times[i] == null ? ' notime' : ''}${S.nghi && S.nghi[i] ? ' nghi' : ''}${i === sel ? ' sel' : ''} ${S.lang}" data-i="${i}">
     <span class="tm">${S.best && S.best[i] != null ? `<b style="color:${col(S.best[i])}">${S.best[i]}</b> · ` : ''}${fmt(S.times[i])}</span>
     <div class="tks" lang="${VOICE[S.lang]}">${tokens(S.lang, l).map(t => `<span class="tk${t.pn ? ' pn' : ''}">${S.lang === 'ja' ? `<span class="f">${esc(t.f || '')}</span>` : ''}<span class="s">${esc(t.s)}</span><span class="p">${esc(t.p || '')}</span></span>`).join('')}</div>
@@ -1077,8 +1088,29 @@ async function luuGoi({ f, meta, o }, cu) {
   while (!cu && khoSongs.some(x => x.id === song.id)) song.id = 's' + (+song.id.slice(1) + 1);
   await dbPut(song); if (!cu) khoSongs.push(song); return song;
 }
-// Nhập một hay nhiều file .hochat (chọn lẻ hoặc cả thư mục). Bài đã có và giống hệt thì bỏ qua; khác thì hỏi một lần rồi cập nhật.
-async function nhapNhieu(fs, tuThuMuc) {
+// File rời (nhạc, lời) đã ghép thành bài bằng lib/nhom-file.js: đọc lời, tìm bài đã có để không tạo trùng.
+async function docLoi(f) { if (!f) return ''; const b = new Uint8Array(await f.arrayBuffer()); return new TextDecoder(b[0] === 0xFF && b[1] === 0xFE ? 'utf-16le' : b[0] === 0xFE && b[1] === 0xFF ? 'utf-16be' : 'utf-8').decode(b); }
+const cungTen = (a, b) => sachTen(a.normalize('NFC')).toLowerCase() === sachTen(b.normalize('NFC')).toLowerCase();
+async function docRoi(b) {
+  const chu = await docLoi(b.loi), cu = khoSongs.find(x => x.khoaRoi === b.khoa && cungTen(x.tenRoi || x.title, b.ten)) || khoSongs.find(x => cungTen(x.title, b.ten));
+  const co = (f, x) => !f || (x && x.size === f.size), { lines } = parseLyrics(chu);
+  const giong = cu && co(b.audio, cu.audio) && co(b.nhacNen, cu.nhacNen) && co(b.vocal, cu.vocal) && (!lines.length || (cu.loiRoi != null ? cu.loiRoi === chu : JSON.stringify(cu.lines) === JSON.stringify(lines)));
+  return { b, chu, cu, giong };
+}
+async function luuRoi({ b, chu }, cu) {
+  const { lines, times, pa } = parseLyrics(chu), moi = { khoaRoi: b.khoa, tenRoi: b.ten };
+  for (const k of ['audio', 'nhacNen', 'vocal']) if (b[k] && !(cu && cu[k] && cu[k].size === b[k].size)) { moi[k] = await docNhac(b[k]); if (k === 'audio') moi.type = moi[k].type; if (k === 'vocal') moi.caoDo = null; }
+  if (lines.length && !(cu && cu.loiRoi === chu)) Object.assign(moi, { lines, times, pa, tr: [], nghi: null, lang: detectLang(lines.join('')), loiRoi: chu });
+  const song = cu ? Object.assign(cu, moi) : { id: 's' + Date.now(), created: Date.now(), title: b.ten, lang: 'vi', lines: [], times: [], pa: [], tr: [], nhacNen: null, vocal: null, caoDo: null, ...moi };
+  while (!cu && khoSongs.some(x => x.id === song.id)) song.id = 's' + (+song.id.slice(1) + 1);
+  await dbPut(song); if (!cu) khoSongs.push(song); return song;
+}
+// Nhập nhạc + lời rời và file .hochat (chọn lẻ hoặc cả thư mục). Bài đã có và giống hệt thì bỏ qua; khác thì hỏi một lần rồi cập nhật.
+async function nhapNhieu(tat, tuThuMuc) {
+  let fs = tat.filter(f => /\.hochat$/i.test(f.name));
+  const roi = nhomFile(tat.filter(f => !/\.hochat$/i.test(f.name)).map(f => ({ path: f.webkitRelativePath || f.name, f })));
+  // Bài đã có file gói thì dùng file gói (đủ mốc câu và đường cao độ), bỏ bản rời cùng tên
+  roi.bai = roi.bai.filter(b => !fs.some(f => { const t = f.name.normalize('NFC').replace(/\.hochat$/i, ''); return cungTen(t, b.ten) || cungTen(t.replace(/ \d{5}$/, ''), b.ten); }));
   const moi = [], sua = [], loi = []; let trung = 0, cuoi = null;
   const bao = t => openSheet(`<div style="font-weight:700;font-size:17px">Nhập bài</div>${t}`);
   bao('<div class="note">Đang đọc file…</div>');
@@ -1086,18 +1118,20 @@ async function nhapNhieu(fs, tuThuMuc) {
   // Đổi tên bài trên Mac thì thư mục còn cả file tên cũ: mỗi bài chỉ lấy file mới nhất
   const daCo = new Set(); fs = fs.slice().sort((a, b) => b.lastModified - a.lastModified);
   for (const f of fs) try { const g = await docGoi(f), cu = baiCu(g.meta); if (g.meta.goc) { if (daCo.has(g.meta.goc)) continue; daCo.add(g.meta.goc); } if (!cu) moi.push(g); else if (giongHet(cu, g.meta)) { trung++; cuoi = cu; } else sua.push([g, cu]); } catch (e) { loi.push(f.name + ': ' + (e.message || e)); }
+  for (const b of roi.bai) try { const g = await docRoi(b); if (!g.cu) moi.push(g); else if (g.giong) { trung++; cuoi = g.cu; } else sua.push([g, g.cu]); } catch (e) { loi.push(b.ten + ': không đọc được file. Nếu file còn nằm trên iCloud, mở app Tệp, chạm để tải về rồi thử lại.'); }
   const lam = moi.map(g => [g, null]);
   if (sua.length && confirm(`${sua.length} bài đã có trong Kho nhưng khác bản trong file: ${sua.map(x => x[1].title).join(', ')}.\n\nCập nhật theo file? Lời và mốc câu đã sửa ở máy này của các bài đó sẽ bị thay. Bản thu vẫn giữ nguyên.`)) lam.push(...sua);
-  let them = 0, capNhat = 0;
-  for (const [g, cu] of lam) try { cuoi = await luuGoi(g, cu); cu ? capNhat++ : them++; } catch (e) { loi.push(g.meta.title + ': ' + (e.message || e)); }
+  let them = 0, capNhat = 0; const thieuLoi = [];
+  for (const [g, cu] of lam) try { cuoi = await (g.b ? luuRoi : luuGoi)(g, cu); cu ? capNhat++ : them++; if (g.b && !cuoi.lines.length) thieuLoi.push(cuoi.title); } catch (e) { loi.push((g.b ? g.b.ten : g.meta.title) + ': ' + (e.message || e)); }
   if (tuThuMuc && !loi.length) Kho.ls.set('hh.may.lan', Date.now());
-  Kho.xinGiuLau(); $('sheet').hidden = true; await showLib(!tuThuMuc && fs.length === 1 && cuoi ? 'bai:' + cuoi.id : '');
-  if (tuThuMuc || fs.length > 1 || loi.length) bao(`<div class="note">${[them && `Thêm ${them} bài.`, capNhat && `Cập nhật ${capNhat} bài.`, trung && `${trung} bài đã có sẵn.`].filter(Boolean).join(' ') || 'Chưa nhập được bài nào.'}</div>${loi.map(t => `<div class="note">${esc(t)}</div>`).join('')}<button class="ghost" data-a="close">Đóng</button>`);
+  Kho.xinGiuLau(); $('sheet').hidden = true; await showLib(!tuThuMuc && fs.length + roi.bai.length === 1 && cuoi ? 'bai:' + cuoi.id : '');
+  if (tuThuMuc || fs.length + roi.bai.length !== 1 || loi.length) bao(`<div class="note">${[them && `Thêm ${them} bài.`, capNhat && `Cập nhật ${capNhat} bài.`, trung && `${trung} bài đã có sẵn.`].filter(Boolean).join(' ') || 'Chưa nhập được bài nào.'}</div>${thieuLoi.length ? `<div class="note">Chưa có lời: ${esc(thieuLoi.join(', '))}. Mở bài › Lời bài để dán lời.</div>` : ''}${roi.thua.length ? `<div class="note">Chưa biết ghép vào bài nào: ${esc(roi.thua.join(', '))}. Đặt tên file lời trùng tên file nhạc rồi lấy lại.</div>` : ''}${loi.map(t => `<div class="note">${esc(t)}</div>`).join('')}<button class="ghost" data-a="close">Đóng</button>`);
 }
 $('impFile').onchange = () => { const fs = [...$('impFile').files]; $('impFile').value = ''; if (fs.length) nhapNhieu(fs); };
 $('impDir').onchange = () => {
-  const het = [...$('impDir').files], fs = het.filter(f => /\.hochat$/i.test(f.name)); $('impDir').value = '';
-  if (fs.length) { mayTen = (het[0].webkitRelativePath || '').split('/')[0] || 'thư mục đã chọn'; Kho.ls.set('hh.may.ten', mayTen); nhapNhieu(fs, true); } else openSheet('<div style="font-weight:700;font-size:17px">Không thấy bài nào</div><div class="note">Thư mục này không có file .hochat. Hãy chọn đúng thư mục đã liên kết với Kho trên Mac. Nếu vừa liên kết, mở Kho trên Mac một lần để app ghi bài ra.</div><button class="ghost" data-a="close">Đóng</button>');
+  const het = [...$('impDir').files]; $('impDir').value = '';
+  if (het.some(f => /\.hochat$/i.test(f.name)) || nhomFile(het.map(f => ({ path: f.webkitRelativePath || f.name, f }))).bai.length) { mayTen = (het[0].webkitRelativePath || '').split('/')[0] || 'thư mục đã chọn'; Kho.ls.set('hh.may.ten', mayTen); nhapNhieu(het, true); }
+  else openSheet('<div style="font-weight:700;font-size:17px">Không thấy bài nào</div><div class="note">Thư mục này không có file nhạc nào (mp3, m4a, wav…). Hãy chọn thư mục có nhạc và lời.</div><button class="ghost" data-a="close">Đóng</button>');
 };
 // Thêm bài từ file nhạc: chọn file là sang trang Tách bài và tự chạy hết (tách giọng, dò cao độ, chép lời, lưu vào Kho, mở Thu âm).
 // File được gửi qua kho tạm 'hochat-tam' vì không truyền File qua link được.
