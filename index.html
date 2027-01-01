@@ -86,7 +86,7 @@
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
-<script src="lib/loi-mic.js?v=7"></script>
+<script src="lib/loi-mic.js?v=8"></script>
 <script src="lib/hai-tai.js"></script>
 <script src="lib/kho.js?v=2"></script>
 <script src="lib/doi-tong.js"></script>
@@ -356,7 +356,7 @@ function confirmed() { try { return JSON.parse(localStorage.getItem('hh.tainghe'
 // iPhone: bật nghe giọng theo yêu cầu, nhưng đo lại trước; tiếng đang ra loa thì không bật, kẻo hú.
 async function batMonIos() {
   for (let i = 0; i < 60 && dangMo; i++) await nghi(100);
-  taiNgheMoi(); epDo = true; await noiLai(); if (!stream) return false;
+  epDo = true; await noiLai(); if (!stream) return false;
   if (window.tiengOk) { try { localStorage.setItem('hh.tainghe', JSON.stringify([...new Set([...confirmed(), curMic])])); } catch (_) {} hasExt = lastExt = true; if (!monitoring) setMonitoring(true); say('Đang nghe giọng. Mic: ' + curTen() + '.'); return true; }
   if (!window.tuyenLech) say('iPhone đang phát ra loa ngoài nên chưa bật nghe giọng, để tránh hú. Rút tai nghe ra cắm lại rồi thử lại.', 'warn'); return false;
 }
@@ -393,9 +393,9 @@ if (IS_IOS) { const b = new Float32Array(2048); let to = 0; setInterval(() => {
 // Tắt mic, kéo đường tiếng sang tai nghe rồi mở lại mic. Gọi thẳng trong cú chạm thì chắc chắn được phép phát.
 async function noiLai() {
   if (stream) stream.getTracks().forEach(t => { t.onended = t.onmute = t.onunmute = null; t.stop(); });
-  dangMo++;
-  try { if (!await keoTuyen()) log('Chưa được phát đoạn im lặng (cần cú chạm)'); } finally { dangMo--; }
-  await start();
+  taiNgheMoi(); window.trongCham = true; dangMo++;
+  try { if (!await keoTuyen()) log('iPhone chưa cho phát tiếng để nối tai nghe'); } finally { dangMo--; }
+  try { await start(); } finally { window.trongCham = false; }
 }
 // iOS ngắt hẳn mic (chuyển app rồi quay lại): tự mở lại khi trang đang hiện.
 function moLaiSauNgat(tr) {
@@ -485,6 +485,7 @@ navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.m
   clearTimeout(devTimer);
   devTimer = setTimeout(async function xet() {
     if (dangMo) { devTimer = setTimeout(xet, 700); return; }   // đang mở mic: danh sách đổi là do chính app
+    if (IS_IOS && ((rec && rec.state === 'recording') || kNghe || kMoDang || micHeld || !mu.paused || !pb.paused)) { devTimer = setTimeout(xet, 1500); return; }   // tai nghe chập chờn giữa lúc thu: xong câu mới nối lại
     const sig = sigOf(await navigator.mediaDevices.enumerateDevices());
     if (sig === devSig) return; devSig = sig;
     if (!ready || (rec && rec.state === 'recording')) return;
@@ -884,6 +885,11 @@ $('songPick').onclick = async () => {
   if (s === null) return;
   if (s === '') { if (kS || BAI.id) location.href = './'; else { mu.pause(); napBai({}); $('musicBtn').disabled = !mu.src; } return; }
   if (kS && kS.id === s.id) return;
+  // iPhone: tải lại trang là mất đường tai nghe và phải chạm lại (nhật ký 1/1/2027 21:06:36), nên đang thu tự do thì nạp bài ngay tại chỗ.
+  if (IS_IOS && !kS && !BAI.id && !(rec && rec.state === 'recording')) {
+    pb.pause(); mu.pause(); lyrK = -2; log('Nạp bài tại chỗ, không tải lại trang');
+    history.replaceState(null, '', './?bai=' + encodeURIComponent(s.id)); await napTuKho(s.id); return;
+  }
   location.href = './?bai=' + encodeURIComponent(s.id);
 };
 async function napTuKho(id) {
