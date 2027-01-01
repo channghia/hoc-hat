@@ -86,7 +86,7 @@
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
-<script src="lib/loi-mic.js?v=9"></script>
+<script src="lib/loi-mic.js?v=10"></script>
 <script src="lib/hai-tai.js"></script>
 <script src="lib/kho.js?v=2"></script>
 <script src="lib/doi-tong.js"></script>
@@ -161,7 +161,7 @@
     <div id="hdrR"><button class="icon" id="recsBtn" aria-label="Bản thu đã lưu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span id="recCount"></span></button>
     <button class="icon" id="gear" aria-label="Cài đặt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.4" fill="#1e2228"/><circle cx="15" cy="17" r="2.4" fill="#1e2228"/></svg></button></div>
   </header>
-  <nav id="khung"></nav><script src="lib/mot-tieng.js?v=2"></script><script src="lib/khung.js?v=2"></script><script src="lib/luot-xem.js" defer></script>
+  <nav id="khung"></nav><script src="lib/mot-tieng.js?v=2"></script><script src="lib/khung.js?v=3"></script><script src="lib/luot-xem.js" defer></script>
 
   <div id="io">
     <label><span>Thu</span><select id="devices" disabled aria-label="Nguồn thu"><option>Mặc định</option></select></label>
@@ -363,7 +363,7 @@ async function batMonIos() {
 }
 // Mở mic trên iPhone. Chưa có cú chạm thì chỉ mở mic và chờ; trong cú chạm thì nối theo cách đã nhớ, chưa có thì thử lần lượt.
 async function moIos(c) {
-  tuyenLech = false; canHoi = null; tiengOk = null;
+  tuyenLech = false; canHoi = null; tiengOk = null; treMs = null;
   const nho = cachNho(), cu = stream, dung = trongCham || daNoi || vuaNgheLai, keo = !vuaNgheLai; vuaNgheLai = false;
   let s = null, tai = await coTaiNghe();
   if (!tai || !dung) { s = await moMicTaiNghe(c); ctx.resume().catch(() => {}); for (let i = 0; i < 12 && ctx.state !== 'running'; i++) await nghi(50); await nghi(300); tai = await coTaiNghe(); }
@@ -392,11 +392,14 @@ async function moIos(c) {
   // Số đo nhỏ cũng có thể vì tiếng bị câm hẳn, nên lần đầu luôn hỏi người dùng nghe ở đâu. Đã nhớ rồi thì tin số đo.
   cachDang = k.i; ganRa(k.ra); tiengOk = daNoi = k.ok && !!nho;
   if (!tiengOk && !(await coTaiNghe())) { log('Tai nghe không còn trong danh sách, chờ nó hiện lại'); ganRa(ctx.destination); return k.s; }
-  if (!tiengOk) { canHoi = k; if (nho) hangThu = CACH_NOI.map((_, i) => i).filter(i => i !== k.i); } else { idCach = k.i; thuTay = false; }
+  if (!tiengOk) { canHoi = k; if (nho) hangThu = CACH_NOI.map((_, i) => i).filter(i => i !== k.i); } else { idCach = k.i; thuTay = false; await chonNhanh(k); }
   return k.s;
 }
 let hangThu = [], daHet = false;   // daHet: đã thử hết mà không được, thôi không tự thử cả loạt nữa
-let idCach = null, thuTay = false, raDang = null;
+let idCach = null, thuTay = false, raDang = null, treMs = null;   // treMs: độ trễ đo được, từ lúc app phát tới lúc mic thu lại (ms)
+const chuTre = () => treMs == null ? '' : ` Trễ khoảng ${treMs} ms.`;
+// Đường ra đã chắc là tai nghe: đo độ trễ và đổi sang đường nhanh hơn nếu tiếng vẫn ở tai nghe.
+async function chonNhanh(k) { say('Đang đo độ trễ, chờ vài giây…'); await duongNhanh(k, ctx); treMs = k.tre; ganRa(k.ra); }
 function ganRa(n) { raDang = n; if (outBus) { outBus.disconnect(); outBus.connect(n); } }
 // Tai người dùng quyết định: phát ba tiếng tít rồi hỏi nghe ở đâu, không phải tai nghe thì thử cách nối kế tiếp.
 async function hoiTai() {
@@ -405,7 +408,7 @@ async function hoiTai() {
     if (canHoi !== k) return;
     say(`App vừa phát 3 tiếng tít (cách ${k.i + 1}). Bạn nghe ở đâu?`, 'warn'); const m = $('msg');
     const nut = (t, f) => { const b = document.createElement('button'); b.textContent = t; b.style.margin = '6px 6px 0 0'; b.onclick = f; m.appendChild(b); };
-    nut('Tai nghe', () => { if (canHoi !== k) return; canHoi = null; thuTay = false; idCach = k.i; log(`Người dùng: cách ${k.i + 1} nghe ở TAI NGHE (đo ${k.muc == null ? '?' : k.muc.toFixed(0)} dB)`); nhoCach(k.i, k.muc); tiengOk = daNoi = true; hasExt = lastExt = true; setMonitoring(true); fillOutputs(); status = ['Đang nghe giọng qua tai nghe. App đã nhớ cách nối này. Mic: ' + curTen() + '.']; say(...status); });
+    nut('Tai nghe', async () => { if (canHoi !== k) return; canHoi = null; thuTay = false; idCach = k.i; log(`Người dùng: cách ${k.i + 1} nghe ở TAI NGHE (đo ${k.muc == null ? '?' : k.muc.toFixed(0)} dB)`); nhoCach(k.i, k.muc); tiengOk = daNoi = true; const luong = stream; dangMo++; try { await chonNhanh(k); } finally { dangMo--; } if (stream !== luong) return; hasExt = lastExt = true; setMonitoring(true); fillOutputs(); status = ['Đang nghe giọng qua tai nghe. App đã nhớ cách nối này. Mic: ' + curTen() + '.' + chuTre()]; say(...status); });
     const sai = o => () => { if (canHoi !== k) return; canHoi = null; log(`Người dùng: cách ${k.i + 1} nghe ở ${o}`); keTiep(); };
     nut('Loa iPhone', sai('LOA IPHONE')); nut('Không nghe thấy', sai('KHÔNG NGHE THẤY'));
     nut('Phát lại', async () => { await titHoi(ctx, k.ra); });
@@ -523,7 +526,7 @@ async function moMicTrang(deviceId, lan) {
     else if (bt) say('Đang dùng tai nghe Bluetooth: trễ cao, nên dùng tai nghe có dây hoặc USB.', 'bad');
     else if (!hasExt) askHeadset();
     else if (aecOn()) { status = ['Lọc tiếng vọng đang bật: tiếng hát nhỏ hoặc để mic xa có thể bị cắt lúc có lúc không. Tắt trong Cài đặt nếu bị.', 'warn']; say(...status); }
-    else { status = [IS_IOS && /iphone|ipad/i.test(tr.label) ? 'Đang nghe giọng qua tai nghe. Mic đang dùng là của iPhone.' : 'Mic: ' + (tr.label || 'mặc định') + ' · đang nghe giọng qua tai nghe.']; say(...status); }
+    else { status = [IS_IOS && /iphone|ipad/i.test(tr.label) ? 'Đang nghe giọng qua tai nghe. Mic đang dùng là của iPhone.' + chuTre() : 'Mic: ' + (tr.label || 'mặc định') + ' · đang nghe giọng qua tai nghe.' + chuTre()]; say(...status); }
     if (ctx.state !== 'running') onCtxState();
     const st = tr.getSettings ? tr.getSettings() : {};
     log(`Mic "${tr.label}" · ${JSON.stringify({ sampleRate: st.sampleRate, echoCancellation: st.echoCancellation, noiseSuppression: st.noiseSuppression, autoGainControl: st.autoGainControl })} · ctx ${ctx.sampleRate} Hz · base ${((ctx.baseLatency || 0) * 1000).toFixed(1)} ms · out ${((ctx.outputLatency || 0) * 1000).toFixed(1)} ms`);
@@ -1035,6 +1038,8 @@ function batThu() {
   const nhacTat = BAI.id && +$('musicVol').value < 0.02;
   rec.start(1000); recT0 = performance.now();
   recMusicAt = mu.src && !mu.paused ? +kGiayNhac().toFixed(3) : null; recRate = mu.playbackRate || 1; recTong = kS ? kTong : 0;
+  // Người hát nghe nhạc trễ rồi giọng lại vào mic trễ: cả vòng đó đo được thì bù, để bản thu khớp nhạc và chấm nhịp không bị tính oan.
+  if (recMusicAt != null && treMs > 0) { recMusicAt = +(recMusicAt - treMs / 1000 * recRate).toFixed(3); log(`Bù độ trễ ${treMs} ms cho bản thu`); }
   if (kPhien && kPhien.cau != null && !kPhien.tiep) $('kCauBtn').classList.add('rec'), $('kCauBtn').querySelector('span').textContent = 'Dừng';
   else $('recBtn').classList.add('rec'), $('recBtn').querySelector('span').textContent = 'Dừng';
   say((kPhien && kPhien.cau != null ? `${kPhien.tiep || kNgheTruoc ? 'Tới lượt bạn: ' : ''}Đang thu câu ${kPhien.cau + 1}…${kPhien.lap ? ' Hết câu app tự thu lần tiếp theo, bấm Dừng để thôi.' : ''}` : 'Đang thu…')
