@@ -119,6 +119,7 @@
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
+<script src="lib/hai-tai.js"></script>
 <script src="lib/kho.js"></script>
 <script src="lib/khau-hinh.js"></script>
 </head>
@@ -532,7 +533,7 @@ function yin(buf, sr) {
   return sr / (tau + (den ? (a - c) / (2 * den) : 0));
 }
 
-let micSrc;
+let micSrc, thuRa = null;
 let ac, stream, an, rec, recChunks, recURL, frames, raf, recog, heard, recogErr, testing = null, stopTimer;
 
 async function startTest(i, p = null) {
@@ -552,7 +553,7 @@ async function startTest(i, p = null) {
 
   frames = []; heard = null; recogErr = null; recChunks = [];
   if (recURL) { URL.revokeObjectURL(recURL); recURL = null; }
-  try { rec = new MediaRecorder(stream); rec.ondataavailable = e => e.data.size && recChunks.push(e.data); rec.start(); } catch { rec = null; }
+  try { if (thuRa) thuRa.bo(); thuRa = HaiTai.mic(ac, micSrc, stream); rec = new MediaRecorder(thuRa.luong()); rec.ondataavailable = e => e.data.size && recChunks.push(e.data); rec.start(); } catch { rec = null; }
   if (SR) {
     try {
       // continuous: đọc nhiều phần có ngắt (う · す) hay đọc lặp (つ つ つ) thì máy vẫn nghe hết, không dừng sau phần đầu
@@ -597,6 +598,7 @@ async function stopTest() {
   await Promise.all([recDone, recogDone]);
   // Tắt mic ngay sau khi chấm: khi mic còn mở, iPhone phát tiếng mẫu và bản thu ra loa trong thay vì loa ngoài.
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (thuRa) { thuRa.bo(); thuRa = null; }
   if (micSrc) { micSrc.disconnect(); micSrc = null; }
   if (recChunks.length) recURL = URL.createObjectURL(new Blob(recChunks, { type: rec.mimeType || 'audio/mp4' }));
   const res = await score(testing.item);

@@ -87,6 +87,7 @@
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js?v=3"></script>
+<script src="lib/hai-tai.js"></script>
 <script src="lib/kho.js"></script>
 <script src="lib/doi-tong.js"></script>
 <script src="cham-diem.js"></script>
@@ -310,7 +311,8 @@ function build() {
   try { const ps = ctx.createMediaElementSource($('playback')); ps.connect(pbAnalyser);
     // Bản thu phát ra cùng mức và cùng đường với giọng nghe trực tiếp, để so hai lần nghe cho công bằng
     // (to nhỏ khác nhau cũng làm tai cảm thấy cao độ khác).
-    pbGain = ctx.createGain(); pbGain.gain.value = +$('monVol').value; ps.connect(pbGain); pbGain.connect(soft); }
+    pbGain = ctx.createGain(); pbGain.gain.value = +$('monVol').value; const deu = HaiTai.nut(ctx, ps, 'hai'); deu.nghi(); $('playback').addEventListener('loadstart', deu.moi); $('playback').addEventListener('play', deu.do); $('playback').addEventListener('pause', deu.nghi);   // bản thu cũ chỉ có tiếng một bên: nghe lại vẫn đều hai tai
+    deu.ra.connect(pbGain); pbGain.connect(soft); }
   catch (e) { pbAnalyser = null; log('Nối bản thu vào bộ dò nốt lỗi: ' + e.message); }
   new ResizeObserver(sizeCanvas).observe($('graphBox')); sizeCanvas();
   requestAnimationFrame(tick);
@@ -374,7 +376,7 @@ function canhMic() {   // iOS đổi mic muộn hơn: mở lại, nhiều nhất
   }
   giuLuc.push(nay); log('iOS đổi mic giữa chừng, mở lại mic tai nghe'); start();
 }
-let lanMo = 0, dangMo = 0;
+let lanMo = 0, dangMo = 0, thuRa = null;
 async function start(deviceId) {
   dangMo++; try { await moMicTrang(deviceId, ++lanMo); } finally { dangMo--; }
 }
@@ -407,6 +409,7 @@ async function moMicTrang(deviceId, lan) {
     if (src) src.disconnect();
     src = ctx.createMediaStreamSource(stream);
     src.connect(analyser); src.connect(monGain);
+    if (thuRa) thuRa.bo(); thuRa = HaiTai.mic(ctx, src, stream);   // bản thu ra đều hai tai (lib/hai-tai.js)
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput' && d.deviceId !== 'communications');
     const cur = tr.getSettings ? tr.getSettings().deviceId : '';
     if (cur) { try { localStorage.setItem('hh.mic', cur); } catch (_) {} }
@@ -868,14 +871,15 @@ function batThu() {
   $('playback').pause();
   const mime = MediaRecorder.isTypeSupported ? (['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find(t => MediaRecorder.isTypeSupported(t)) || '') : '';
   chunks = []; trace = [];
-  try { rec = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream); }
+  const luong = thuRa ? thuRa.luong() : stream;
+  try { rec = mime ? new MediaRecorder(luong, { mimeType: mime }) : new MediaRecorder(luong); }
   catch (e) { say('Không thu âm được: ' + e.message, 'bad'); log('MediaRecorder lỗi: ' + e.message); return; }
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
     $('recBtn').classList.remove('rec'); $('recBtn').querySelector('span').textContent = kS ? (kNgheTruoc ? 'Nghe rồi hát liền' : 'Thu liền') : 'Thu âm';
     $('kCauBtn').classList.remove('rec'); kNutCau();
     const sec = ((performance.now() - recT0) / 1000).toFixed(1), size = chunks.reduce((a, c) => a + c.size, 0);
-    log(`Thu xong ${sec} s, ${(size / 1024).toFixed(0)} KB, ${rec.mimeType}`);
+    log(`Thu xong ${sec} s, ${(size / 1024).toFixed(0)} KB, ${rec.mimeType}${thuRa && thuRa.kieu ? ' · mic có tiếng ở: ' + ({ t: 'kênh trái', p: 'kênh phải', hai: 'cả hai kênh' })[thuRa.kieu] : ''}`);
     if (!chunks.length) { say('Không thu được gì, thử lại.', 'bad'); return; }
     const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/mp4' });
     $('playback').src = URL.createObjectURL(blob);
