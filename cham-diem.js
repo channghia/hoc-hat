@@ -195,6 +195,16 @@
     if (opts.tong) R.st = R.st.map(v => v + opts.tong);   // hát theo nhạc đã đổi tông (số nửa cung): dời nốt mẫu theo
     if (U.nVoiced < 15) return { error: 'Không nghe rõ giọng bạn. Hát to hơn hoặc gần micro hơn.' };
     if (R.nVoiced < 15) return { error: 'Đoạn nhạc mẫu của câu này gần như không có tiếng.' };
+    // k: tốc độ phát (hát ở 0,5× thì thời gian của bạn dài gấp đôi mẫu)
+    const k = opts.rate || 1;
+    // Hát cùng nhạc thì biết trước ca sĩ hát từ đâu tới đâu: chỉ so khoảng đó, nới mỗi đầu LE giây cho người vào sớm / muộn.
+    // Nếu không, tiếng nhạc loa ngoài lọt vào mic ở chỗ nghỉ cuối câu bị tính là giọng bạn, kéo lệch cả câu: người hát đúng cũng ra nhịp 0.
+    if (opts.offset != null) {
+      const LE = 0.5 * SR / HOP, o = opts.offset * SR / HOP, tu = Math.floor(o + R.first / k - LE), den = Math.ceil(o + R.last / k + LE), vi = [];
+      for (let i = Math.max(0, tu); i <= Math.min(U.n - 1, den); i++) if (U.voiced[i]) vi.push(i);
+      if (vi.length < 15) return { error: 'Không nghe rõ giọng bạn ở chỗ ca sĩ hát. Hát to hơn hoặc gần micro hơn.' };
+      U.first = vi[0]; U.last = vi[vi.length - 1];
+    }
     const pad = 5, a0 = Math.max(0, U.first - pad), a1 = Math.min(U.n - 1, U.last + pad), b0 = Math.max(0, R.first - pad), b1 = Math.min(R.n - 1, R.last + pad);
     // Bù khác biệt giọng (nam/nữ, trẻ/lớn): thử co giãn trục tần số của người học, lấy hệ số khớp nhất.
     // Tìm thô rồi tinh; opts.warp = 1 để tắt, hoặc một số cố định.
@@ -223,8 +233,7 @@
     }
     const pitch = pn > 10 ? Math.round(100 * ps / pn) : null;
     // Nhịp: độ lệch thời gian dọc đường DTW (ms), cộng lệch lúc vào câu nếu hát cùng nhạc
-    // k: tốc độ phát (hát ở 0,5× thì thời gian của bạn dài gấp đôi mẫu)
-    const k = opts.rate || 1, off = opts.offset != null ? opts.offset * SR / HOP : U.first - R.first / k;
+    const off = opts.offset != null ? opts.offset * SR / HOP : U.first - R.first / k;
     const toRef = i => (i - off) * k;
     let dev = 0; for (const [i, j] of fw.path) dev += Math.abs(toRef(i) - j); dev = dev / fw.path.length * 10;
     const rhythm = Math.round(100 * clamp(1 - (dev - 40) / 300));
@@ -248,7 +257,7 @@
     const diction = allHigh ? null : pd.length ? Math.round(Math.min(globalDiction, pd.reduce((s, p) => s + p.diction, 0) / pd.length)) : globalDiction;
     const parts = [[pitch, 0.45], [rhythm, 0.25], [diction, 0.30]].filter(p => p[0] != null);
     const total = Math.round(parts.reduce((s, p) => s + p[0] * p[1], 0) / parts.reduce((s, p) => s + p[1], 0));
-    return { total, pitch, rhythm, diction, warp, highCount: per.filter(p => p.high).length, devMs: Math.round(dev), startLag, per, user: U.st, curve: { ref: R.st, from: R.first, to: R.last, pairs: pitchPairs } };
+    return { total, ratio, pitch, rhythm, diction, warp, highCount: per.filter(p => p.high).length, devMs: Math.round(dev), startLag, per, user: U.st, curve: { ref: R.st, from: R.first, to: R.last, pairs: pitchPairs } };
   }
 
   // Nốt của ca sĩ cho từng chữ trong câu: chia đoạn có tiếng đều theo số chữ, lấy trung vị cao độ
