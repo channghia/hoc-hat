@@ -390,7 +390,7 @@ function timTaiNghe(tr) {
 }
 // iOS còn đổi về mic và loa của máy giữa chừng, có lúc không báo sự kiện nào: cứ vài giây, sau khi thu, khi nhạc dừng và
 // khi quay lại trang thì kiểm lại. Đang thu, đang phát hay đang chờ thu câu thì không đụng vào, kẻo ngắt tiếng giữa bài.
-const dangBan = () => !ready || !stream || dangMo || micHeld || document.hidden || window.tuyenLech || (rec && rec.state === 'recording') || kNghe || kMoDang || !mu.paused || !pb.paused;
+const dangBan = () => !ready || !stream || dangMo || micHeld || document.hidden || window.tuyenLech || (rec && rec.state === 'recording') || kNghe || kMoDang || kClip || !mu.paused || !pb.paused;
 const nghi = ms => new Promise(r => setTimeout(r, ms));
 let dangSoat = false;
 async function soatTuyen(vi) {
@@ -1412,6 +1412,7 @@ async function kMo(t, coGiong, het) {
   const cham = setTimeout(() => { if (con()) say('Đang mở nhạc, chờ chút…'); }, 700);
   let loi = '', giong = false;
   try {
+    for (let i = 0; IS_IOS && i < 60 && dangMo && con(); i++) await nghi(100);   // đang nối lại tai nghe: đợi mic mới, kẻo thu vào luồng đã tắt
     const mucGiong = kNghe ? 0.5 : 0.5 * +$('kVocVol').value, bo = het != null && (mu.playbackRate || 1) === 1 ? await kCat(t, het + 0.5, coGiong) : null;
     if (!con()) return false;
     const coG = coGiong; if (bo) coGiong = false;   // giọng đã nằm trong đoạn cắt sẵn, không cần thẻ audio giọng
