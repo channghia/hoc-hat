@@ -85,7 +85,7 @@
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/lich-su.js"></script>
-<script src="lib/loi-mic.js"></script>
+<script src="lib/loi-mic.js?v=2"></script>
 <script src="lib/kho.js"></script>
 <script src="lib/doi-tong.js"></script>
 <script src="cham-diem.js"></script>
@@ -352,7 +352,9 @@ async function start(deviceId) {
     // Tắt mọi xử lý của trình duyệt/máy để thu đúng giọng thật; lọc tiếng vọng chỉ bật khi người dùng chọn.
     const c = { echoCancellation: aecOn(), noiseSuppression: false, autoGainControl: false };
     if (deviceId) c.deviceId = { exact: deviceId };
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
+    // iPhone: tự tìm mic của tai nghe (xem lib/loi-mic.js), không ghim theo mic lần trước.
+    if (IS_IOS) { delete c.deviceId; stream = await moMicTaiNghe(c); }
+    else try { stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
     catch (e) { if (e.name !== 'OverconstrainedError') throw e; delete c.deviceId; log('Mic đã chọn không còn, dùng mic mặc định'); stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
     const tr = stream.getAudioTracks()[0];
     tr.onmute = () => { log('Mic bị hệ thống tạm tắt'); say('Micro bị tạm tắt.', 'warn', ['Bật lại', resume]); };
@@ -415,7 +417,7 @@ navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.m
 const firstTap = () => { if (!ctx || ctx.state !== 'running') unlock(); };
 document.addEventListener('pointerdown', firstTap, { capture: true });
 document.addEventListener('keydown', firstTap, { capture: true });
-$('devices').onchange = e => { unlock(); log('Chọn nguồn thu: ' + e.target.selectedOptions[0].textContent); start(e.target.value); };
+$('devices').onchange = e => { unlock(); if (IS_IOS) nhoMicIos(e.target.selectedOptions[0].textContent); log('Chọn nguồn thu: ' + e.target.selectedOptions[0].textContent); start(e.target.value); };
 function savedMic() { try { return localStorage.getItem('hh.mic') || undefined; } catch (_) { return undefined; } }
 function savedOut() { try { return localStorage.getItem('hh.out') || ''; } catch (_) { return ''; } }
 // Nguồn phát (loa ↔ tai nghe):
