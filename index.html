@@ -812,7 +812,7 @@ function napBai(b) {
   BAI.caoDoGoc = BAI.caoDo = (b.caoDo || []).map(p => Array.isArray(p) ? p : [p.t, p.midi]).sort((a, c) => a[0] - c[0]);
   { let d = null; try { d = BAI.id ? Kho.ls.get('hh.k.dich.' + BAI.id, null) : null; } catch (_) {} csDichCo = d != null; doiDich(d || 0); }
   if (b.nhacNen) {
-    mu.src = typeof b.nhacNen === 'string' ? b.nhacNen : URL.createObjectURL(b.nhacNen);
+    mu.src = typeof b.nhacNen === 'string' ? b.nhacNen : URL.createObjectURL(b.nhacNen); mu._file = typeof b.nhacNen === 'string' ? null : b.nhacNen;
     $('musicBtn').disabled = false;
   }
   $('songName').textContent = BAI.ten || 'Thu tự do (không theo bài)';
@@ -900,7 +900,7 @@ function pbCheckEnd() {
 }
 let tuPhatNhac = false; // Thu âm khi đã nạp bài thì tự phát nhạc cùng lúc, dừng thu thì dừng nhạc
 $('recBtn').onclick = () => {
-  if (rec && rec.state === 'recording') { kDung = true; rec.stop(); if (tuPhatNhac) { tuPhatNhac = false; mu.pause(); } return; }
+  if (rec && rec.state === 'recording') { kDung = true; if (kS) { kHetCau('người bấm Dừng'); return; } rec.stop(); if (tuPhatNhac) { tuPhatNhac = false; mu.pause(); } return; }
   if (kNghe || kMoDang) return kThoiNghe();
   if (kS) { kThu(null); return; }
   batThu();
@@ -917,9 +917,11 @@ function batThu() {
   catch (e) { say('Không thu âm được: ' + e.message, 'bad'); log('MediaRecorder lỗi: ' + e.message); return; }
   rec.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
+    clearTimeout(kHenDung); if (kS && (kClip || !mu.paused)) kDungNhac('bản thu đã dừng');
     $('recBtn').classList.remove('rec'); $('recBtn').querySelector('span').textContent = kS ? (kNgheTruoc ? 'Nghe rồi hát liền' : 'Thu liền') : 'Thu âm';
     $('kCauBtn').classList.remove('rec'); kNutCau();
     const sec = ((performance.now() - recT0) / 1000).toFixed(1), size = chunks.reduce((a, c) => a + c.size, 0);
+    if (kS) kVGhi();
     log(`Thu xong ${sec} s, ${(size / 1024).toFixed(0)} KB, ${rec.mimeType}${thuRa && thuRa.kieu ? ' · mic có tiếng ở: ' + ({ t: 'kênh trái', p: 'kênh phải', hai: 'cả hai kênh' })[thuRa.kieu] : ''}`);
     if (!chunks.length) { say('Không thu được gì, thử lại.', 'bad'); return; }
     const blob = new Blob(chunks, { type: rec.mimeType || mime || 'audio/mp4' });
@@ -935,7 +937,7 @@ function batThu() {
   if (BAI.id && mu.src && mu.paused) { tuPhatNhac = true; $('musicBtn').onclick(); }
   const nhacTat = BAI.id && +$('musicVol').value < 0.02;
   rec.start(1000); recT0 = performance.now();
-  recMusicAt = mu.src && !mu.paused ? +mu.currentTime.toFixed(3) : null; recRate = mu.playbackRate || 1; recTong = kS ? kTong : 0;
+  recMusicAt = mu.src && !mu.paused ? +kGiayNhac().toFixed(3) : null; recRate = mu.playbackRate || 1; recTong = kS ? kTong : 0;
   if (kPhien && kPhien.cau != null && !kPhien.tiep) $('kCauBtn').classList.add('rec'), $('kCauBtn').querySelector('span').textContent = 'Dừng';
   else $('recBtn').classList.add('rec'), $('recBtn').querySelector('span').textContent = 'Dừng';
   say((kPhien && kPhien.cau != null ? `${kPhien.tiep || kNgheTruoc ? 'Tới lượt bạn: ' : ''}Đang thu câu ${kPhien.cau + 1}…${kPhien.lap ? ' Hết câu app tự thu lần tiếp theo, bấm Dừng để thôi.' : ''}` : 'Đang thu…')
@@ -1075,6 +1077,7 @@ $('musicFile').onchange = e => {
 function noiNhac() {
   unlock(); build();
   if (!musicSrc && musicGain) { try { musicSrc = ctx.createMediaElementSource(mu); musicSrc.connect(musicGain); } catch (e) { log('Nối nhạc lỗi: ' + e.message); } }
+  if (musicGain) musicGain.gain.value = +$('musicVol').value;
   if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
 }
 $('musicBtn').onclick = () => {
@@ -1192,7 +1195,7 @@ async function kApTong() {
     const nhac = await DoiTong.lay(s, 'nhac', n, bao(0, coV ? 0.5 : 1)); if (cu()) return;
     const giong = s.vocal ? await DoiTong.lay(s, 'giong', n, bao(coV ? 0.5 : 1, 1)) : null; if (cu()) return;
     const luc = mu.currentTime, tocDo = mu.playbackRate || 1;
-    const dat = (el, b) => { const c = el.src; el.src = URL.createObjectURL(b); el.playbackRate = tocDo; if (/^blob:/.test(c)) URL.revokeObjectURL(c); };
+    const dat = (el, b) => { const c = el.src; el.src = URL.createObjectURL(b); el._file = b; el.playbackRate = tocDo; if (/^blob:/.test(c)) URL.revokeObjectURL(c); };
     dat(mu, nhac); mu.currentTime = luc;
     if (coV) dat(kV, giong);
     // Nghe ca sĩ: tông gốc thì phát bài gốc; đổi tông thì phát riêng giọng ca sĩ đã đổi (bài chưa tách thì cả bài đã đổi)
@@ -1220,7 +1223,7 @@ async function kBat(s) {
   $('recBtn').querySelector('span').textContent = kNgheTruoc ? 'Nghe rồi hát liền' : 'Thu liền';
   $('recsBtn').setAttribute('aria-label', 'Thư mục bài này trong Kho');
   try { Kho.dung('bai:' + s.id); } catch (_) {}
-  if (s.vocal && s.nhacNen) kV.src = URL.createObjectURL(s.vocal); else $('kVocRow').hidden = true;
+  if (s.vocal && s.nhacNen) { kV.src = URL.createObjectURL(s.vocal); kV._file = s.vocal; } else $('kVocRow').hidden = true;
   kG.src = URL.createObjectURL(s.audio);
   const nv = Kho.ls.get('hh.k.nhac2', 0.8), vv = Kho.ls.get('hh.k.voc', 0.3);
   // Đặt luôn mức thật của đường nhạc: trước đây chỉ đặt thanh trượt, còn mức thật tùy Web Audio dựng trước hay sau
@@ -1262,6 +1265,59 @@ $('kCau').onclick = e => { const b = e.target.closest('button'); if (!b || (rec 
 // Mở nhạc đúng giây t rồi mới chạy tiếp. iPhone mở file nhạc lớn chậm: gọi play() ngay sau khi tua thì nhạc có lúc đứng im,
 // có lúc báo vị trí cũ, làm app tưởng đã hết câu. Nên: tua, chờ tua xong và kiểm vị trí, phát, chờ đồng hồ nhạc chạy thật.
 // Trả true khi nhạc đang chạy; false khi bị hủy hoặc không mở được (đã báo).
+// Câu nghe trước: cắt đúng đoạn cần nghe từ file .wav của nhạc nền và giọng ca sĩ, nạp sẵn rồi phát cùng một lúc trên một đồng hồ.
+// Hai thẻ audio chạy riêng thì lệch nhau, phải tua lại giọng cho khớp và mỗi lần tua là một lần giật tiếng.
+// Khi phát kiểu này thẻ nhạc nền vẫn chạy nhưng câm, chỉ để giữ giờ cho lời và đồ thị.
+let kClip = null;   // { ng: [nguồn], g: [gainNhac, gainGiong], het: giây của ctx }
+async function kDocWav(f, a, b) {   // đoạn [a, b] giây của file wav → AudioBuffer; không phải wav thì null
+  if (!f || !f.slice) return null;
+  const h = new DataView(await f.slice(0, 4096).arrayBuffer()), chu = o => o + 4 <= h.byteLength ? String.fromCharCode(h.getUint8(o), h.getUint8(o + 1), h.getUint8(o + 2), h.getUint8(o + 3)) : '';
+  if (chu(0) !== 'RIFF' || chu(8) !== 'WAVE') return null;
+  let o = 12, k = null, d = null;
+  while (o + 8 <= h.byteLength) {
+    const t = chu(o), n = h.getUint32(o + 4, true);
+    if (t === 'fmt ' && o + 24 <= h.byteLength) { let l = h.getUint16(o + 8, true); if (l === 0xFFFE && o + 34 <= h.byteLength) l = h.getUint16(o + 32, true); k = { l, kenh: h.getUint16(o + 10, true), sr: h.getUint32(o + 12, true), khoi: h.getUint16(o + 20, true), bit: h.getUint16(o + 22, true) }; }
+    if (t === 'data') { d = { o: o + 8, n: Math.min(n, f.size - o - 8) }; break; }
+    o += 8 + n + (n & 1);
+  }
+  if (!k || !d || !k.kenh || !((k.l === 1 && k.bit === 16) || (k.l === 3 && k.bit === 32))) return null;
+  const tong = Math.floor(d.n / k.khoi), i0 = Math.max(0, Math.round(a * k.sr)), i1 = Math.min(tong, Math.round(b * k.sr)), n = i1 - i0; if (n < k.sr * 0.2) return null;
+  const x = new DataView(await f.slice(d.o + i0 * k.khoi, d.o + i1 * k.khoi).arrayBuffer()), ra = ctx.createBuffer(Math.min(2, k.kenh), n, k.sr);
+  for (let c = 0; c < ra.numberOfChannels; c++) { const y = ra.getChannelData(c), B = k.bit / 8; for (let i = 0; i < n; i++) { const p = i * k.khoi + c * B; y[i] = B === 2 ? x.getInt16(p, true) / 32768 : x.getFloat32(p, true); } }
+  return ra;
+}
+async function kCat(a, b, coGiong) {
+  try { const ds = await Promise.all([kDocWav(mu._file, a, b), coGiong ? kDocWav(kV._file, a, b) : 0]); return ds[0] && (ds[1] || !coGiong) ? ds.filter(Boolean) : null; }
+  catch (e) { log('Cắt đoạn nghe lỗi: ' + e.message); return null; }
+}
+// bo: [nhạc, giọng] cắt từ giây a; het: giây nhạc phải dừng
+// Điểm dừng đặt sẵn trong bộ phát của máy, nên hết câu là im dù trang bị chậm hay đồng hồ của thẻ audio đứng.
+function kClipPhat(bo, a, het, mucGiong) {
+  const t = ctx.currentTime + 0.04, vao = Math.max(0, mu.currentTime + 0.04 - a), muc = [+$('musicVol').value, mucGiong];
+  const dung = t + het - a - vao; kClip = { het: dung, goc: a + vao - t, ng: [], g: [] };   // goc: giây nhạc = giờ của ctx + goc
+  bo.forEach((b, i) => {
+    const g = ctx.createGain(), s = ctx.createBufferSource(); s.buffer = b; s.connect(g); g.connect(outBus);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(muc[i], t + 0.03);
+    s.start(t, vao); s.stop(dung + 0.12); kClip.ng.push(s); kClip.g.push(g);
+  });
+}
+function kClipDung() {
+  if (!kClip) return; const c = kClip, t = ctx.currentTime; kClip = null;
+  c.g.forEach(g => { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, 0.01); });
+  c.ng.forEach(s => { try { s.stop(t + 0.08); } catch (_) {} });
+}
+const kGiayNhac = () => kClip ? kClip.goc + ctx.currentTime : mu.currentTime;   // giây nhạc đang nghe thấy
+// Dừng nhạc của bài cho chắc: tắt đoạn cắt sẵn, dừng hai thẻ audio và khoá luôn đường tiếng của nhạc nền (noiNhac / kMo mở lại khi phát).
+let kDungSo = 0;
+function kDungNhac(vi) {
+  const so = ++kDungSo; kClipDung(); tuPhatNhac = false; mu.pause(); if (!kV.paused) kV.pause(); if (musicGain) musicGain.gain.value = 0;
+  if (kVGain) kVGain.gain.value = 0;
+  log(`Nhạc: dừng ở ${mu.currentTime.toFixed(2)} s · ${vi}`);
+  const t = mu.currentTime;
+  setTimeout(() => { if (so === kDungSo && !kMoDang && !kNghe && (!mu.paused || mu.currentTime > t + 0.25)) { log(`Nhạc: đã bảo dừng mà vẫn chạy tới ${mu.currentTime.toFixed(2)} s, nạp lại file`); mu.pause(); kNapLai(mu); } }, 350);
+}
+let kHenDung = 0;   // đồng hồ dự phòng cho lượt thu một câu
+function kHetCau(vi) { clearTimeout(kHenDung); if (rec && rec.state === 'recording') { kDungNhac(vi); rec.stop(); } }
 let kMoDang = 0, kMoSo = 0;   // kMoDang: lượt đang mở (0 = không)
 function kHuyMo() { kMoDang = 0; }
 const kNghi = ms => new Promise(ok => setTimeout(ok, ms));
@@ -1285,32 +1341,39 @@ async function kTua(el, t, han, con) {
   }
   return false;
 }
-async function kMo(t, coGiong) {
-  const so = kMoDang = ++kMoSo, con = () => kMoDang === so && !kDung, t0 = performance.now();
+// het: giây nhạc phải dừng (null = phát tới khi có người dừng)
+async function kMo(t, coGiong, het) {
+  kDungSo++; const so = kMoDang = ++kMoSo, con = () => kMoDang === so && !kDung, t0 = performance.now();
   noiNhac();
   if (kV.src && !kVGain) { kVGain = kNoi(kV, 0); kVocOn(!$('kVocOn').classList.contains('off')); }
+  if (kVGain) kVOn();
   if (coGiong && kNghe && kVGain) kVGain.gain.value = 0.5;   // lúc nghe trước luôn có giọng ca sĩ
-  mu.pause(); kV.pause(); kMoKhoa(mu); if (coGiong) kMoKhoa(kV);
+  kClipDung(); mu.pause(); kV.pause(); kMoKhoa(mu); if (coGiong) kMoKhoa(kV);
   const cham = setTimeout(() => { if (con()) say('Đang mở nhạc, chờ chút…'); }, 700);
   let loi = '', giong = false;
   try {
+    const mucGiong = kNghe ? 0.5 : 0.5 * +$('kVocVol').value, bo = het != null && (mu.playbackRate || 1) === 1 ? await kCat(t, het + 0.5, coGiong) : null;
+    if (!con()) return false;
+    const coG = coGiong; if (bo) coGiong = false;   // giọng đã nằm trong đoạn cắt sẵn, không cần thẻ audio giọng
     for (let lan = 1; lan <= 3 && con(); lan++) {
       if (lan > 1) { log(`Nhạc: mở lại lần ${lan} (${loi})`); kNapLai(mu); if (coGiong && !giong) kNapLai(kV); }
       const han = lan === 1 ? 5000 : 8000;
       // Lần cuối đổi cách: phát câm trước rồi mới tua, phòng khi máy chỉ chịu nạp nhạc lúc đang phát.
-      const cam = lan === 3; if (cam) { if (musicGain) musicGain.gain.value = 0; mu.play().catch(() => {}); }
+      const cam = lan === 3; if ((cam || bo) && musicGain) musicGain.gain.value = 0; if (cam) mu.play().catch(() => {});
       const [a, b] = await Promise.all([kTua(mu, t, han, con), coGiong ? kTua(kV, t, han, con) : false]);
       giong = b;
       if (!con()) return false;
       if (!a) { mu.pause(); loi = `tua không tới ${t.toFixed(2)} s, ${mu.seeking ? 'kẹt lúc đang tua, ' : ''}đang ở ${mu.currentTime.toFixed(2)} s, readyState ${mu.readyState}${mu.error ? ', lỗi file ' + mu.error.code : ''}`; continue; }
       if (coGiong && kNghe && !giong && lan < 3) { loi = `giọng ca sĩ chưa mở được, readyState ${kV.readyState}`; continue; }
-      if (cam && musicGain) musicGain.gain.value = +$('musicVol').value;
+      if (!bo && musicGain) musicGain.gain.value = +$('musicVol').value;
       let tuChoi = null; mu.play().catch(e => { tuChoi = e; });
       if (giong) { kVLuc = performance.now(); kV.play().catch(e => log('Giọng ca sĩ lỗi: ' + e.name + ' ' + e.message)); }
       const p0 = performance.now(), dau = mu.currentTime;
       while (con() && !tuChoi && performance.now() - p0 < 4000) {
         if (!mu.paused && !mu.seeking && mu.currentTime > dau + 0.02) {
-          log(`Nhạc: phát từ ${dau.toFixed(2)} s · mở mất ${Math.round(performance.now() - t0)} ms · giọng ca sĩ ${!coGiong ? 'không dùng' : giong ? 'có' : 'không mở được'} · âm thanh ${ctx ? ctx.state : '–'} · mức ${musicGain ? musicGain.gain.value.toFixed(2) : '–'}`);
+          log(`Nhạc: phát từ ${dau.toFixed(2)} s · mở mất ${Math.round(performance.now() - t0)} ms · giọng ca sĩ ${bo && coG ? 'có' : !coGiong ? 'không dùng' : giong ? 'có' : 'không mở được'} · âm thanh ${ctx ? ctx.state : '–'} · mức ${(+$('musicVol').value).toFixed(2)} · ${bo ? 'cắt sẵn, dừng ở ' + het.toFixed(2) + ' s' : 'phát từ file' + (het != null ? ', dừng ở ' + het.toFixed(2) + ' s' : '')}`);
+          if (bo) kClipPhat(bo, t, het, mucGiong);
+          kVKeo = 0; kVLechMax = 0;
           return true;
         }
         await kNghi(15);
@@ -1321,7 +1384,7 @@ async function kMo(t, coGiong) {
     }
     if (con()) { log('Nhạc lỗi: ' + loi); kThoiNghe(); say('Không mở được nhạc của bài. Bấm lại lần nữa; nếu vẫn bị thì tải lại trang.', 'bad'); }
     return false;
-  } finally { clearTimeout(cham); if (musicGain) musicGain.gain.value = +$('musicVol').value; if (kMoDang === so) kMoDang = 0; }
+  } finally { clearTimeout(cham); if (musicGain && !kClip) musicGain.gain.value = +$('musicVol').value; if (kMoDang === so) kMoDang = 0; }
 }
 // Bắt đầu thu: cau = số câu (Thu câu) hoặc null (Thu liền từ câu đang chọn).
 // Kiểu "Nghe xong rồi hát": lần gọi đầu (daNghe=false) chỉ phát câu ca sĩ, hết câu kTick gọi lại với daNghe=true để thu.
@@ -1343,7 +1406,13 @@ function kThu(cau, lap, daNghe, tiep) {
   if (!stream) return batThu();   // mic chưa mở: batThu tự mở lại và báo
   const nut = $(cau != null && !tiep ? 'kCauBtn' : 'recBtn'); nut.classList.add('rec'); nut.querySelector('span').textContent = 'Dừng';
   // vào trước 1,5 giây để kịp lấy hơi; nhạc chạy thật rồi mới thu, để mốc nhạc ghi kèm bản thu đúng với tiếng nghe thấy
-  kMo(m ? Math.max(0, m[0] - 1.5) : 0, !!kV.src && kVocDang()).then(ok => { if (ok) { tuPhatNhac = true; batThu(); if (!rec || rec.state !== 'recording') { mu.pause(); kThoiNut(); } } });
+  kMo(m ? Math.max(0, m[0] - 1.5) : 0, !!kV.src && kVocDang(), kPhien.het).then(ok => {
+    if (!ok) return;
+    tuPhatNhac = true; batThu();
+    if (!rec || rec.state !== 'recording') { kDungNhac('không thu được'); kThoiNut(); return; }
+    clearTimeout(kHenDung);
+    if (kPhien && kPhien.het != null) kHenDung = setTimeout(() => kHetCau('hết câu (đồng hồ dự phòng)'), ((kPhien.het - kGiayNhac()) / (mu.playbackRate || 1) + 0.6) * 1000);
+  });
 }
 function kNgheCau(i, lap, tiep) {
   const m = Kho.mocCau(kS, i, mu.duration); if (!m) return;
@@ -1354,18 +1423,17 @@ function kNgheCau(i, lap, tiep) {
   const nut = tiep ? $('recBtn') : $('kCauBtn'); nut.classList.add('rec'); nut.querySelector('span').textContent = 'Dừng';
   say(`Nghe ca sĩ hát câu ${i + 1}… hết câu thì tới lượt bạn.`);
   log(`Nghe trước câu ${i + 1}`);
-  kMo(Math.max(0, m[0] - 0.3), !!kV.src).then(ok => { if (ok && kNghe === luot) { luot.chay = true; say(`Nghe ca sĩ hát câu ${i + 1}… hết câu thì tới lượt bạn.`); } });
+  kMo(Math.max(0, m[0] - 0.3), !!kV.src, luot.het).then(ok => { if (ok && kNghe === luot) { luot.chay = true; say(`Nghe ca sĩ hát câu ${i + 1}… hết câu thì tới lượt bạn.`); } });
 }
 function kThoiNut() { $('recBtn').classList.remove('rec'); $('kCauBtn').classList.remove('rec'); kNutCau(); }
 function kThoiNghe() {
-  kNghe = null; kHuyMo(); kDung = true; mu.pause(); if (!kV.paused) kV.pause();
-  kVocOn(!$('kVocOn').classList.contains('off'));
+  kNghe = null; kHuyMo(); kDung = true; kDungNhac('người bấm Dừng hoặc bị ngắt');
   kThoiNut();
   say('Đã dừng.');
 }
 $('kCauBtn').onclick = () => {
   if (kNghe || kMoDang) return kThoiNghe();
-  if (rec && rec.state === 'recording') { kDung = true; rec.stop(); tuPhatNhac = false; mu.pause(); return; }
+  if (rec && rec.state === 'recording') { kDung = true; kHetCau('người bấm Dừng'); return; }
   if (kSel < 0) return say('Chạm vào một ô câu trước.', 'warn');
   kThu(kSel, kLap);
 };
@@ -1442,21 +1510,28 @@ function kTick() {
   const ban = !!kNghe || !!kMoDang || !mu.paused || !!(rec && rec.state === 'recording'), luc = performance.now(); if (ban) kBanLuc = luc;
   $('app').classList.toggle('dangthu', ban || (!kDung && luc - kBanLuc < 2000));
   if (kNghe && kNghe.chay && mu.paused && !mu.ended) kThoiNghe();   // nhạc bị cắt từ ngoài (cuộc gọi, thẻ khác): trả nút về
-  if (kNghe && kNghe.chay && (mu.ended || (!mu.seeking && mu.currentTime >= kNghe.het))) {   // câu cuối: bài hết trước mốc thì mu.ended
-    const n = kNghe; kNghe = null; mu.pause(); if (!kV.paused) kV.pause(); kVocOn(!$('kVocOn').classList.contains('off'));
+  if (kNghe && kNghe.chay && (mu.ended || (kClip ? ctx.currentTime >= kClip.het || mu.currentTime >= kNghe.het + 1.5 : !mu.seeking && mu.currentTime >= kNghe.het))) {   // câu cuối: bài hết trước mốc thì mu.ended
+    const n = kNghe; kNghe = null; kVGhi(); kDungNhac('nghe ca sĩ xong');
     say(`Tới lượt bạn hát câu ${n.cau + 1}.`);
     setTimeout(() => { if (!kDung && !(rec && rec.state === 'recording')) kThu(n.cau, n.lap, true, n.tiep); }, 400);
   }
-  if (kPhien && kPhien.het != null && rec && rec.state === 'recording' && !mu.seeking && mu.currentTime >= kPhien.het) { tuPhatNhac = false; mu.pause(); rec.stop(); }
-  if (kV.src && !kMoDang) {
+  if (kPhien && kPhien.het != null && rec && rec.state === 'recording' && (kClip ? ctx.currentTime >= kClip.het : !mu.seeking && mu.currentTime >= kPhien.het)) kHetCau('hết câu');
+  if (kV.src && !kMoDang && !kClip) {
     if (!mu.paused && (kNghe || kVocDang())) {
-      // Mỗi lần tua mất một lúc (iPhone có thể vài trăm ms). Tua lại ở mọi khung hình thì giọng ca sĩ không bao giờ kịp
-      // ra tiếng, nên: chờ tua xong, tua cách nhau ít nhất 0,7 s, và tua dư ra đúng phần bị trễ ở lần trước.
-      const gio = performance.now(), lech = mu.currentTime - kV.currentTime;
+      // Hai thẻ audio chạy riêng nên có thể lệch. Mỗi lần kéo lại là một lần giật, nên chỉ kéo khi lệch thật sự nghe ra (trên 0,12 s,
+      // lấy trung vị 15 khung hình vì đồng hồ của thẻ audio nhảy bậc), cách nhau ít nhất 4 giây, và bù sẵn phần trễ của lần trước.
+      const gio = performance.now();
       if (kV.playbackRate !== mu.playbackRate) kV.playbackRate = mu.playbackRate;
-      if (!kV.seeking && !mu.seeking && gio - kVLuc > 700) {
-        if (Math.abs(lech) > 0.06) { kVBu = gio - kVLuc < 3000 && Math.abs(lech) < 1 ? Math.max(-0.1, Math.min(0.6, kVBu + lech)) : kVBu; kV.currentTime = mu.currentTime + kVBu; kVLuc = gio; }
-        if (kV.paused) { kVLuc = gio; kV.play().catch(e => { if (e.name !== 'AbortError') log('Giọng ca sĩ lỗi: ' + e.name + ' ' + e.message); }); }
+      if (kV.paused) { if (gio - kVLuc > 700) { kVLuc = gio; kVDs = []; kV.currentTime = mu.currentTime + kVBu; kV.play().catch(e => { if (e.name !== 'AbortError') log('Giọng ca sĩ lỗi: ' + e.name + ' ' + e.message); }); } }
+      else if (!kV.seeking && !mu.seeking && gio - kVLuc > 500) {
+        kVDs.push(mu.currentTime - kV.currentTime); if (kVDs.length > 15) kVDs.shift();
+        if (kVDs.length === 15) {
+          const lech = kVDs.slice().sort((a, b) => a - b)[7]; if (Math.abs(lech) > Math.abs(kVLechMax)) kVLechMax = lech;
+          if (Math.abs(lech) > 0.12 && (!kVKeo || gio - kVLuc > 4000)) {
+            if (kVKeo && Math.abs(lech) < 1) kVBu = Math.max(-0.1, Math.min(0.6, kVBu + lech));
+            kVKeo++; kVDs = []; kVLuc = gio; kV.currentTime = mu.currentTime + kVBu;
+          }
+        }
       }
     } else if (!kV.paused) kV.pause();
   }
@@ -1464,9 +1539,10 @@ function kTick() {
   // Đang hát liền: ô câu đi theo nhạc
   if (!mu.paused) { let k = -1; kS.times.forEach((t, i) => { if (t != null && t <= mu.currentTime + 0.05) k = i; }); if (k >= 0 && k !== kSel && !kNghe && !(kPhien && kPhien.cau != null)) kChon(k, false); }
 }
-mu.addEventListener('ended', () => { if (kS && rec && rec.state === 'recording') { tuPhatNhac = false; rec.stop(); } });
+mu.addEventListener('ended', () => { if (kS && rec && rec.state === 'recording') kHetCau('hết bài'); });
 // Giọng ca sĩ: phát song song với nhạc nền, qua Web Audio để chỉnh to nhỏ và đi cùng nguồn phát đã chọn.
-let kVGain = null, kVLuc = -1e9, kVBu = 0;   // kVLuc: lần tua/phát gần nhất, kVBu: số giây tua dư để bù trễ
+let kVGain = null, kVLuc = -1e9, kVBu = 0, kVKeo = 0, kVLechMax = 0, kVDs = [];   // kVLuc: lần tua/phát gần nhất, kVBu: số giây tua dư để bù trễ, kVKeo: số lần kéo giọng về khớp nhạc
+function kVGhi() { if (kVKeo || kVLechMax) log(`Giọng ca sĩ: kéo lại ${kVKeo} lần · lệch nhiều nhất ${Math.round(kVLechMax * 1000)} ms so với nhạc nền`); kVKeo = 0; kVLechMax = 0; }
 mu.nhom = kV.nhom = 'nhac-thu';   // nhạc nền + giọng ca sĩ là một bản
 MotTieng.giuTab = () => !!(rec && rec.state === 'recording');
 const kVocDang = () => !kNgheTruoc && !$('kVocOn').classList.contains('off') && +$('kVocVol').value > 0;
@@ -1475,10 +1551,11 @@ function kNoi(el, gain) {
   try { const g = ctx.createGain(); g.gain.value = gain; ctx.createMediaElementSource(el).connect(g); g.connect(outBus); return g; }
   catch (e) { log('Nối tiếng lỗi: ' + e.message); return null; }
 }
-function kVocOn(on) { $('kVocOn').classList.toggle('off', !on); $('kVocOn').textContent = on ? 'bật' : 'tắt'; Kho.ls.set('hh.k.vocOn', on); if (kVGain) kVGain.gain.value = on ? 0.5 * +$('kVocVol').value : 0; }
+function kVocOn(on) { $('kVocOn').classList.toggle('off', !on); $('kVocOn').textContent = on ? 'bật' : 'tắt'; Kho.ls.set('hh.k.vocOn', on); kVOn(); }
+function kVOn() { const v = $('kVocOn').classList.contains('off') ? 0 : 0.5 * +$('kVocVol').value; if (kClip) { if (kClip.g[1] && !kNghe) kClip.g[1].gain.value = v; } else if (kVGain) kVGain.gain.value = v; }
 $('kVocOn').onclick = () => { unlock(); if (!kVGain && kV.src) kVGain = kNoi(kV, 0); kVocOn($('kVocOn').classList.contains('off')); };
 $('kVocVol').oninput = e => { unlock(); if (!kVGain && kV.src) kVGain = kNoi(kV, 0); Kho.ls.set('hh.k.voc', +e.target.value); kVocOn(!$('kVocOn').classList.contains('off')); };
-$('kNhacVol').oninput = e => { $('musicVol').value = e.target.value; if (musicGain) musicGain.gain.value = +e.target.value; Kho.ls.set('hh.k.nhac2', +e.target.value); showVolK(); };
+$('kNhacVol').oninput = e => { $('musicVol').value = e.target.value; if (kClip) kClip.g[0].gain.value = +e.target.value; else if (musicGain && !mu.paused) musicGain.gain.value = +e.target.value; Kho.ls.set('hh.k.nhac2', +e.target.value); showVolK(); };
 function showVolK() { $('kNhacVal').textContent = Math.round(+$('kNhacVol').value * 100) + '%'; }
 $('kRate').onchange = e => { mu.playbackRate = kV.playbackRate = +e.target.value; };
 mu.addEventListener('play', () => { if (kS && kV.src && !kVGain) { kVGain = kNoi(kV, 0); kVocOn(!$('kVocOn').classList.contains('off')); } });
