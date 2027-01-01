@@ -87,7 +87,7 @@
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js?v=3"></script>
-<script src="lib/kho.js"></script>
+<script src="lib/kho.js?v=2"></script>
 <script src="lib/doi-tong.js"></script>
 <script src="cham-diem.js"></script>
 <style>
@@ -105,11 +105,24 @@
   #kNangCao summary { cursor: pointer; color: var(--dim); font-size: 14px; padding: 8px 0; }
   #graphBox .kLeg { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--dim); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
   #graphBox .kLeg i { display: inline-block; width: 14px; height: 4px; border-radius: 2px; vertical-align: middle; margin: 0 3px 0 6px; }
-  #kCent { position: absolute; left: 8px; top: 6px; font-size: 13px; font-weight: 700; color: var(--acc); background: rgba(255,255,255,.85); padding: 2px 6px; border-radius: 4px; pointer-events: none; }
-  #kCent:empty { display: none; }
-  #kSo { text-align: center; font-size: 12px; color: var(--dim); margin-bottom: -8px; }
+  #kSo { text-align: center; font-size: 12px; color: var(--dim); margin: -4px 0; }
+  /* Màn thu theo bài: đồ thị là chính, chữ và nút gọn lại */
+  #app.karaoke { gap: 8px; }
+  #app.karaoke #lyr { line-height: 1.35; }
+  #app.karaoke #lyr > div { white-space: nowrap; overflow: hidden; min-height: 1.35em; }
+  #app.karaoke #lyr .pa { font-weight: 400; color: var(--text); }
+  #app.karaoke #lyr .sau { font-weight: 400; color: var(--dim); }
+  #app.karaoke #msg { min-height: 20px; font-size: 13px; line-height: 1.35; }
+  #app.karaoke #msg:empty { display: none; }
+  #app.karaoke #meter { height: 4px; flex: 0 0 auto; }
+  #app.karaoke .ctl { min-height: 50px; gap: 1px; }
+  #app.karaoke .ctl svg { width: 20px; height: 20px; }
+  /* Đang nghe hoặc thu: cất menu và dòng chọn bài, nhường chỗ cho đồ thị; dừng thì hiện lại */
+  #app.karaoke.dangthu #khung, #app.karaoke.dangthu #songBar { display: none; }
+  body:has(#app.dangthu) #nkNut { display: none; }   /* nút nhật ký che tên nốt */
+  #kSo:empty { display: none; }
   #kCau { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0; flex: 0 0 auto; scrollbar-width: thin; }
-  #kCau button { flex: 0 0 auto; width: 58px; min-height: 48px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; color: var(--dim); padding: 2px; }
+  #kCau button { flex: 0 0 auto; width: 58px; min-height: 42px; line-height: 1.3; border: 1px solid var(--line); border-radius: 6px; background: var(--card); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 12px; font-weight: 500; color: var(--dim); padding: 2px; }
   #kCau button b { font-size: 13px; color: var(--mute, #9AAAB6); white-space: nowrap; }
   #kCau button.g b { color: #1E7A4E; } #kCau button.y b { color: var(--warn); } #kCau button.r b { color: var(--bad); } #kCau button.c b { color: var(--text); }
   #kCau button.on { border: 2px solid var(--acc); background: var(--acc-soft, #E6F0F6); }
@@ -159,7 +172,7 @@
     <div id="side"><div id="cents">–</div><div id="hz">Hz</div></div>
   </div>
   <div id="needleWrap"><div id="needle"></div><div id="mark"></div></div>
-  <div id="graphBox"><canvas id="graph"></canvas><div id="kCent" class="konly"></div><div class="kLeg konly"><i style="background:rgba(154,91,11,.5)"></i>ca sĩ<i style="background:#075784"></i>bạn</div></div>
+  <div id="graphBox"><canvas id="graph"></canvas><div class="kLeg konly"><i style="background:rgba(154,91,11,.5)"></i>ca sĩ<i style="background:#075784"></i>bạn</div></div>
   <div id="kSo" class="konly"></div>
   <div id="lyr"></div>
   <div id="kCau" class="konly" aria-label="Các câu của bài"></div>
@@ -715,12 +728,14 @@ function draw(now) {
     if (Math.abs(BAI.caoDo[k][0] - mt) < 0.3) { const sp = BAI.caoDo[k][1] + csDich; center = Math.min(sp + 5, Math.max(sp - 5, center)); }
   }
   const span = 14, lo = center - span / 2, y = m => H - (m - lo) / span * H;
-  g.font = '11px -apple-system, sans-serif';
+  // Đặt lại nét mảnh: nét dày của đường cao độ ở khung hình trước còn sót làm vạch kẻ dày, cắt ngang tên nốt
+  g.font = '11px -apple-system, sans-serif'; g.lineWidth = 1; g.textBaseline = 'middle';
+  const chat = H / span < 12;   // đồ thị thấp: bỏ tên E và B vì sát F và C
   for (let m = Math.ceil(lo); m <= lo + span; m++) {
     const nat = !NOTE[((m % 12) + 12) % 12].includes('#');
     g.strokeStyle = m % 12 === 0 ? '#B9C7D3' : nat ? '#E3E9EF' : '#F1F4F7';
-    g.beginPath(); g.moveTo(0, y(m)); g.lineTo(W, y(m)); g.stroke();
-    if (nat) { g.fillStyle = '#7A8C9A'; g.fillText(NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1), 4, y(m) - 2); }
+    g.beginPath(); g.moveTo(nat ? 30 : 0, y(m)); g.lineTo(W, y(m)); g.stroke();
+    if (nat && !(chat && /[EB]/.test(NOTE[((m % 12) + 12) % 12]))) { g.fillStyle = '#7A8C9A'; g.fillText(NOTE[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1), 4, y(m)); }
   }
   // Có đường ca sĩ thì vạch "bây giờ" đặt ở 65 % bề ngang: bên trái là đã hát, bên phải là đường ca sĩ sắp tới
   // (khoảng 2 giây) để thấy trước nốt mà chuẩn bị. Thu tự do thì vạch ở mép phải như cũ.
@@ -797,11 +812,25 @@ function showLyric() {
   const t = mu.currentTime; let k = -1;
   for (let i = 0; i < BAI.loi.length && BAI.loi[i].t <= t; i++) k = i;
   if (k === lyrK) return; lyrK = k;
-  // Hiện theo dạng "văn bản gốc / phiên âm"
-  const L = $('lyr'), cau = l => l.text + (l.pa ? ' / ' + l.pa : '');
-  L.textContent = k >= 0 ? cau(BAI.loi[k]) : '';
-  const nx = BAI.loi[k + 1]; if (nx) { const s = document.createElement('small'); s.textContent = cau(nx); L.appendChild(s); }
+  // Ba dòng, chiều cao không đổi để đồ thị không nhảy: câu đang hát, phiên âm của nó, câu sau (chỉ lời gốc).
+  const L = $('lyr'), c = BAI.loi[k] || {}, nx = BAI.loi[k + 1] || {}; L.textContent = '';
+  const dong = (cls, chu, co) => { const d = document.createElement('div'); d.className = cls; d.textContent = chu || ''; d.style.fontSize = co + 'px'; L.appendChild(d); };
+  dong('goc', c.text, 20); if (BAI.loi.some(l => l.pa)) dong('pa', c.pa, 15); dong('sau', nx.text, 13);
+  vuaDong();
 }
+// Câu dài thì thu nhỏ chữ cho vừa một dòng; nhỏ tới 12px vẫn không vừa thì mới xuống dòng.
+function vuaDong() {
+  const co = { goc: 20, pa: 15, sau: 13 };
+  for (const d of $('lyr').children) {
+    const to = co[d.className]; if (!to) continue;
+    d.style.fontSize = to + 'px'; d.style.whiteSpace = ''; d.style.height = Math.ceil(to * 1.35) + 'px'; d.style.lineHeight = d.style.height;
+    if (d.scrollWidth <= d.clientWidth) continue;
+    const vua = Math.floor(to * d.clientWidth / d.scrollWidth * 10) / 10;
+    d.style.fontSize = Math.max(12, vua) + 'px';
+    if (vua < 12) { d.style.whiteSpace = 'normal'; d.style.height = 'auto'; d.style.lineHeight = '1.35'; }
+  }
+}
+addEventListener('resize', vuaDong);
 // Chọn bài ngay trong Thu âm (Kho bài chỉ lưu trữ): chọn xong mở lại trang theo bài đó
 $('songPick').onclick = async () => {
   const s = await Kho.chonBai({ tuDo: 'Thu tự do (không theo bài)', dang: kS ? kS.id : (BAI.id || '') });
@@ -815,6 +844,7 @@ async function napTuKho(id) {
     const d = await new Promise((ok, no) => { const r = indexedDB.open('hochat-luyenbai', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
     const s = await new Promise((ok, no) => { const q = d.transaction('songs').objectStore('songs').get(id); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
     if (!s) { say('Không tìm thấy bài trong máy.', 'bad'); return; }
+    Kho.chuanLoi(s);
     const loi = (s.lines || []).map((text, i) => ({ t: s.times && s.times[i], text, pa: s.pa && s.pa[i] || '', dich: s.tr && s.tr[i] })).filter(x => x.t != null);
     // Bài cũ chưa lưu phiên âm: tự tạo (Trung: pinyin, Nhật: romaji)
     if ((s.lang === 'zh' || s.lang === 'ja') && loi.some(l => !l.pa)) {
@@ -1175,7 +1205,7 @@ async function kBat(s) {
   kTongMuon = DoiTong.cua(s.id); kTongDang = !!kTongMuon; kVeTong();
   await kNap();
   kChon(0, false);
-  say(`Đã mở bài "${s.title}". Thu liền: hát từ câu đang chọn tới hết bài. Thu câu: chỉ thu câu đang chọn. Chạm một ô câu để xem các lần đã thu.`);
+  say(`Đã mở bài "${s.title}". Chạm một ô câu để chọn, rồi bấm thu.`);
   if (kTongMuon) kApTong();
 }
 async function kNap() { try { kFiles = await Kho.files(); } catch (e) { kFiles = []; log('Đọc Kho lỗi: ' + e.message); } kBy = Kho.lanThu(kFiles, kS); kVeCau(); }
@@ -1187,12 +1217,12 @@ function kVeCau() {
     return `<button data-i="${i}" class="${cls}${i === kSel ? ' on' : ''}" title="${l.replace(/"/g, '&quot;')}">câu ${i + 1}<b>${!ls ? '–' : c == null ? '⭐ ' + ls.length + ' lần' : '⭐ ' + c + '¢'}</b></button>`;
   }).join('');
   const co = Object.keys(kBy).length;
-  $('kGhepBtn').querySelector('span').innerHTML = `Ghép bài<br><small style="font-weight:400">${co}/${n} câu đã có</small>`;
+  $('kGhepBtn').querySelector('span').innerHTML = `Ghép bài <small style="font-weight:400">${co}/${n}</small>`;
   kNutCau();
 }
 function kNutCau() { if (!kS || (rec && rec.state === 'recording')) return; $('kCauBtn').querySelector('span').textContent = kSel < 0 ? 'Thu câu' : (kBy[kSel] ? 'Thu lại câu ' : 'Thu câu ') + (kSel + 1) + (kLap ? ' ↻' : ''); if (kS) $('recBtn').querySelector('span').textContent = kNgheTruoc ? 'Nghe rồi hát liền' : 'Thu liền'; }
-// Dòng nhỏ trên lời bài. Đang khác tông gốc thì ghi thêm tông, để không thu nhầm (chỗ chỉnh nằm trong ⚙ › Nâng cao).
-function kVeSo() { $('kSo').textContent = [kSel >= 0 ? `Câu ${kSel + 1} / ${kS.lines.length}` : '', kTongMuon ? Kho.tenTong(kTongMuon) : ''].filter(Boolean).join(' · '); }
+// Dòng nhỏ trên lời bài: chỉ hiện khi đang khác tông gốc, để không thu nhầm (chỗ chỉnh nằm trong ⚙ › Nâng cao). Số câu xem ở hàng ô câu.
+function kVeSo() { const t = kTongMuon ? Kho.tenTong(kTongMuon) : ''; $('kSo').textContent = t && 'Đang ở ' + t; }
 function kChon(i, moBang) {
   if (!kS || kS.times[i] == null) { say('Câu này chưa có mốc thời gian, vào Kho bài để căn câu.', 'warn'); return; }
   kSel = i;
@@ -1200,7 +1230,6 @@ function kChon(i, moBang) {
   const b = document.querySelector(`#kCau button[data-i="${i}"]`); if (b && b.scrollIntoView) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   if (mu.paused && !(rec && rec.state === 'recording')) { mu.currentTime = kS.times[i]; lyrK = -2; }
   kVeSo();
-  const st = kBy[i] && kBy[i].sao; $('kCent').textContent = st && st.kq ? `Câu ${i + 1}: lệch TB ${st.kq.cent} cent` : '';
   kNutCau();
   if (moBang && kBy[i]) kBang(i);
 }
@@ -1313,8 +1342,12 @@ async function kSauThu(r, ph) {
   }
 }
 // Chạy mỗi khung hình: dừng Thu câu khi hết câu, giữ giọng ca sĩ đi cùng nhạc nền, dừng đoạn đang nghe.
+let kBanLuc = -9e9;
 function kTick() {
   if (!kS) return;
+  // Giữ màn rộng thêm 2 giây giữa hai câu tự nối nhau để bố cục không co ra co vào
+  const ban = !!kNghe || !mu.paused || !!(rec && rec.state === 'recording'), luc = performance.now(); if (ban) kBanLuc = luc;
+  $('app').classList.toggle('dangthu', ban || (!kDung && luc - kBanLuc < 2000));
   if (kNghe && (mu.ended || (!mu.paused && mu.currentTime >= kNghe.het))) {   // câu cuối: bài hết trước mốc thì mu.ended
     const n = kNghe; kNghe = null; mu.pause(); if (!kV.paused) kV.pause(); kVocOn(!$('kVocOn').classList.contains('off'));
     say(`Tới lượt bạn hát câu ${n.cau + 1}.`);
