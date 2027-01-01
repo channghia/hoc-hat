@@ -108,6 +108,7 @@
 </style>
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/nhat-ky.js"></script>
+<script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js"></script>
 <script src="lib/kho.js"></script>
@@ -1092,8 +1093,11 @@ async function luuGoi({ f, meta, o }, cu) {
 async function docLoi(f) { if (!f) return ''; const b = new Uint8Array(await f.arrayBuffer()); return new TextDecoder(b[0] === 0xFF && b[1] === 0xFE ? 'utf-16le' : b[0] === 0xFE && b[1] === 0xFF ? 'utf-16be' : 'utf-8').decode(b); }
 const cungTen = (a, b) => sachTen(a.normalize('NFC')).toLowerCase() === sachTen(b.normalize('NFC')).toLowerCase();
 async function docRoi(b) {
-  const chu = await docLoi(b.loi), cu = khoSongs.find(x => x.khoaRoi === b.khoa && cungTen(x.tenRoi || x.title, b.ten)) || khoSongs.find(x => cungTen(x.title, b.ten));
-  const co = (f, x) => !f || (x && x.size === f.size), { lines } = parseLyrics(chu);
+  const co = (f, x) => !f || (x && x.size === f.size);
+  // Cùng bộ file (nhạc + giọng/nhạc nền trùng dung lượng) là cùng bài, dù chọn từ thư mục khác; còn lại so theo tên
+  const cungFile = x => (b.vocal || b.nhacNen) && co(b.audio, x.audio) && co(b.vocal, x.vocal) && co(b.nhacNen, x.nhacNen);
+  const chu = await docLoi(b.loi), cu = khoSongs.find(cungFile) || (b.chuaTen ? null : khoSongs.find(x => x.khoaRoi === b.khoa && cungTen(x.tenRoi || x.title, b.ten)) || khoSongs.find(x => cungTen(x.title, b.ten)));
+  const { lines } = parseLyrics(chu);
   const giong = cu && co(b.audio, cu.audio) && co(b.nhacNen, cu.nhacNen) && co(b.vocal, cu.vocal) && (!lines.length || (cu.loiRoi != null ? cu.loiRoi === chu : JSON.stringify(cu.lines) === JSON.stringify(lines)));
   return { b, chu, cu, giong };
 }
@@ -1119,17 +1123,20 @@ async function nhapNhieu(tat, tuThuMuc) {
   const daCo = new Set(); fs = fs.slice().sort((a, b) => b.lastModified - a.lastModified);
   for (const f of fs) try { const g = await docGoi(f), cu = baiCu(g.meta); if (g.meta.goc) { if (daCo.has(g.meta.goc)) continue; daCo.add(g.meta.goc); } if (!cu) moi.push(g); else if (giongHet(cu, g.meta)) { trung++; cuoi = cu; } else sua.push([g, cu]); } catch (e) { loi.push(f.name + ': ' + (e.message || e)); }
   for (const b of roi.bai) try { const g = await docRoi(b); if (!g.cu) moi.push(g); else if (g.giong) { trung++; cuoi = g.cu; } else sua.push([g, g.cu]); } catch (e) { loi.push(b.ten + ': không đọc được file. Nếu file còn nằm trên iCloud, mở app Tệp, chạm để tải về rồi thử lại.'); }
+  for (const g of moi) if (g.b && g.b.chuaTen) g.b.ten = (prompt('Tên bài hát này là gì?', '') || '').trim() || 'Bài mới ' + ngay(Date.now());
   const lam = moi.map(g => [g, null]);
   if (sua.length && confirm(`${sua.length} bài đã có trong Kho nhưng khác bản trong file: ${sua.map(x => x[1].title).join(', ')}.\n\nCập nhật theo file? Lời và mốc câu đã sửa ở máy này của các bài đó sẽ bị thay. Bản thu vẫn giữ nguyên.`)) lam.push(...sua);
   let them = 0, capNhat = 0; const thieuLoi = [];
   for (const [g, cu] of lam) try { cuoi = await (g.b ? luuRoi : luuGoi)(g, cu); cu ? capNhat++ : them++; if (g.b && !cuoi.lines.length) thieuLoi.push(cuoi.title); } catch (e) { loi.push((g.b ? g.b.ten : g.meta.title) + ': ' + (e.message || e)); }
   if (tuThuMuc && !loi.length) Kho.ls.set('hh.may.lan', Date.now());
   Kho.xinGiuLau(); $('sheet').hidden = true; await showLib(!tuThuMuc && fs.length + roi.bai.length === 1 && cuoi ? 'bai:' + cuoi.id : '');
+  NhatKy.ghi('nhập bài', `${tuThuMuc ? 'thư mục' : 'chọn file'}: thêm ${them}, cập nhật ${capNhat}, đã có ${trung}, lỗi ${loi.length}`, { goi: fs.length, roi: roi.bai.map(b => b.ten + ' [' + ['audio', 'nhacNen', 'vocal', 'loi'].filter(k => b[k]).join('+') + ']'), chuaLoi: thieuLoi, thua: roi.thua, loi });
   if (tuThuMuc || fs.length + roi.bai.length !== 1 || loi.length) bao(`<div class="note">${[them && `Thêm ${them} bài.`, capNhat && `Cập nhật ${capNhat} bài.`, trung && `${trung} bài đã có sẵn.`].filter(Boolean).join(' ') || 'Chưa nhập được bài nào.'}</div>${thieuLoi.length ? `<div class="note">Chưa có lời: ${esc(thieuLoi.join(', '))}. Mở bài › Lời bài để dán lời.</div>` : ''}${roi.thua.length ? `<div class="note">Chưa biết ghép vào bài nào: ${esc(roi.thua.join(', '))}. Đặt tên file lời trùng tên file nhạc rồi lấy lại.</div>` : ''}${loi.map(t => `<div class="note">${esc(t)}</div>`).join('')}<button class="ghost" data-a="close">Đóng</button>`);
 }
 $('impFile').onchange = () => { const fs = [...$('impFile').files]; $('impFile').value = ''; if (fs.length) nhapNhieu(fs); };
 $('impDir').onchange = () => {
   const het = [...$('impDir').files]; $('impDir').value = '';
+  NhatKy.ghi('nhập bài', `đã chọn thư mục, ${het.length} file`, het.slice(0, 30).map(f => f.webkitRelativePath || f.name));
   if (het.some(f => /\.hochat$/i.test(f.name)) || nhomFile(het.map(f => ({ path: f.webkitRelativePath || f.name, f }))).bai.length) { mayTen = (het[0].webkitRelativePath || '').split('/')[0] || 'thư mục đã chọn'; Kho.ls.set('hh.may.ten', mayTen); nhapNhieu(het, true); }
   else openSheet('<div style="font-weight:700;font-size:17px">Không thấy bài nào</div><div class="note">Thư mục này không có file nhạc nào (mp3, m4a, wav…). Hãy chọn thư mục có nhạc và lời.</div><button class="ghost" data-a="close">Đóng</button>');
 };
