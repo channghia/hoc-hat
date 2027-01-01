@@ -58,10 +58,11 @@
 </style>
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/ghep-am.js"></script>
+<script src="lib/hai-tai.js"></script>
 <script src="lib/lam-dep.js"></script>
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/ban-moi.js" defer></script>
-<script src="lib/kho.js"></script>
+<script src="lib/kho.js?v=2"></script>
 <script src="lib/doi-tong.js"></script>
 </head>
 <body>
@@ -69,6 +70,7 @@
   <header>
     <div class="brand"><i><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></i><b>Thu âm</b></div>
   </header>
+<script src="lib/loi-mic.js?v=4"></script>
   <nav id="khung"></nav><script src="lib/mot-tieng.js"></script><script src="lib/khung.js"></script><script src="lib/luot-xem.js" defer></script>
   <div class="top"><a id="back" href="./luyen-bai.html">‹ Kho bài</a><h2 id="title">Ghép bài</h2></div>
   <div class="loc" id="loc"></div>
@@ -260,7 +262,7 @@ async function lamDep(ds, gs) {
 // Giải mã và trộn
 let ac = null; const AC = () => ac || (ac = new (window.AudioContext || window.webkitAudioContext)());
 const giaiCache = new Map();
-function giaiMa(r) { const k = 'f' + r.id; if (!giaiCache.has(k)) giaiCache.set(k, r.data.slice(0).byteLength ? AC().decodeAudioData(r.data.slice(0)) : Promise.reject(new Error('file rỗng'))); return giaiCache.get(k); }
+function giaiMa(r) { const k = 'f' + r.id; if (!giaiCache.has(k)) giaiCache.set(k, r.data.slice(0).byteLength ? AC().decodeAudioData(r.data.slice(0)).then(HaiTai.deu) : Promise.reject(new Error('file rỗng'))); return giaiCache.get(k); }
 function giaiNhac(s, tong) { const k = 's' + s.id + '|' + tong; if (!giaiCache.has(k)) giaiCache.set(k, DoiTong.lay(s, 'nhac', tong, p => say(`Đang đổi nhạc nền sang ${Kho.tenTong(tong)}… ${Math.round(p * 100)} %`)).then(b => b.arrayBuffer()).then(b => AC().decodeAudioData(b))); return giaiCache.get(k); }
 async function tron(lam) {   // lam: có làm đẹp giọng không
   const ds = seq.map(k => items.find(x => x.key === k)).filter(Boolean); if (!ds.length) return null;

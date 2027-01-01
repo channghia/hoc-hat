@@ -118,8 +118,9 @@
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
-<script src="lib/loi-mic.js"></script>
-<script src="lib/kho.js"></script>
+<script src="lib/loi-mic.js?v=4"></script>
+<script src="lib/hai-tai.js"></script>
+<script src="lib/kho.js?v=2"></script>
 <script src="lib/khau-hinh.js"></script>
 </head>
 <body>
@@ -532,7 +533,7 @@ function yin(buf, sr) {
   return sr / (tau + (den ? (a - c) / (2 * den) : 0));
 }
 
-let micSrc;
+let micSrc, thuRa = null;
 let ac, stream, an, rec, recChunks, recURL, frames, raf, recog, heard, recogErr, testing = null, stopTimer;
 
 async function startTest(i, p = null) {
@@ -545,6 +546,7 @@ async function startTest(i, p = null) {
     if (stream && !stream.getAudioTracks().some(t => t.readyState === 'live')) stream = null;  // iOS tắt mic khi chuyển app
     if (!stream) { try { stream = await moMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false }); } catch (e) { e.laMic = 1; throw e; } }
     if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; try { ac = new AC({ latencyHint: 'interactive' }); } catch (_) { ac = new AC(); } an = ac.createAnalyser(); an.fftSize = 2048; }
+    stream = await giuMicTaiNghe(stream, { echoCancellation: false, noiseSuppression: false, autoGainControl: false, voiceIsolation: false }, ac);
     if (micSrc) micSrc.disconnect();
     micSrc = ac.createMediaStreamSource(stream); micSrc.connect(an);
     await ac.resume();
@@ -552,7 +554,7 @@ async function startTest(i, p = null) {
 
   frames = []; heard = null; recogErr = null; recChunks = [];
   if (recURL) { URL.revokeObjectURL(recURL); recURL = null; }
-  try { rec = new MediaRecorder(stream); rec.ondataavailable = e => e.data.size && recChunks.push(e.data); rec.start(); } catch { rec = null; }
+  try { if (thuRa) thuRa.bo(); thuRa = HaiTai.mic(ac, micSrc, stream); rec = new MediaRecorder(thuRa.luong()); rec.ondataavailable = e => e.data.size && recChunks.push(e.data); rec.start(); } catch { rec = null; }
   if (SR) {
     try {
       // continuous: đọc nhiều phần có ngắt (う · す) hay đọc lặp (つ つ つ) thì máy vẫn nghe hết, không dừng sau phần đầu
@@ -597,6 +599,7 @@ async function stopTest() {
   await Promise.all([recDone, recogDone]);
   // Tắt mic ngay sau khi chấm: khi mic còn mở, iPhone phát tiếng mẫu và bản thu ra loa trong thay vì loa ngoài.
   if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+  if (thuRa) { thuRa.bo(); thuRa = null; }
   if (micSrc) { micSrc.disconnect(); micSrc = null; }
   if (recChunks.length) recURL = URL.createObjectURL(new Blob(recChunks, { type: rec.mimeType || 'audio/mp4' }));
   const res = await score(testing.item);
@@ -786,6 +789,7 @@ async function napBaiPhatAm(id) {
     const db = await new Promise((ok, no) => { const r = indexedDB.open('hochat-luyenbai', 1); r.onupgradeneeded = () => r.result.createObjectStore('songs', { keyPath: 'id' }); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
     const s = await new Promise((ok, no) => { const q = db.transaction('songs').objectStore('songs').get(id); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); });
     if (!s) { $('warn').textContent = 'Không tìm thấy bài trong máy.'; return; }
+    Kho.chuanLoi(s);
     const L = DATA[s.lang];
     if (s.vocal || s.audio) { caSi = new Audio(URL.createObjectURL(s.vocal || s.audio)); caSi.preload = 'auto'; caSi.rieng = !!s.vocal; }
     if (!L) { $('warn').textContent = 'Phần Phát âm hiện có tiếng Việt, Trung, Anh, Nhật, Hàn. Bài "' + s.title + '" không thuộc các tiếng này.'; return; }

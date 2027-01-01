@@ -177,7 +177,7 @@ document.documentElement.classList.add('sang');</script>
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
-<script src="lib/loi-mic.js"></script>
+<script src="lib/loi-mic.js?v=4"></script>
 <script src="lib/giong-mau.js"></script>
 <script src="lib/mo-phong.js"></script>
 </head>
@@ -662,6 +662,7 @@ async function startMic() {
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'NoMedia' };
     stream = await moMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+    stream = await giuMicTaiNghe(stream, { echoCancellation: false, noiseSuppression: false, autoGainControl: false }, ctx);
     const src = ctx.createMediaStreamSource(stream); micSrc = src; hissAn = null;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 60;
     analyser = ctx.createAnalyser(); analyser.fftSize = 4096; tbuf = new Float32Array(analyser.fftSize);

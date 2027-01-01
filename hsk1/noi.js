@@ -149,7 +149,7 @@
   }
 
   /* ============ Thu và chấm ============ */
-  let ac, an, stream, micSrc, rec, chunks, recog, heard, recogErr, frames, raf, phien = null;
+  let ac, an, stream, micSrc, rec, chunks, recog, heard, recogErr, frames, raf, thuRa = null, phien = null;
   Noi.dangNghe = () => !!phien;
   Noi.dung = () => phien && phien.dung();
   // muc: { zh: chữ cần nói, sy: [âm tiết có dấu], chu: [chữ ứng từng âm tiết] }
@@ -170,7 +170,7 @@
 
     frames = []; heard = null; recogErr = null; chunks = [];
     if (Noi.ghiAm) { URL.revokeObjectURL(Noi.ghiAm); Noi.ghiAm = null; }
-    try { rec = new MediaRecorder(stream); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } catch { rec = null; }
+    try { if (thuRa) thuRa.bo(); thuRa = HaiTai.mic(ac, micSrc, stream); rec = new MediaRecorder(thuRa.luong()); rec.ondataavailable = e => e.data.size && chunks.push(e.data); rec.start(); } catch { rec = null; }
     if (SRC) {
       try {
         recog = new SRC(); recog.lang = 'zh-CN'; recog.interimResults = false; recog.continuous = true; recog.maxAlternatives = 5;
@@ -211,6 +211,7 @@
     await Promise.all([recDone, recogDone]);
     // Tắt mic ngay: khi mic còn mở, iPhone phát tiếng ra loa trong (loa nghe gọi) thay vì loa ngoài
     if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    if (thuRa) { thuRa.bo(); thuRa = null; }
     if (micSrc) { micSrc.disconnect(); micSrc = null; }
     if (chunks.length) Noi.ghiAm = URL.createObjectURL(new Blob(chunks, { type: (rec && rec.mimeType) || 'audio/mp4' }));
     phien = null;

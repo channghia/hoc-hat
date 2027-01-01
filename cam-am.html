@@ -131,7 +131,7 @@ header #btnMon { min-height: 40px; padding: 0 10px; white-space: nowrap; }
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
-<script src="lib/loi-mic.js"></script>
+<script src="lib/loi-mic.js?v=4"></script>
 <script src="lib/giong-em.js"></script>
 </head>
 <body>
@@ -818,7 +818,8 @@ let mic = null;
 async function openMic() {
   if (mic) return mic;
   const c = ac();
-  const stream = await moMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  const AU = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  const stream = await giuMicTaiNghe(await moMic(AU), AU, c);
   if (c.state !== 'running') await c.resume().catch(() => {});
   const src = c.createMediaStreamSource(stream), an = c.createAnalyser(), mute = c.createGain();
   an.fftSize = 4096; mute.gain.value = 0;
@@ -830,6 +831,7 @@ function closeMic() {
   if (!mic || rec || ST.mon) return;
   try { mic.src.disconnect(); mic.an.disconnect(); } catch (_) {}
   mic.stream.getTracks().forEach(t => t.stop()); mic = null;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // trả lại kiểu chỉ phát
 }
 function setMon() {
   if (monGain && ctx) monGain.gain.setTargetAtTime(ST.mon ? ST.monVol : 0, ctx.currentTime, 0.01);
