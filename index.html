@@ -86,7 +86,7 @@
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
-<script src="lib/loi-mic.js?v=6"></script>
+<script src="lib/loi-mic.js?v=7"></script>
 <script src="lib/hai-tai.js"></script>
 <script src="lib/kho.js?v=2"></script>
 <script src="lib/doi-tong.js"></script>
@@ -270,7 +270,7 @@ function setSession(t) {
 }
 // iOS chỉ cho phát âm thanh khi AudioContext được tạo/resume ngay trong lần chạm, trước mọi await.
 function unlock() {
-  setSession();
+  if (!(IS_IOS && dangMo)) setSession();   // đang nối tai nghe thì đừng đổi kiểu phiên giữa chừng
   if (!ctx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     // Bộ đệm: 'interactive' là mức cân bằng; 'thấp nhất' (0) nhanh hơn nhưng Safari dễ bị ngắt quãng.
@@ -286,6 +286,7 @@ let everRan = false, status = null, interrupted = false;
 function onCtxState() {
   log('AudioContext: ' + ctx.state);
   if (!ready) return;
+  if (IS_IOS && choDo && ctx.state === 'running' && !dangMo && stream && !(rec && rec.state === 'recording')) { choDo = false; everRan = true; start(); return; }   // giờ mới đo được đường tiếng
   if (ctx.state === 'suspended' && !everRan) { if (monitoring) say('Bấm vào trang một lần để bật tiếng nghe giọng.', 'warn'); return; }
   if (ctx.state === 'running' && !everRan) { everRan = true; if (status) say(...status); return; }
   if (ctx.state === 'interrupted' || ctx.state === 'suspended') { interrupted = true; say('Âm thanh bị ngắt (cuộc gọi, chuyển ứng dụng).', 'warn', ['Bật lại', resume]); }
@@ -340,7 +341,7 @@ const TIPS = {
   Insecure: 'Micro chỉ chạy khi trang mở qua https.',
   NoMedia: 'Hãy mở link bằng Safari hoặc Chrome, không mở trong Zalo hay Messenger.'
 };
-let curMic = '', hasExt = false, lastExt = null;
+let curMic = '', hasExt = false, lastExt = null, choDo = false, epDo = false;
 // Nhận ra tai nghe/mic rời qua tên thiết bị. Mic hoặc loa có sẵn của máy thì không bật nghe giọng.
 const BUILTIN = /built-?in|macbook|imac|mac mini|mac studio|internal|integrated|tích hợp|realtek|microphone array|mảng micro|conexant|intel.*smart sound|iphone|ipad|^default$|^mặc định$/i;
 const EXTERNAL = /usb|headset|headphone|earphone|tai nghe|airpods|earpods|buds|bluetooth|hands-free|external|jabra|hyperx|logitech|razer|steelseries|corsair|sennheiser|plantronics|poly|audio-technica|yeti|rode|shure|focusrite|scarlett|behringer|presonus|motu|fifine|maono|boya|line in|line-in/i;
@@ -352,65 +353,43 @@ function externalAudio(micLabel, outLabel) {
   return { ok: false, why: m ? (BUILTIN.test(m) ? 'mic của máy' : 'chưa rõ mic') : 'không đọc được tên mic' };
 }
 function confirmed() { try { return JSON.parse(localStorage.getItem('hh.tainghe') || '[]'); } catch (_) { return []; } }
+// iPhone: bật nghe giọng theo yêu cầu, nhưng đo lại trước; tiếng đang ra loa thì không bật, kẻo hú.
+async function batMonIos() {
+  for (let i = 0; i < 60 && dangMo; i++) await nghi(100);
+  taiNgheMoi(); epDo = true; await noiLai(); if (!stream) return false;
+  if (window.tiengOk) { try { localStorage.setItem('hh.tainghe', JSON.stringify([...new Set([...confirmed(), curMic])])); } catch (_) {} hasExt = lastExt = true; if (!monitoring) setMonitoring(true); say('Đang nghe giọng. Mic: ' + curTen() + '.'); return true; }
+  if (!window.tuyenLech) say('iPhone đang phát ra loa ngoài nên chưa bật nghe giọng, để tránh hú. Rút tai nghe ra cắm lại rồi thử lại.', 'warn'); return false;
+}
+const curTen = () => (stream && stream.getAudioTracks()[0].label) || 'mặc định';
 function askHeadset() {
   say('Chưa thấy tai nghe hay mic rời nên không phát giọng ra loa, để tránh hú. Vẫn thu và nghe lại được.', 'warn',
     ['Tôi đang đeo tai nghe', async () => {
-      if (IS_IOS) { unlock(); await noiLai(); if (hasExt || !stream) return; }   // tìm lại mic tai nghe trước đã
+      if (IS_IOS) { unlock(); await batMonIos(); return; }
       try { localStorage.setItem('hh.tainghe', JSON.stringify([...new Set([...confirmed(), curMic])])); } catch (_) {}
       hasExt = lastExt = true; setMonitoring(true);
       log('Người dùng xác nhận có tai nghe với mic này'); say('Đang nghe giọng qua tai nghe.');
     }]);
 }
-const micLech = s => !!(IS_IOS && window.micMuon && s && s.getAudioTracks()[0].label !== window.micMuon);
-let giuLuc = [];
-function canhMic() {   // iOS đổi mic muộn hơn: mở lại, nhiều nhất 3 lần trong 30 giây để không lặp mãi
-  if (!stream || dangMo || micHeld || !micLech(stream) || stream.getAudioTracks()[0].readyState !== 'live') return;
-  if (rec && rec.state === 'recording') { setTimeout(canhMic, 1500); return; }   // không cắt ngang bản thu
-  const nay = performance.now(); giuLuc = giuLuc.filter(t => nay - t < 30000);
-  if (giuLuc.length >= 3) {   // chịu thua thì báo đúng mic đang thu thật
-    const ten = stream.getAudioTracks()[0].label; if (canhMic.bao === stream) return; canhMic.bao = stream;
-    log('iOS vẫn giữ mic "' + ten + '", thôi không mở lại nữa');
-    [...$('devices').options].forEach(o => { o.selected = o.textContent === ten; });
-    status = ['iPhone cứ tự đổi về "' + ten + '". Chọn lại tai nghe ở ô Thu.', 'warn']; say(...status); return;
-  }
-  giuLuc.push(nay); log('iOS đổi mic giữa chừng, mở lại mic tai nghe'); start();
-}
-// Có lúc vừa tải lại trang (chọn bài), iOS chỉ liệt kê mic của máy dù tai nghe vẫn cắm; mở lại mic không đủ (nhật ký
-// 1/1/2027). Vừa dùng tai nghe gần đây thì tự nối lại kiểu Nghe lại một lần, không được thì làm lại ở cú chạm đầu tiên.
-let timLai = 0;
-function timTaiNghe(tr) {
-  if (window.micMuon) timLai = 0;
-  if (!IS_IOS || window.micMuon || !vuaCoTaiNghe()) return;
-  if (timLai === 1) { timLai = 2; window.tuyenLech = true; return; }   // tự nối không được: chờ một cú chạm
-  if (timLai === 2) { timLai = 0; quenTaiNghe(); log('Nối lại trong cú chạm vẫn không thấy tai nghe, coi như đã rút'); return; }
-  setTimeout(() => {
-    if (!stream || stream.getAudioTracks()[0] !== tr || dangMo || micHeld || timLai || (rec && rec.state === 'recording')) return;
-    timLai = 1; log('Chưa thấy tai nghe vừa dùng, nối lại'); noiLai();
-  }, 300);
-}
-// iOS còn đổi về mic và loa của máy giữa chừng, có lúc không báo sự kiện nào: cứ vài giây, sau khi thu, khi nhạc dừng và
-// khi quay lại trang thì kiểm lại. Đang thu, đang phát hay đang chờ thu câu thì không đụng vào, kẻo ngắt tiếng giữa bài.
-const dangBan = () => !ready || !stream || dangMo || micHeld || document.hidden || window.tuyenLech || (rec && rec.state === 'recording') || kNghe || kMoDang || kClip || !mu.paused || !pb.paused;
+let giuLuc = [];   // các lần tự mở lại gần đây: nhiều nhất 3 lần trong 30 giây để không lặp mãi
+const conLuot = () => { const nay = performance.now(); giuLuc = giuLuc.filter(t => nay - t < 30000); return giuLuc.length < 3 && !!giuLuc.push(nay); };
 const nghi = ms => new Promise(r => setTimeout(r, ms));
-let dangSoat = false;
-async function soatTuyen(vi) {
-  if (!IS_IOS || dangSoat || dangBan()) return;
-  dangSoat = true;
-  try {
-    if (stream.getAudioTracks()[0].readyState !== 'live') return;
-    if (micLech(stream)) { canhMic(); return; }
-    if (window.micMuon ? tuyenChiuThua() || await dungTuyen() : !vuaCoTaiNghe()) return;
-    await nghi(600);   // iOS đang đổi dở thì danh sách mic lệch trong chốc lát
-    if (dangBan() || (window.micMuon && await dungTuyen())) return;
-    const nay = performance.now(); giuLuc = giuLuc.filter(t => nay - t < 30000); if (giuLuc.length >= 3) return;
-    giuLuc.push(nay); log(`iOS đưa đường tiếng về máy (${vi}), nối lại tai nghe`); start();
-  } catch (e) { if (!soatTuyen.loi) { soatTuyen.loi = 1; log('Kiểm đường tiếng lỗi: ' + e.message); } } finally { dangSoat = false; }
+window.logMic = t => log(t);
+// iOS đổi sang mic của máy, hoặc tiếng nghe giọng dội lại to bất thường (sắp hú): tắt nghe giọng ngay rồi kiểm lại đường tiếng.
+function ngoTuyen(vi) {
+  if (!IS_IOS || !stream || dangMo || micHeld) return;
+  if (monitoring) { lastExt = hasExt = false; setMonitoring(false); }
+  log('Nghi tiếng không còn ở tai nghe: ' + vi);
+  (function thu() {
+    if (!stream || dangMo || micHeld) return;
+    if ((rec && rec.state === 'recording') || kNghe || kMoDang || !mu.paused || !pb.paused) { clearTimeout(ngoTuyen.hen); ngoTuyen.hen = setTimeout(thu, 1500); return; }   // không cắt ngang bản thu hay nhạc
+    if (conLuot()) start();
+  })();
 }
-if (IS_IOS) {
-  setInterval(() => soatTuyen('kiểm định kỳ'), 4000);
-  document.addEventListener('visibilitychange', () => setTimeout(() => soatTuyen('quay lại trang'), 800));
-  ['pause', 'ended'].forEach(k => $('music').addEventListener(k, () => setTimeout(() => soatTuyen('nhạc dừng'), 800)));
-}
+if (IS_IOS) { const b = new Float32Array(2048); let to = 0; setInterval(() => {
+  if (!monitoring || !anMon) { to = 0; return; }
+  anMon.getFloatTimeDomainData(b); let t = 0; for (const x of b) t += x * x; to = Math.sqrt(t / b.length) > 0.6 ? to + 1 : 0;
+  if (to >= 6) { to = 0; ngoTuyen('tiếng nghe giọng to bất thường, có thể đang hú'); }
+}, 120); }
 // Tắt mic, kéo đường tiếng sang tai nghe rồi mở lại mic. Gọi thẳng trong cú chạm thì chắc chắn được phép phát.
 async function noiLai() {
   if (stream) stream.getTracks().forEach(t => { t.onended = t.onmute = t.onunmute = null; t.stop(); });
@@ -423,8 +402,7 @@ function moLaiSauNgat(tr) {
   const thu = () => {
     if (!stream || stream.getAudioTracks()[0] !== tr || tr.readyState !== 'ended' || dangMo || micHeld) return;
     if (rec && rec.state === 'recording') return;
-    const nay = performance.now(); giuLuc = giuLuc.filter(t => nay - t < 30000); if (giuLuc.length >= 3) return;
-    giuLuc.push(nay); log('Mic bị ngắt, tự mở lại'); start();
+    if (!conLuot()) return; log('Mic bị ngắt, tự mở lại'); start();
   };
   if (document.hidden) document.addEventListener('visibilitychange', () => setTimeout(thu, 600), { once: true }); else setTimeout(thu, 600);
 }
@@ -441,21 +419,20 @@ async function moMicTrang(deviceId, lan) {
     // Tắt mọi xử lý của trình duyệt/máy để thu đúng giọng thật; lọc tiếng vọng chỉ bật khi người dùng chọn.
     const c = { echoCancellation: aecOn(), noiseSuppression: false, autoGainControl: false };
     if (deviceId) c.deviceId = { exact: deviceId };
-    // iPhone: tự tìm mic của tai nghe (xem lib/loi-mic.js), không ghim theo mic lần trước.
+    // iPhone: để iOS tự chọn mic, không ghim theo mic lần trước, rồi đo xem tiếng có ra loa không (xem lib/loi-mic.js).
     if (IS_IOS) {
       delete c.deviceId;
-      const s = await giuMicTaiNghe(await moMicTaiNghe(c), c, ctx, () => lan === lanMo);
+      const s = await giuMicTaiNghe(await moMicTaiNghe(c), c, ctx, () => lan === lanMo, epDo || confirmed().length ? 'ep' : true); epDo = false;
       if (lan !== lanMo) { s.getTracks().forEach(t => t.stop()); return; }   // đã có lần mở mới hơn
       stream = s;
     }
     else try { stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
     catch (e) { if (e.name !== 'OverconstrainedError') throw e; delete c.deviceId; log('Mic đã chọn không còn, dùng mic mặc định'); stream = await navigator.mediaDevices.getUserMedia({ audio: c }); }
     const tr = stream.getAudioTracks()[0];
-    if (IS_IOS) { tr.addEventListener('configurationchange', () => setTimeout(canhMic, 300)); [1000, 2500, 5000].forEach(ms => setTimeout(() => { if (stream && stream.getAudioTracks()[0] === tr) canhMic(); }, ms)); }
+    if (IS_IOS) tr.addEventListener('configurationchange', () => setTimeout(() => { if (stream && stream.getAudioTracks()[0] === tr && /iphone|ipad/i.test(tr.label)) ngoTuyen('iOS đổi sang mic "' + tr.label + '"'); }, 300));
     tr.onmute = () => { log('Mic bị hệ thống tạm tắt'); say('Micro bị tạm tắt.', 'warn', ['Bật lại', resume]); };
     tr.onunmute = () => { log('Mic có lại'); onCtxState(); };
     tr.onended = () => { log('Mic bị ngắt'); say('Micro bị ngắt (rút tai nghe?).', 'warn', ['Bật lại', resume]); if (IS_IOS) moLaiSauNgat(tr); };
-    timTaiNghe(tr);
     build();
     // Không chờ resume: trước cú bấm đầu tiên, Chrome giữ AudioContext ở trạng thái tạm dừng.
     ctx.resume().catch(() => {});
@@ -472,18 +449,19 @@ async function moMicTrang(deviceId, lan) {
     ready = true;
     navigator.mediaDevices.enumerateDevices().then(ds => { devSig = sigOf(ds); });
     const l = (tr.label || '').toLowerCase();
-    tuyenOk = !!(IS_IOS && window.micMuon && await dungTuyen().catch(() => false));
     const outDef = await fillOutputs();
     curMic = tr.getSettings ? tr.getSettings().deviceId || tr.label : tr.label;
     // Nghe giọng là mặc định, nhưng chỉ chạy khi đã có tai nghe/mic rời để tránh vọng và hú.
     const ex = externalAudio(tr.label, outDef && outDef.label);
     log(`Thiết bị ngoài: ${ex.ok ? 'có' : 'chưa'} (${ex.why}) · ra: "${outDef ? outDef.label : '?'}"`);
     // Mic của máy từng được xác nhận "đang đeo tai nghe" thì không tính khi đang mất dấu tai nghe vừa dùng.
-    hasExt = !(sinkCho && !tuyenOk) && (ex.ok || (confirmed().includes(curMic) && !(IS_IOS && !window.micMuon && vuaCoTaiNghe())));   // tiếng chưa ra được tai nghe thì chưa bật nghe giọng, kẻo hú
+    hasExt = !sinkCho && (ex.ok || confirmed().includes(curMic));   // tiếng chưa ra được tai nghe thì chưa bật nghe giọng, kẻo hú
+    if (IS_IOS) { hasExt = window.tiengOk === true && (ex.ok || vuaCoTaiNghe() || confirmed().includes(curMic)); choDo = window.tiengOk === null && ctx.state !== 'running'; }   // iPhone: tin số đo, không tin tên
     if (hasExt !== lastExt) { lastExt = hasExt; setMonitoring(hasExt && !(window.Khung && Khung.muonMon() === '0')); }
     const bt = /airpods|bluetooth|buds|hands-free/.test(l);
-    if (choCham()) say(window.micMuon ? CHAM : 'Không thấy tai nghe nữa. Nếu vẫn đang cắm, chạm vào màn hình một lần để nối lại.', 'warn');
+    if (choCham()) say(hasExt ? 'Đang nghe giọng, nhưng iPhone đang dùng mic của máy. Chạm vào màn hình một lần để nối mic tai nghe.' : CHAM, 'warn');
     else if (bt) say('Đang dùng tai nghe Bluetooth: trễ cao, nên dùng tai nghe có dây hoặc USB.', 'bad');
+    else if (!hasExt && choDo) say('Bấm vào trang một lần để app kiểm tai nghe rồi bật nghe giọng.', 'warn');
     else if (!hasExt) askHeadset();
     else if (aecOn()) { status = ['Lọc tiếng vọng đang bật: tiếng hát nhỏ hoặc để mic xa có thể bị cắt lúc có lúc không. Tắt trong Cài đặt nếu bị.', 'warn']; say(...status); }
     else { status = ['Mic: ' + (tr.label || 'mặc định') + ' · đang nghe giọng qua tai nghe.']; say(...status); }
@@ -511,6 +489,7 @@ navigator.mediaDevices && navigator.mediaDevices.addEventListener && navigator.m
     if (sig === devSig) return; devSig = sig;
     if (!ready || (rec && rec.state === 'recording')) return;
     log('Thiết bị thay đổi (cắm/rút tai nghe?), mở lại mic');
+    if (IS_IOS) taiNgheMoi();
     start(savedMic());
   }, 700);
 });
@@ -529,18 +508,18 @@ function savedOut() { try { return localStorage.getItem('hh.out') || ''; } catch
 //   Cách này trễ hơn một chút, nên để "Mặc định" thì vẫn đi đường thẳng.
 const CAN_SINK = typeof (window.AudioContext || {}).prototype?.setSinkId === 'function';
 const CAN_EL_SINK = !CAN_SINK && typeof (window.HTMLMediaElement || {}).prototype?.setSinkId === 'function';
-const CAN_PICK = CAN_SINK || CAN_EL_SINK;
+const CAN_PICK = !IS_IOS && (CAN_SINK || CAN_EL_SINK);   // iPhone: ép nguồn phát qua thẻ <audio> thì nghe giọng bị câm (user thử 1/1/2027), để iOS tự đưa tiếng ra tai nghe
 let sinkEl = null, sinkDest = null, curSink = '';
 // Safari/iPhone chỉ cho đổi nguồn phát sau một cú chạm: nhớ lại, chạm đầu tiên ở bất kỳ đâu thì đổi.
-let sinkCho = '', tuyenOk = false;   // tuyenOk: iOS đã đưa đường tiếng sang tai nghe, chưa đổi được nguồn phát cũng không cần nhắc chạm
-const choCham = () => (sinkCho && !tuyenOk) || (IS_IOS && window.tuyenLech);
-const CHAM = 'Chạm vào màn hình một lần để tiếng ra tai nghe.';
+let sinkCho = '';
+const choCham = () => sinkCho || (IS_IOS && window.tuyenLech);
+const CHAM = 'Tiếng chưa ra tai nghe nên chưa bật nghe giọng. Nếu đang cắm tai nghe, chạm vào màn hình một lần để nối lại.';
 // Tự nối tai nghe lúc vào trang không được: làm lại một lần ngay trong cú chạm đầu tiên. Bấm đúng nút thu khi mic đang
 // mở lại thì đợi mic xong mới thu, kẻo thu vào luồng mic đã tắt.
 document.addEventListener('click', async e => {
   if (!IS_IOS || micHeld || (rec && rec.state === 'recording')) return;
   const lech = window.tuyenLech && stream && !dangMo, nut = e.target.closest && e.target.closest('#recBtn,#kCauBtn');
-  if (e.target.closest && e.target.closest('#playBtn')) { window.tuyenLech = false; return; }   // Nghe lại tự làm việc này
+  if (e.target.closest && e.target.closest('#playBtn,#kMon,#msg button')) { window.tuyenLech = false; return; }   // các nút này tự nối lại
   if (!lech && !(nut && dangMo)) return;
   if (nut) { e.stopImmediatePropagation(); e.preventDefault(); say('Đang nối tai nghe, xong sẽ tự thu…'); }
   if (lech) { window.tuyenLech = false; log('Cú chạm đầu: nối lại tai nghe'); await noiLai(); }
@@ -560,21 +539,14 @@ async function fillOutputs() {
   const def = outs.find(d => d.deviceId === 'default') || outs[0];
   if (!CAN_PICK || !outs.length) {
     const o = document.createElement('option');
-    o.textContent = (def && def.label ? cleanLbl(def.label) : 'Theo máy') + ' · đổi trong cài đặt âm thanh của máy';
+    o.textContent = IS_IOS ? 'Theo iPhone (tự ra tai nghe đang cắm)' : (def && def.label ? cleanLbl(def.label) : 'Theo máy') + ' · đổi trong cài đặt âm thanh của máy';
     sel.appendChild(o); sel.disabled = true;
     sel.title = CAN_PICK ? 'Trình duyệt chưa cho trang thấy danh sách loa/tai nghe. Đổi trong cài đặt âm thanh của máy.'
       : 'Trình duyệt này chưa cho chọn nguồn phát trên trang. Dùng Chrome hoặc Safari mới, hoặc đổi trong cài đặt âm thanh của máy.';
-    log('Không chọn được nguồn phát trên trang: ' + (CAN_PICK ? 'trình duyệt không liệt kê loa' : 'trình duyệt không hỗ trợ'));
+    if (!IS_IOS) log('Không chọn được nguồn phát trên trang: ' + (CAN_PICK ? 'trình duyệt không liệt kê loa' : 'trình duyệt không hỗ trợ'));
     return def;
   }
   let want = savedOut(); if (want && !outs.some(d => d.deviceId === want)) want = '';
-  // iPhone: mic đã là tai nghe mà tiếng vẫn ra loa của máy (nhật ký 1/1/2027). Chưa chọn nguồn phát, hoặc tai nghe đã
-  // chọn không còn cắm, thì tự lấy loa của tai nghe (cùng tên với mic rời). Tự chọn "Mặc định" (lưu '') thì giữ nguyên.
-  if (IS_IOS && !want) {
-    let luu = null; try { luu = localStorage.getItem('hh.out'); } catch (_) {}
-    const tai = luu === '' ? null : outs.find(o => o.label && !/iphone|ipad/i.test(o.label) && tatCa.some(d => d.kind === 'audioinput' && d.label === o.label));
-    if (tai) { want = tai.deviceId; log('Tự chọn nguồn phát: ' + tai.label); }
-  }
   if (!outs.some(d => d.deviceId === 'default')) {  // Safari không có mục "default" riêng
     const o = document.createElement('option'); o.value = ''; o.textContent = 'Theo máy (mặc định)'; o.selected = !want; sel.appendChild(o);
   }
@@ -647,13 +619,14 @@ function doMon(luc) {
     if (++n < 40) return; clearInterval(h);
     const t = stream && stream.getAudioTracks()[0];
     log(`Nghe giọng (${luc}): mic vào ${db(vao)} · ra ${db(ra)} · nút ${monitoring ? 'bật' : 'tắt'} · mic ${t ? t.label + ' ' + t.readyState + (t.muted ? ' bị tắt' : '') : 'không có'} · âm thanh ${ctx.state} chạy ${(ctx.currentTime - t0).toFixed(1)} s · `
-      + (curSink ? `thẻ audio ${sinkEl.paused ? 'dừng' : 'phát'} ${(sinkEl.currentTime - el0).toFixed(1)} s` : 'đi thẳng') + ` · phiên ${navigator.audioSession ? navigator.audioSession.type : '?'} · đường tiếng ${window.micMuon ? (await dungTuyen().catch(() => null)) ? 'tai nghe' : 'máy' : 'không có tai nghe'}`);
+      + (curSink ? `thẻ audio ${sinkEl.paused ? 'dừng' : 'phát'} ${(sinkEl.currentTime - el0).toFixed(1)} s` : 'đi thẳng') + ` · phiên ${navigator.audioSession ? navigator.audioSession.type : '?'} · đo ra loa: ${window.tiengOk == null ? 'chưa đo' : window.tiengOk ? 'không' : 'có'}`);
   }, 100);
 }
 // Nút 🎧 chung ở thanh đầu trang (lib/khung.js) điều khiển đường nghe giọng của trang này.
 if (window.Khung) Khung.giaoMon({
   async bat() {
     if (!ready) throw { name: 'NotReadableError', message: 'micro chưa mở xong' };
+    if (IS_IOS) { unlock(); if (!hasExt || window.tiengOk !== true) { if (!await batMonIos()) throw { name: 'RaLoa' }; return; } }
     try { localStorage.setItem('hh.tainghe', JSON.stringify([...new Set([...confirmed(), curMic])])); } catch (_) {}
     hasExt = lastExt = true; setMonitoring(true); if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   },
@@ -979,7 +952,7 @@ function batThu() {
   rec.onstop = () => {
     clearTimeout(kHenDung); if (kS && (kClip || !mu.paused)) kDungNhac('bản thu đã dừng');
     $('recBtn').classList.remove('rec'); $('recBtn').querySelector('span').textContent = kS ? (kNgheTruoc ? 'Nghe rồi hát liền' : 'Thu liền') : 'Thu âm';
-    $('kCauBtn').classList.remove('rec'); kNutCau(); setTimeout(() => soatTuyen('thu xong'), 1200);
+    $('kCauBtn').classList.remove('rec'); kNutCau();
     const sec = ((performance.now() - recT0) / 1000).toFixed(1), size = chunks.reduce((a, c) => a + c.size, 0);
     if (kS) kVGhi();
     log(`Thu xong ${sec} s, ${(size / 1024).toFixed(0)} KB, ${rec.mimeType}${thuRa && thuRa.kieu ? ' · mic có tiếng ở: ' + ({ t: 'kênh trái', p: 'kênh phải', hai: 'cả hai kênh' })[thuRa.kieu] : ''}`);

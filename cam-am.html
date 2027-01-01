@@ -131,7 +131,7 @@ header #btnMon { min-height: 40px; padding: 0 10px; white-space: nowrap; }
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
-<script src="lib/loi-mic.js?v=6"></script>
+<script src="lib/loi-mic.js?v=7"></script>
 <script src="lib/giong-em.js"></script>
 </head>
 <body>
@@ -815,11 +815,12 @@ function monChain(c) {
 const BUILTIN = /built-?in|macbook|imac|mac mini|internal|integrated|tích hợp|microphone array|iphone|ipad|^default$|^mặc định$/i;
 // Một luồng mic dùng chung: mở khi bấm Thu hoặc bật Nghe giọng, đóng khi cả hai đều tắt.
 let mic = null;
-async function openMic() {
+async function openMic(nghe) {
   if (mic) return mic;
   const c = ac();
   const AU = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-  const stream = await giuMicTaiNghe(await moMic(AU), AU, c);
+  const stream = await giuMicTaiNghe(await moMic(AU), AU, c, null, nghe && 'ep');
+  if (nghe && window.tiengOk === false) { stream.getTracks().forEach(t => t.stop()); throw { name: 'RaLoa' }; }
   if (c.state !== 'running') await c.resume().catch(() => {});
   const src = c.createMediaStreamSource(stream), an = c.createAnalyser(), mute = c.createGain();
   an.fftSize = 4096; mute.gain.value = 0;
@@ -842,7 +843,8 @@ function setMon() {
 // Nút 🎧 nằm ở khung chung (lib/khung.js); trang này giao cho nó đường mic riêng (dùng chung với Thu).
 if (window.Khung) Khung.giaoMon({
   async bat() {
-    await openMic();
+    if (mic && !rec) closeMic();
+    await openMic(true);
     ST.mon = true; setMon();
     if (BUILTIN.test(mic.label)) Khung.toast('Đang dùng mic của máy: nếu không đeo tai nghe sẽ bị hú, hãy tắt Nghe giọng.', 5000);
   },
