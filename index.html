@@ -484,7 +484,7 @@ document.addEventListener('click', async () => {
 }, { capture: true });
 const cleanLbl = l => (l || '').replace(/^(default|mặc định|communications)\s*-\s*/i, '');
 async function fillOutputs() {
-  const outs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audiooutput' && d.deviceId);
+  const tatCa = await navigator.mediaDevices.enumerateDevices(), outs = tatCa.filter(d => d.kind === 'audiooutput' && d.deviceId);
   const sel = $('outs'); sel.innerHTML = '';
   const def = outs.find(d => d.deviceId === 'default') || outs[0];
   if (!CAN_PICK || !outs.length) {
@@ -497,6 +497,13 @@ async function fillOutputs() {
     return def;
   }
   let want = savedOut(); if (want && !outs.some(d => d.deviceId === want)) want = '';
+  // iPhone: mic đã là tai nghe mà tiếng vẫn ra loa của máy (nhật ký 1/1/2027). Chưa chọn nguồn phát, hoặc tai nghe đã
+  // chọn không còn cắm, thì tự lấy loa của tai nghe (cùng tên với mic rời). Tự chọn "Mặc định" (lưu '') thì giữ nguyên.
+  if (IS_IOS && !want) {
+    let luu = null; try { luu = localStorage.getItem('hh.out'); } catch (_) {}
+    const tai = luu === '' ? null : outs.find(o => o.label && !/iphone|ipad/i.test(o.label) && tatCa.some(d => d.kind === 'audioinput' && d.label === o.label));
+    if (tai) { want = tai.deviceId; log('Tự chọn nguồn phát: ' + tai.label); }
+  }
   if (!outs.some(d => d.deviceId === 'default')) {  // Safari không có mục "default" riêng
     const o = document.createElement('option'); o.value = ''; o.textContent = 'Theo máy (mặc định)'; o.selected = !want; sel.appendChild(o);
   }
