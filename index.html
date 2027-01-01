@@ -816,7 +816,7 @@ let csDich = 0;   // số nửa cung dời đường ca sĩ (bội của 12)
 let csDichCo = false;   // đã biết mình hát lệch ca sĩ mấy quãng tám (nhớ theo bài)
 function datDich(midi) {
   if (!BAI.caoDo.length || mu.paused || csDichCo) return;   // lần đầu cất giọng: đoán tạm từ khung đầu
-  const mt = mu.currentTime, sg = BAI.caoDo.filter(([t]) => t > mt - 3 && t < mt + 2).map(p => p[1]);
+  const mt = kGiayNhac(), sg = BAI.caoDo.filter(([t]) => t > mt - 3 && t < mt + 2).map(p => p[1]);
   if (!sg.length) return;
   sg.sort((x, z) => x - z);
   doiDich(12 * Math.round((midi - sg[sg.length >> 1]) / 12));
@@ -832,7 +832,7 @@ function draw(now) {
   // Luôn giữ nốt ca sĩ đang hát trong khung (cách mép ít nhất 2 nửa cung), dù khung đang đi theo giọng mình
   // hay quãng tám vừa đổi: trước đây lúc vừa cất giọng khung nhảy theo giọng mình làm đường ca sĩ ra ngoài.
   if (BAI.caoDo.length && !mu.paused) {
-    const mt = mu.currentTime; let k = 0, hi = BAI.caoDo.length - 1;
+    const mt = kGiayNhac(); let k = 0, hi = BAI.caoDo.length - 1;
     while (k < hi) { const md = (k + hi + 1) >> 1; if (BAI.caoDo[md][0] <= mt) k = md; else hi = md - 1; }
     if (Math.abs(BAI.caoDo[k][0] - mt) < 0.3) { const sp = BAI.caoDo[k][1] + csDich; center = Math.min(sp + 5, Math.max(sp - 5, center)); }
   }
@@ -855,7 +855,7 @@ function draw(now) {
   }
   // Cao độ ca sĩ (từ phần tách lời), chạy theo thời gian nhạc nền.
   if (coTruoc) {
-    const mt = mu.currentTime; g.fillStyle = 'rgba(154,91,11,.45)';
+    const mt = kGiayNhac(), mc = kMotCau(); g.fillStyle = 'rgba(154,91,11,.45)';
     // Giọng nam hát bài ca sĩ nữ (hoặc ngược lại) thường thấp/cao hơn đúng 1 quãng tám: dời đường ca sĩ về quãng tám
     // của mình để hai đường nằm cùng khung (phần chấm cent cũng quy về cùng quãng tám).
     // Xác nhận quãng tám bằng 2 giây hát gần nhất (đủ 40 khung) so với ca sĩ cùng lúc
@@ -877,7 +877,7 @@ function draw(now) {
     g.strokeStyle = 'rgba(154,91,11,.5)'; g.lineWidth = 4; g.lineJoin = g.lineCap = 'round'; g.beginPath();
     let lt = -9, lm = 0;
     const r = mu.playbackRate || 1, tTruoc = (W - X0) / W * TRUC * r;
-    for (const [t, m0] of BAI.caoDo) { const m = m0 + csDich; if (t < mt - X0 / W * TRUC * r) continue; if (t > mt + tTruoc) break; const x = X0 - (mt - t) / r / TRUC * W; if (t - lt < 0.15 && Math.abs(m - lm) < 2) g.lineTo(x, y(m)); else { g.moveTo(x, y(m)); g.lineTo(x + 0.1, y(m)); } lt = t; lm = m; }
+    for (const [t, m0] of BAI.caoDo) { const m = m0 + csDich; if (mc && (t < mc[0] - 0.05 || t > mc[1])) continue; if (t < mt - X0 / W * TRUC * r) continue; if (t > mt + tTruoc) break; const x = X0 - (mt - t) / r / TRUC * W; if (t - lt < 0.15 && Math.abs(m - lm) < 2) g.lineTo(x, y(m)); else { g.moveTo(x, y(m)); g.lineTo(x + 0.1, y(m)); } lt = t; lm = m; }
     g.stroke();
   }
   g.fillStyle = '#075784';
@@ -918,7 +918,7 @@ function napBai(b) {
 let lyrK = -2;
 function showLyric() {
   if (!BAI.loi.length) return;
-  const t = mu.currentTime; let k = -1;
+  const mc = kMotCau(), t = mc ? mc[0] : kGiayNhac(); let k = -1;
   for (let i = 0; i < BAI.loi.length && BAI.loi[i].t <= t; i++) k = i;
   if (k === lyrK) return; lyrK = k;
   // Ba dòng, chiều cao không đổi để đồ thị không nhảy: câu đang hát, phiên âm của nó, câu sau (chỉ lời gốc).
@@ -1395,12 +1395,14 @@ async function kCat(a, b, coGiong) {
 }
 // bo: [nhạc, giọng] cắt từ giây a; het: giây nhạc phải dừng
 // Điểm dừng đặt sẵn trong bộ phát của máy, nên hết câu là im dù trang bị chậm hay đồng hồ của thẻ audio đứng.
-function kClipPhat(bo, a, het, mucGiong) {
+// im: giây nhạc bắt đầu có tiếng; trước đó đoạn cắt vẫn chạy nhưng câm (đồ thị vẫn trôi).
+function kClipPhat(bo, a, het, mucGiong, im) {
   const t = ctx.currentTime + 0.04, vao = Math.max(0, mu.currentTime + 0.04 - a), muc = [+$('musicVol').value, mucGiong];
   const dung = t + het - a - vao; kClip = { het: dung, goc: a + vao - t, ng: [], g: [] };   // goc: giây nhạc = giờ của ctx + goc
   bo.forEach((b, i) => {
     const g = ctx.createGain(), s = ctx.createBufferSource(); s.buffer = b; s.connect(g); g.connect(outBus);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(muc[i], t + 0.03);
+    const mo = Math.max(t, im - kClip.goc);
+    g.gain.setValueAtTime(0, t); g.gain.setValueAtTime(0, mo); g.gain.linearRampToValueAtTime(muc[i], mo + 0.03);
     s.start(t, vao); s.stop(dung + 0.12); kClip.ng.push(s); kClip.g.push(g);
   });
 }
@@ -1410,6 +1412,14 @@ function kClipDung() {
   c.ng.forEach(s => { try { s.stop(t + 0.08); } catch (_) {} });
 }
 const kGiayNhac = () => kClip ? kClip.goc + ctx.currentTime : mu.currentTime;   // giây nhạc đang nghe thấy
+// Đang nghe / thu riêng một câu thì trả [đầu, cuối] câu đó: lời và đường ca sĩ chỉ hiện câu này, không lẫn câu trước
+let kCauCuoi = -1;
+function kMotCau() {
+  if (!kS) return null;
+  const c = kNghe ? kNghe.cau : kPhien && kPhien.cau != null && !mu.paused ? kPhien.cau : null; if (c != null) kCauCuoi = c;
+  const giu = c == null && kNgheTruoc && !kDung && kCauCuoi >= 0 && performance.now() - kBanLuc < 2000;   // quãng ngắn giữa lượt nghe và lượt hát: giữ nguyên lời
+  return c != null || giu ? Kho.mocCau(kS, c != null ? c : kCauCuoi, mu.duration) : null;
+}
 // Dừng nhạc của bài cho chắc: tắt đoạn cắt sẵn, dừng hai thẻ audio và khoá luôn đường tiếng của nhạc nền (noiNhac / kMo mở lại khi phát).
 let kDungSo = 0;
 function kDungNhac(vi) {
@@ -1445,7 +1455,7 @@ async function kTua(el, t, han, con) {
   return false;
 }
 // het: giây nhạc phải dừng (null = phát tới khi có người dừng)
-async function kMo(t, coGiong, het) {
+async function kMo(t, coGiong, het, im = t) {
   kDungSo++; const so = kMoDang = ++kMoSo, con = () => kMoDang === so && !kDung, t0 = performance.now();
   noiNhac();
   if (kV.src && !kVGain) { kVGain = kNoi(kV, 0); kVocOn(!$('kVocOn').classList.contains('off')); }
@@ -1475,8 +1485,8 @@ async function kMo(t, coGiong, het) {
       const p0 = performance.now(), dau = mu.currentTime;
       while (con() && !tuChoi && performance.now() - p0 < 4000) {
         if (!mu.paused && !mu.seeking && mu.currentTime > dau + 0.02) {
-          log(`Nhạc: phát từ ${dau.toFixed(2)} s · mở mất ${Math.round(performance.now() - t0)} ms · giọng ca sĩ ${bo && coG ? 'có' : !coGiong ? 'không dùng' : giong ? 'có' : 'không mở được'} · âm thanh ${ctx ? ctx.state : '–'} · mức ${(+$('musicVol').value).toFixed(2)} · ${bo ? 'cắt sẵn, dừng ở ' + het.toFixed(2) + ' s' : 'phát từ file' + (het != null ? ', dừng ở ' + het.toFixed(2) + ' s' : '')}`);
-          if (bo) kClipPhat(bo, t, het, mucGiong);
+          log(`Nhạc: phát từ ${dau.toFixed(2)} s · mở mất ${Math.round(performance.now() - t0)} ms · giọng ca sĩ ${bo && coG ? 'có' : !coGiong ? 'không dùng' : giong ? 'có' : 'không mở được'} · âm thanh ${ctx ? ctx.state : '–'} · mức ${(+$('musicVol').value).toFixed(2)} · ${bo ? 'cắt sẵn, dừng ở ' + het.toFixed(2) + ' s' + (im > t ? ', có tiếng từ ' + im.toFixed(2) + ' s' : '') : 'phát từ file' + (het != null ? ', dừng ở ' + het.toFixed(2) + ' s' : '')}`);
+          if (bo) kClipPhat(bo, t, het, mucGiong, im);
           kVKeo = 0; kVLechMax = 0;
           return true;
         }
@@ -1510,7 +1520,11 @@ function kThu(cau, lap, daNghe, tiep) {
   if (!stream) return batThu();   // mic chưa mở: batThu tự mở lại và báo
   const nut = $(cau != null && !tiep ? 'kCauBtn' : 'recBtn'); nut.classList.add('rec'); nut.querySelector('span').textContent = 'Dừng';
   // vào trước 1,5 giây để kịp lấy hơi; nhạc chạy thật rồi mới thu, để mốc nhạc ghi kèm bản thu đúng với tiếng nghe thấy
-  kMo(m ? Math.max(0, m[0] - 1.5) : 0, !!kV.src && kVocDang(), kPhien.het).then(ok => {
+  // Kiểu "Nghe xong rồi hát": từ câu 2, 1,5 giây đó là nhạc của câu trước, nghe không biết đâu là đầu câu mình. Nên để câm,
+  // nhạc chỉ vang lên 0,3 giây trước câu, y như lúc vừa nghe ca sĩ. Tốc độ khác 1× (không cắt sẵn được) thì mở nhạc ngay ở chỗ đó.
+  const coTruoc = kNgheTruoc && cau != null && m && kS.times.some(t => t != null && t < m[0] - 0.01), vao = m ? Math.max(0, m[0] - 0.3) : 0;
+  const lay = m ? Math.max(0, m[0] - (coTruoc && mu.playbackRate !== 1 ? 0.3 : 1.5)) : 0;
+  kMo(lay, !!kV.src && kVocDang(), kPhien.het, coTruoc ? vao : lay).then(ok => {
     if (!ok) return;
     tuPhatNhac = true; batThu();
     if (!rec || rec.state !== 'recording') { kDungNhac('không thu được'); kThoiNut(); return; }
