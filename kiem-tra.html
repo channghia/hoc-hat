@@ -50,7 +50,7 @@ td small { display: block; color: var(--dim); font-size: 12px; }
 <link rel="stylesheet" href="giao-dien.css">
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/ban-moi.js" defer></script>
-<script src="lib/loi-mic.js"></script>
+<script src="lib/loi-mic.js?v=4"></script>
 <script src="cham-diem.js"></script>
 </head>
 <body>
@@ -439,7 +439,8 @@ function phat(onXong) {
 function dungPhat() { if (dangPhat) { try { dangPhat.s.stop(); } catch (_) {} dangPhat = null; } }
 async function batThu() {
   const c = ac(true);
-  const stream = await moMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
+  const AU = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  const stream = await giuMicTaiNghe(await moMic(AU), AU, c);
   if (c.state !== 'running') await c.resume().catch(() => {});
   const src = c.createMediaStreamSource(stream), sp = c.createScriptProcessor(4096, 1, 1), mute = c.createGain(); mute.gain.value = 0;
   const parts = []; let pk = 0, lanVe = 0;
