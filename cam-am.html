@@ -131,7 +131,7 @@ header #btnMon { min-height: 40px; padding: 0 10px; white-space: nowrap; }
 <script src="lib/nhat-ky.js"></script>
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
-<script src="lib/loi-mic.js?v=8"></script>
+<script src="lib/loi-mic.js?v=9"></script>
 <script src="lib/giong-em.js"></script>
 </head>
 <body>
@@ -140,7 +140,7 @@ header #btnMon { min-height: 40px; padding: 0 10px; white-space: nowrap; }
     <b>Luyện cảm âm</b>
     <button class="icon" id="gear" aria-label="Cài đặt">⚙</button>
   </header>
-  <nav id="khung"></nav><script src="lib/mot-tieng.js?v=2"></script><script src="lib/khung.js"></script><script src="lib/luot-xem.js" defer></script>
+  <nav id="khung"></nav><script src="lib/mot-tieng.js?v=2"></script><script src="lib/khung.js?v=2"></script><script src="lib/luot-xem.js" defer></script>
   <div class="tabs" role="tablist">
     <button role="tab" id="tabLoop" aria-selected="true">Cắt &amp; Lặp</button>
     <button role="tab" id="tabKb" aria-selected="false">Bàn phím</button>
@@ -803,13 +803,14 @@ function liveYin(x, sr) {
   return sr / (best + (den ? 0.5 * (p - r) / den : 0));
 }
 let monGain = null;
+let monRa = null;
 function monChain(c) {
   if (monGain) return monGain;
   // trần an toàn cho tai bằng bão hòa mềm (không thêm độ trễ như bộ nén)
   const soft = c.createWaveShaper(), K = 2048, cv2 = new Float32Array(K);
   for (let i = 0; i < K; i++) { const x = i / (K - 1) * 2 - 1; cv2[i] = 0.5 * Math.tanh(2 * x); }
   soft.curve = cv2; soft.oversample = 'none';
-  monGain = c.createGain(); monGain.gain.value = 0; monGain.connect(soft); soft.connect(c.destination);
+  monGain = c.createGain(); monGain.gain.value = 0; monGain.connect(soft); soft.connect(c.destination); monRa = soft;
   return monGain;
 }
 const BUILTIN = /built-?in|macbook|imac|mac mini|internal|integrated|tích hợp|microphone array|iphone|ipad|^default$|^mặc định$/i;
@@ -819,12 +820,18 @@ async function openMic(nghe) {
   if (mic) return mic;
   const c = ac();
   const AU = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-  const stream = await giuMicTaiNghe(await moMic(AU), AU, c, null, nghe && 'ep');
-  if (nghe && window.tiengOk === false) { stream.getTracks().forEach(t => t.stop()); throw { name: 'RaLoa' }; }
+  let stream = await moMic(AU), ra = c.destination;
+  const IOS = /iP(hone|ad|od)/.test(navigator.userAgent);
+  if (nghe && IOS) {   // iPhone: nối theo cách đã nhớ ở trang Thu âm; chưa chắc ra tai nghe thì không bật nghe giọng, kẻo hú
+    const tai = await coTaiNghe(), nho = cachNho(), bo = () => { stream.getTracks().forEach(t => t.stop()); throw { name: 'RaLoa' }; };
+    if (tai && !chonMicMay()) { await chuanRa(c); const k = await noiTai(nho ? nho.i : 0, AU, c, stream); stream = k.s; ra = k.ra; if (!k.ok) bo(); }
+    else { const m = await doVong(stream, c); if (m == null || m >= -34) bo(); }
+  } else stream = await giuMicTaiNghe(stream, AU, c);
   if (c.state !== 'running') await c.resume().catch(() => {});
   const src = c.createMediaStreamSource(stream), an = c.createAnalyser(), mute = c.createGain();
   an.fftSize = 4096; mute.gain.value = 0;
-  src.connect(monChain(c)); src.connect(an); an.connect(mute); mute.connect(c.destination);
+  monChain(c); monRa.disconnect(); monRa.connect(ra);
+  src.connect(monGain); src.connect(an); an.connect(mute); mute.connect(c.destination);
   mic = { stream, src, an, buf: new Float32Array(an.fftSize), label: stream.getAudioTracks()[0].label || '' };
   return mic;
 }
