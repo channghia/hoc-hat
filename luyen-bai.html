@@ -111,7 +111,7 @@
 <script src="lib/ban-moi.js" defer></script>
 <script src="lib/lich-su.js"></script>
 <script src="lib/loi-mic.js?v=4"></script>
-<script src="lib/kho.js"></script>
+<script src="lib/kho.js?v=2"></script>
 <script src="lib/nhom-file.js"></script>
 <style>
   /* Kho bài dạng thư mục */
@@ -319,10 +319,10 @@ function parseLyrics(text) {
   const lines = [], times = [], pa = [];
   for (const raw of text.split(/\r?\n/)) {
     const tags = [...raw.matchAll(/\[(\d+):(\d+(?:\.\d+)?)\]/g)];
-    const body = raw.replace(/\[[^\]]*\]/g, '').trim(), m = body.match(/^(.*?\S)\s+\/\s+(.+)$/);   // "văn bản gốc / phiên âm"
-    const t = m ? m[1].trim() : body;
+    const body = raw.replace(/\[[^\]]*\]/g, '').trim(), x = Kho.tachPhienAm(body);   // "văn bản gốc / phiên âm"
+    const t = x.text;
     if (!t) continue;
-    lines.push(t); pa.push(m ? m[2].trim() : '');
+    lines.push(t); pa.push(x.pa);
     times.push(tags.length ? +tags[0][1] * 60 + +tags[0][2] : null);
   }
   return { lines, times, pa };
