@@ -857,7 +857,7 @@ function pbCheckEnd() {
 let tuPhatNhac = false; // Thu âm khi đã nạp bài thì tự phát nhạc cùng lúc, dừng thu thì dừng nhạc
 $('recBtn').onclick = () => {
   if (rec && rec.state === 'recording') { kDung = true; rec.stop(); if (tuPhatNhac) { tuPhatNhac = false; mu.pause(); } return; }
-  if (kNghe) return kThoiNghe();
+  if (kNghe || kMoDang) return kThoiNghe();
   if (kS) { kThu(null); return; }
   batThu();
 };
@@ -928,6 +928,8 @@ $('openFile').onchange = e => {
 $('playBtn').onclick = () => { if (pb.paused) { pbCheckStart(lastTrace); releaseMicForPlayback(); pb.currentTime = 0; pb.play().catch(e => say('Không phát được: ' + e.message, 'bad')); } else pb.pause(); };
 pb.onplay = () => { $('playBtn').classList.add('on'); $('playBtn').querySelector('span').textContent = 'Dừng'; };
 pb.addEventListener('play', setMon);
+// Đang nghe lại bản thu thì bỏ lượt phát nhạc / thu câu đang hẹn sẵn, không thì nhạc nền chen vào giữa chừng.
+pb.addEventListener('play', () => { if (rec && rec.state === 'recording') return; if (kNghe || kMoDang) kThoiNghe(); kDung = true; });
 pb.onpause = pb.onended = () => { setMon(); pbCheckEnd(); $('playBtn').classList.remove('on'); $('playBtn').querySelector('span').textContent = 'Nghe lại'; };
 
 // Lưu bản thu trong IndexedDB (ArrayBuffer cho chắc với Safari cũ).
@@ -1025,14 +1027,22 @@ $('musicFile').onchange = e => {
   log('Chọn nhạc nền: ' + f.name + ' (' + (f.type || 'không rõ loại') + ', ' + (f.size / 1024).toFixed(0) + ' KB)');
   baoNhac('Đã nhận: ' + f.name + '. Bấm Xong rồi bấm nút Nhạc để nghe.');
 };
-$('musicBtn').onclick = () => {
-  if (kTongCho()) return;
+function noiNhac() {
   unlock(); build();
   if (!musicSrc && musicGain) { try { musicSrc = ctx.createMediaElementSource(mu); musicSrc.connect(musicGain); } catch (e) { log('Nối nhạc lỗi: ' + e.message); } }
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+}
+$('musicBtn').onclick = () => {
+  if (kTongCho()) return;
+  if (kNghe || kMoDang) return kThoiNghe();
+  if (kS && mu.paused && !(rec && rec.state === 'recording')) {   // nghe nhạc của bài: cũng phải mở đúng chỗ
+    kDung = false; kMo(mu.readyState >= 1 && !mu.seeking ? mu.currentTime : (kSel >= 0 && kS.times[kSel]) || 0, !!kV.src && kVocDang()); return;
+  }
+  noiNhac();
   if (mu.paused) {
-    if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
     mu.play().then(() => log(`Nhạc: phát từ ${mu.currentTime.toFixed(2)} s · âm thanh ${ctx ? ctx.state : '–'} · nối Web Audio ${musicSrc ? 'có' : 'không'} · mức ${musicGain ? musicGain.gain.value.toFixed(2) : '–'}`))
-      .catch(e => { say('Không phát được nhạc: ' + e.message, 'bad'); log('Nhạc lỗi: ' + e.name + ' ' + e.message); });
+      .catch(e => { if (e.name === 'AbortError') return;   // tự bấm dừng khi nhạc còn đang mở, không phải lỗi
+        say('Không phát được nhạc: ' + e.message, 'bad'); log('Nhạc lỗi: ' + e.name + ' ' + e.message); });
   } else mu.pause();
 };
 mu.onplay = () => $('musicBtn').classList.add('on');
@@ -1122,7 +1132,7 @@ function kVeTong() {
 function kChonTong(n) {
   if (!kS) return;
   if (rec && rec.state === 'recording') return say('Đang thu, dừng thu rồi hãy đổi tông.', 'warn');
-  if (kNghe) kThoiNghe(); kDung = true;   // đang nghe trước / chờ tới lượt thì thôi, đổi tông xong bấm thu lại
+  if (kNghe || kMoDang) kThoiNghe(); kDung = true;   // đang nghe trước / chờ tới lượt thì thôi, đổi tông xong bấm thu lại
   DoiTong.dat(kS.id, n); kTongMuon = DoiTong.cua(kS.id); kVeTong();
   mu.pause(); kG.pause(); kTongDang = true; kTongLuot++;
   clearTimeout(kTongHen); kTongHen = setTimeout(kApTong, 600);   // bấm liền mấy nấc thì chỉ làm nấc cuối
@@ -1198,13 +1208,77 @@ function kChon(i, moBang) {
   kSel = i;
   document.querySelectorAll('#kCau button').forEach(b => b.classList.toggle('on', +b.dataset.i === i));
   const b = document.querySelector(`#kCau button[data-i="${i}"]`); if (b && b.scrollIntoView) b.scrollIntoView({ inline: 'nearest', block: 'nearest' });
-  if (mu.paused && !(rec && rec.state === 'recording')) { mu.currentTime = kS.times[i]; lyrK = -2; }
+  if (mu.paused && !(rec && rec.state === 'recording')) { if (mu.readyState >= 1) mu.currentTime = kS.times[i]; lyrK = -2; }   // file chưa mở thì chưa tua: iPhone có thể kẹt ở trạng thái đang tua
   kVeSo();
   const st = kBy[i] && kBy[i].sao; $('kCent').textContent = st && st.kq ? `Câu ${i + 1}: lệch TB ${st.kq.cent} cent` : '';
   kNutCau();
   if (moBang && kBy[i]) kBang(i);
 }
 $('kCau').onclick = e => { const b = e.target.closest('button'); if (!b || (rec && rec.state === 'recording')) return; const i = +b.dataset.i; kChon(i, true); };
+// Mở nhạc đúng giây t rồi mới chạy tiếp. iPhone mở file nhạc lớn chậm: gọi play() ngay sau khi tua thì nhạc có lúc đứng im,
+// có lúc báo vị trí cũ, làm app tưởng đã hết câu. Nên: tua, chờ tua xong và kiểm vị trí, phát, chờ đồng hồ nhạc chạy thật.
+// Trả true khi nhạc đang chạy; false khi bị hủy hoặc không mở được (đã báo).
+let kMoDang = 0, kMoSo = 0;   // kMoDang: lượt đang mở (0 = không)
+function kHuyMo() { kMoDang = 0; }
+const kNghi = ms => new Promise(ok => setTimeout(ok, ms));
+function kMoKhoa(el) {   // gọi ngay trong cú chạm đầu, để sau đó iPhone cho phát ngoài cú chạm
+  if (el._moKhoa || !el.src || !el.paused) return; el._moKhoa = true;
+  el.preload = 'auto'; el.play().catch(() => {}); el.pause();
+}
+function kNapLai(el) { const k = el.playbackRate; el.src = el.src; el.load(); el.playbackRate = k; }
+async function kTua(el, t, han, con) {
+  const t0 = performance.now(); let lan = -1e9, tuaTu = 0;
+  while (con() && performance.now() - t0 < han) {
+    if (el.error) return false;
+    // Kẹt ở trạng thái đang tua: tiếng có thể vẫn chạy từ đầu bài còn đồng hồ nhạc đứng yên (đồ thị đứng yên theo). Nạp lại file.
+    if (!el.seeking) tuaTu = 0; else if (!tuaTu) tuaTu = performance.now(); else if (el.readyState >= 1 && performance.now() - tuaTu > 2500) return false;
+    if (el.readyState >= 1 && !el.seeking) {
+      const dich = Math.min(t, el.duration || t);
+      if (Math.abs(el.currentTime - dich) < (el.paused ? 0.1 : 0.4)) { if (el.readyState >= 3 || performance.now() - t0 > 1500) return true; }
+      else if (performance.now() - lan > 600) { lan = performance.now(); el.currentTime = dich; }
+    }
+    await kNghi(20);
+  }
+  return false;
+}
+async function kMo(t, coGiong) {
+  const so = kMoDang = ++kMoSo, con = () => kMoDang === so && !kDung, t0 = performance.now();
+  noiNhac();
+  if (kV.src && !kVGain) { kVGain = kNoi(kV, 0); kVocOn(!$('kVocOn').classList.contains('off')); }
+  if (coGiong && kNghe && kVGain) kVGain.gain.value = 0.5;   // lúc nghe trước luôn có giọng ca sĩ
+  mu.pause(); kV.pause(); kMoKhoa(mu); if (coGiong) kMoKhoa(kV);
+  const cham = setTimeout(() => { if (con()) say('Đang mở nhạc, chờ chút…'); }, 700);
+  let loi = '', giong = false;
+  try {
+    for (let lan = 1; lan <= 3 && con(); lan++) {
+      if (lan > 1) { log(`Nhạc: mở lại lần ${lan} (${loi})`); kNapLai(mu); if (coGiong && !giong) kNapLai(kV); }
+      const han = lan === 1 ? 5000 : 8000;
+      // Lần cuối đổi cách: phát câm trước rồi mới tua, phòng khi máy chỉ chịu nạp nhạc lúc đang phát.
+      const cam = lan === 3; if (cam) { if (musicGain) musicGain.gain.value = 0; mu.play().catch(() => {}); }
+      const [a, b] = await Promise.all([kTua(mu, t, han, con), coGiong ? kTua(kV, t, han, con) : false]);
+      giong = b;
+      if (!con()) return false;
+      if (!a) { mu.pause(); loi = `tua không tới ${t.toFixed(2)} s, ${mu.seeking ? 'kẹt lúc đang tua, ' : ''}đang ở ${mu.currentTime.toFixed(2)} s, readyState ${mu.readyState}${mu.error ? ', lỗi file ' + mu.error.code : ''}`; continue; }
+      if (coGiong && kNghe && !giong && lan < 3) { loi = `giọng ca sĩ chưa mở được, readyState ${kV.readyState}`; continue; }
+      if (cam && musicGain) musicGain.gain.value = +$('musicVol').value;
+      let tuChoi = null; mu.play().catch(e => { tuChoi = e; });
+      if (giong) { kVLuc = performance.now(); kV.play().catch(e => log('Giọng ca sĩ lỗi: ' + e.name + ' ' + e.message)); }
+      const p0 = performance.now(), dau = mu.currentTime;
+      while (con() && !tuChoi && performance.now() - p0 < 4000) {
+        if (!mu.paused && !mu.seeking && mu.currentTime > dau + 0.02) {
+          log(`Nhạc: phát từ ${dau.toFixed(2)} s · mở mất ${Math.round(performance.now() - t0)} ms · giọng ca sĩ ${!coGiong ? 'không dùng' : giong ? 'có' : 'không mở được'} · âm thanh ${ctx ? ctx.state : '–'} · mức ${musicGain ? musicGain.gain.value.toFixed(2) : '–'}`);
+          return true;
+        }
+        await kNghi(15);
+      }
+      if (!con()) return false;
+      loi = tuChoi ? tuChoi.name + ' ' + tuChoi.message : 'bấm phát rồi nhưng nhạc đứng im';
+      mu.pause(); kV.pause();
+    }
+    if (con()) { log('Nhạc lỗi: ' + loi); kThoiNghe(); say('Không mở được nhạc của bài. Bấm lại lần nữa; nếu vẫn bị thì tải lại trang.', 'bad'); }
+    return false;
+  } finally { clearTimeout(cham); if (musicGain) musicGain.gain.value = +$('musicVol').value; if (kMoDang === so) kMoDang = 0; }
+}
 // Bắt đầu thu: cau = số câu (Thu câu) hoặc null (Thu liền từ câu đang chọn).
 // Kiểu "Nghe xong rồi hát": lần gọi đầu (daNghe=false) chỉ phát câu ca sĩ, hết câu kTick gọi lại với daNghe=true để thu.
 // tiep=true: đang Thu liền theo kiểu này, thu xong câu thì sang câu sau.
@@ -1222,29 +1296,31 @@ function kThu(cau, lap, daNghe, tiep) {
   kPhien = { cau, lap: !!lap, tiep: !!tiep, het: cau != null && m ? m[1] + 0.4 : null };
   kDung = false;
   mu.pause(); mu.playbackRate = +$('kRate').value || 1; kV.playbackRate = mu.playbackRate;
-  mu.currentTime = m ? Math.max(0, m[0] - 1.5) : 0;   // vào trước 1,5 giây để kịp lấy hơi
-  batThu();
+  if (!stream) return batThu();   // mic chưa mở: batThu tự mở lại và báo
+  const nut = $(cau != null && !tiep ? 'kCauBtn' : 'recBtn'); nut.classList.add('rec'); nut.querySelector('span').textContent = 'Dừng';
+  // vào trước 1,5 giây để kịp lấy hơi; nhạc chạy thật rồi mới thu, để mốc nhạc ghi kèm bản thu đúng với tiếng nghe thấy
+  kMo(m ? Math.max(0, m[0] - 1.5) : 0, !!kV.src && kVocDang()).then(ok => { if (ok) { tuPhatNhac = true; batThu(); if (!rec || rec.state !== 'recording') { mu.pause(); kThoiNut(); } } });
 }
 function kNgheCau(i, lap, tiep) {
   const m = Kho.mocCau(kS, i, mu.duration); if (!m) return;
   kChon(i, false); kDung = false;
-  kNghe = { cau: i, lap, tiep, het: m[1] + 0.15 };
+  const luot = kNghe = { cau: i, lap, tiep, het: m[1] + 0.15, chay: false };
   mu.pause(); mu.playbackRate = +$('kRate').value || 1; kV.playbackRate = mu.playbackRate;
-  mu.currentTime = Math.max(0, m[0] - 0.3);
-  unlock(); if (!kVGain && kV.src) kVGain = kNoi(kV, 0); if (kVGain) kVGain.gain.value = 0.5;   // lúc nghe luôn có giọng ca sĩ
-  tuPhatNhac = false; $('musicBtn').onclick();
+  tuPhatNhac = false;
   const nut = tiep ? $('recBtn') : $('kCauBtn'); nut.classList.add('rec'); nut.querySelector('span').textContent = 'Dừng';
   say(`Nghe ca sĩ hát câu ${i + 1}… hết câu thì tới lượt bạn.`);
   log(`Nghe trước câu ${i + 1}`);
+  kMo(Math.max(0, m[0] - 0.3), !!kV.src).then(ok => { if (ok && kNghe === luot) { luot.chay = true; say(`Nghe ca sĩ hát câu ${i + 1}… hết câu thì tới lượt bạn.`); } });
 }
+function kThoiNut() { $('recBtn').classList.remove('rec'); $('kCauBtn').classList.remove('rec'); kNutCau(); }
 function kThoiNghe() {
-  kNghe = null; kDung = true; mu.pause(); if (!kV.paused) kV.pause();
+  kNghe = null; kHuyMo(); kDung = true; mu.pause(); if (!kV.paused) kV.pause();
   kVocOn(!$('kVocOn').classList.contains('off'));
-  $('recBtn').classList.remove('rec'); $('kCauBtn').classList.remove('rec'); kNutCau();
+  kThoiNut();
   say('Đã dừng.');
 }
 $('kCauBtn').onclick = () => {
-  if (kNghe) return kThoiNghe();
+  if (kNghe || kMoDang) return kThoiNghe();
   if (rec && rec.state === 'recording') { kDung = true; rec.stop(); tuPhatNhac = false; mu.pause(); return; }
   if (kSel < 0) return say('Chạm vào một ô câu trước.', 'warn');
   kThu(kSel, kLap);
@@ -1315,17 +1391,23 @@ async function kSauThu(r, ph) {
 // Chạy mỗi khung hình: dừng Thu câu khi hết câu, giữ giọng ca sĩ đi cùng nhạc nền, dừng đoạn đang nghe.
 function kTick() {
   if (!kS) return;
-  if (kNghe && (mu.ended || (!mu.paused && mu.currentTime >= kNghe.het))) {   // câu cuối: bài hết trước mốc thì mu.ended
+  if (kNghe && kNghe.chay && mu.paused && !mu.ended) kThoiNghe();   // nhạc bị cắt từ ngoài (cuộc gọi, thẻ khác): trả nút về
+  if (kNghe && kNghe.chay && (mu.ended || (!mu.seeking && mu.currentTime >= kNghe.het))) {   // câu cuối: bài hết trước mốc thì mu.ended
     const n = kNghe; kNghe = null; mu.pause(); if (!kV.paused) kV.pause(); kVocOn(!$('kVocOn').classList.contains('off'));
     say(`Tới lượt bạn hát câu ${n.cau + 1}.`);
     setTimeout(() => { if (!kDung && !(rec && rec.state === 'recording')) kThu(n.cau, n.lap, true, n.tiep); }, 400);
   }
-  if (kPhien && kPhien.het != null && rec && rec.state === 'recording' && mu.currentTime >= kPhien.het) { tuPhatNhac = false; mu.pause(); rec.stop(); }
-  if (kV.src) {
+  if (kPhien && kPhien.het != null && rec && rec.state === 'recording' && !mu.seeking && mu.currentTime >= kPhien.het) { tuPhatNhac = false; mu.pause(); rec.stop(); }
+  if (kV.src && !kMoDang) {
     if (!mu.paused && (kNghe || kVocDang())) {
-      if (kV.paused) { kV.currentTime = mu.currentTime; kV.play().catch(() => {}); }
-      else if (Math.abs(kV.currentTime - mu.currentTime) > 0.06) kV.currentTime = mu.currentTime;
+      // Mỗi lần tua mất một lúc (iPhone có thể vài trăm ms). Tua lại ở mọi khung hình thì giọng ca sĩ không bao giờ kịp
+      // ra tiếng, nên: chờ tua xong, tua cách nhau ít nhất 0,7 s, và tua dư ra đúng phần bị trễ ở lần trước.
+      const gio = performance.now(), lech = mu.currentTime - kV.currentTime;
       if (kV.playbackRate !== mu.playbackRate) kV.playbackRate = mu.playbackRate;
+      if (!kV.seeking && !mu.seeking && gio - kVLuc > 700) {
+        if (Math.abs(lech) > 0.06) { kVBu = gio - kVLuc < 3000 && Math.abs(lech) < 1 ? Math.max(-0.1, Math.min(0.6, kVBu + lech)) : kVBu; kV.currentTime = mu.currentTime + kVBu; kVLuc = gio; }
+        if (kV.paused) { kVLuc = gio; kV.play().catch(e => { if (e.name !== 'AbortError') log('Giọng ca sĩ lỗi: ' + e.name + ' ' + e.message); }); }
+      }
     } else if (!kV.paused) kV.pause();
   }
   if (kDoan && kDoan.el.currentTime >= kDoan.b) { const d = kDoan; kDoan = null; d.el.pause(); d.xong && d.xong(); }
@@ -1334,7 +1416,7 @@ function kTick() {
 }
 mu.addEventListener('ended', () => { if (kS && rec && rec.state === 'recording') { tuPhatNhac = false; rec.stop(); } });
 // Giọng ca sĩ: phát song song với nhạc nền, qua Web Audio để chỉnh to nhỏ và đi cùng nguồn phát đã chọn.
-let kVGain = null;
+let kVGain = null, kVLuc = -1e9, kVBu = 0;   // kVLuc: lần tua/phát gần nhất, kVBu: số giây tua dư để bù trễ
 mu.nhom = kV.nhom = 'nhac-thu';   // nhạc nền + giọng ca sĩ là một bản
 MotTieng.giuTab = () => !!(rec && rec.state === 'recording');
 const kVocDang = () => !kNgheTruoc && !$('kVocOn').classList.contains('off') && +$('kVocVol').value > 0;
