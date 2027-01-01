@@ -660,7 +660,7 @@ async function startMic() {
   if (micOn && stream && stream.getAudioTracks()[0].readyState === 'live') return true;
   try {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw { name: 'NoMedia' };
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    stream = await moMic({ echoCancellation: false, noiseSuppression: false, autoGainControl: false });
     const src = ctx.createMediaStreamSource(stream); micSrc = src; hissAn = null;
     const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 60;
     analyser = ctx.createAnalyser(); analyser.fftSize = 4096; tbuf = new Float32Array(analyser.fftSize);
