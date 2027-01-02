@@ -1283,6 +1283,7 @@ function kVeTong() {
   // Nốt cao nhất của bài: lấy mốc 98 % để vài điểm dò sai không làm lệch
   const v = BAI.caoDoGoc.map(p => p[1]).sort((a, b) => a - b), c = v.length > 50 ? v[Math.floor(v.length * 0.98)] : null;
   $('kTongMo').textContent = n ? `${n < 0 ? 'thấp' : 'cao'} hơn bản gốc ${Math.abs(n)} nửa cung` : 'như bản gốc, mỗi nấc là nửa cung';
+  if (Math.abs(n) >= DoiTong.TOI_DA) $('kTongMo').textContent += ' (tối đa)';
   // Nốt cao nhất để riêng một dòng: đặt cạnh chữ Tông thì dễ hiểu nhầm nốt cao nhất là tông
   $('kTongCao').textContent = c == null ? '' : `Để ước lượng có với tới không: nốt cao nhất ca sĩ hát là ${Kho.tenNot(c)}` + (n ? `, sau khi đổi là ${Kho.tenNot(c + n)}.` : '.');
 }
