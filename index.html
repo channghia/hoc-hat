@@ -1275,7 +1275,6 @@ function kGomCaiDat() {
 // Đổi sẵn cả nhạc nền và giọng ca sĩ (lib/doi-tong.js), dời đường cao độ ca sĩ theo. Mỗi bản thu nhớ tông lúc thu (r.tong)
 // nên đổi tông sau này không làm sai số đo của các lần cũ.
 let kTong = 0, kTongMuon = 0, kTongLuot = 0, kTongHen = 0, kTongDang = false;   // kTong: tông đang phát, kTongMuon: tông vừa chọn
-const kPn = n => !!(kS && kS.vocal && kS.nhacNen && DoiTong.laPiano(n));   // ở tông này giọng ca sĩ được thay bằng piano
 function kTongCho() { if (kS && kTongDang) { say('Đang đổi tông, chờ vài giây rồi bấm lại.', 'warn'); return true; } return false; }
 function kVeTong() {
   const n = kTongMuon, so = (n > 0 ? '+' : '−') + Math.abs(n);
@@ -1284,8 +1283,6 @@ function kVeTong() {
   // Nốt cao nhất của bài: lấy mốc 98 % để vài điểm dò sai không làm lệch
   const v = BAI.caoDoGoc.map(p => p[1]).sort((a, b) => a - b), c = v.length > 50 ? v[Math.floor(v.length * 0.98)] : null;
   $('kTongMo').textContent = n ? `${n < 0 ? 'thấp' : 'cao'} hơn bản gốc ${Math.abs(n)} nửa cung` : 'như bản gốc, mỗi nấc là nửa cung';
-  if (kPn(n)) $('kTongMo').textContent += ', ca sĩ thành tiếng piano';
-  document.querySelector('#kVocRow span').textContent = kPn(n) ? 'Piano dẫn' : 'Giọng ca sĩ'; $('kNgheCS').textContent = kPn(n) ? 'Nghe piano' : 'Nghe ca sĩ';
   // Nốt cao nhất để riêng một dòng: đặt cạnh chữ Tông thì dễ hiểu nhầm nốt cao nhất là tông
   $('kTongCao').textContent = c == null ? '' : `Để ước lượng có với tới không: nốt cao nhất ca sĩ hát là ${Kho.tenNot(c)}` + (n ? `, sau khi đổi là ${Kho.tenNot(c + n)}.` : '.');
 }
@@ -1317,7 +1314,7 @@ async function kApTong() {
     kTong = n; kTongDang = false; kVeTong();
     kBy = Kho.lanThu(kFiles, s); kVeCau(); if (kSel >= 0) kChon(kSel, false);
     log('Đổi tông: ' + Kho.tenTong(n));
-    say(n ? `Đã đổi sang ${Kho.tenTong(n)} (${n < 0 ? 'thấp' : 'cao'} hơn ${Math.abs(n)} nửa cung), tốc độ giữ nguyên. ${kPn(n) ? 'Giọng ca sĩ được thay bằng tiếng piano đàn cùng giai điệu. ' : ''}Các lần thu ở tông khác vẫn còn.` : 'Đã về tông gốc.');
+    say(n ? `Đã đổi sang ${Kho.tenTong(n)} (${n < 0 ? 'thấp' : 'cao'} hơn ${Math.abs(n)} nửa cung), tốc độ giữ nguyên. Các lần thu ở tông khác vẫn còn.` : 'Đã về tông gốc.');
   } catch (e) {
     if (cu()) return;
     log('Đổi tông lỗi: ' + (e.message || e));
@@ -1557,9 +1554,9 @@ function kNgheCau(i, lap, tiep) {
   mu.pause(); mu.playbackRate = +$('kRate').value || 1; kV.playbackRate = mu.playbackRate;
   tuPhatNhac = false;
   const nut = tiep ? $('recBtn') : $('kCauBtn'); nut.classList.add('rec'); nut.querySelector('span').textContent = 'Dừng';
-  say(`Nghe ${kPn(kTong) ? 'piano đàn' : 'ca sĩ hát'} câu ${i + 1}… hết câu thì tới lượt bạn.`);
+  say(`Nghe ca sĩ hát câu ${i + 1}… hết câu thì tới lượt bạn.`);
   log(`Nghe trước câu ${i + 1}`);
-  kMo(Math.max(0, m[0] - 0.3), !!kV.src, luot.het).then(ok => { if (ok && kNghe === luot) { luot.chay = true; say(`Nghe ${kPn(kTong) ? 'piano đàn' : 'ca sĩ hát'} câu ${i + 1}… hết câu thì tới lượt bạn.`); } });
+  kMo(Math.max(0, m[0] - 0.3), !!kV.src, luot.het).then(ok => { if (ok && kNghe === luot) { luot.chay = true; say(`Nghe ca sĩ hát câu ${i + 1}… hết câu thì tới lượt bạn.`); } });
 }
 function kThoiNut() { $('recBtn').classList.remove('rec'); $('kCauBtn').classList.remove('rec'); kNutCau(); }
 function kThoiNghe() {
@@ -1784,7 +1781,7 @@ $('kXoaOk').onclick = async () => {
 $('kSheetClose').onclick = () => { kXoa = null; $('kHoan').hidden = true; $('kSheet').hidden = true; pb.pause(); kG.pause(); kDoan = null; };
 $('kSheet').onclick = e => { if (e.target.id === 'kSheet') $('kSheetClose').onclick(); };
 $('kNgheCS').onclick = () => { if (kBangI >= 0) kNgheCS(kBangI); };
-$('kXenKe').onclick = () => { const i = kBangI, x = kBy[i] && kBy[i].sao; if (!x) return; say((kPn(kTong) ? 'Piano đàn' : 'Ca sĩ hát') + ' trước, rồi đến lần ⭐ của bạn.'); kNgheCS(i, () => setTimeout(() => kNgheLan(x), 300)); };
+$('kXenKe').onclick = () => { const i = kBangI, x = kBy[i] && kBy[i].sao; if (!x) return; say('Ca sĩ hát trước, rồi đến lần ⭐ của bạn.'); kNgheCS(i, () => setTimeout(() => kNgheLan(x), 300)); };
 $('kThuThem').onclick = () => { const i = kBangI; $('kSheetClose').onclick(); kChon(i, false); kThu(i, kLap); };
 }
 </script>
